@@ -16,6 +16,8 @@ Some people have explored the problem before (see document/Related Work section!
 ## AI Usage
 Everywhere. 
 My idea, my initial mathematics, generally AI's code.
+It's not *Slop*, but some parts are slop.
+I built this and used it to learn/practice/exploit clanker-coders.
 
 ## Structure
 
@@ -26,3 +28,8 @@ This is in three parts that shoudl be self-explainatory.
 - `nanochat`
 
 
+# Current State
+Work In Progress. 
+
+A lot of notes, and to do's. 
+I also am not completely comfortable with the 
