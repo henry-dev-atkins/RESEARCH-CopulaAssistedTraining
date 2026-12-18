@@ -1,0 +1,7 @@
+extends = ["../../paper-suite/fashion_convnet/cat_ar0p5_lre_random_parameter_tensor/seed0/experiment.toml"]
+
+[experiment]
+name = "fashion_convnet_parameter_tensor_full_4700_current"
+
+[training]
+max_steps = 4700

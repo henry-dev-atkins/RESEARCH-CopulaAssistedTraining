@@ -1,0 +1,20 @@
+extends = ["../../test-suite/cifar10_loss_sampling/reference_condition/experiment.toml"]
+
+[experiment]
+name = "cifar10_loss_sampling_all_active_no_clip_2"
+
+[CAT]
+active_ratio = 1.0
+warmup_steps = 1
+
+[data.subset]
+train_examples = 512
+val_examples = 256
+selection = "first_after_seeded_shuffle"
+
+[optimizer]
+grad_clip_norm = 0.0
+grad_clip_scope = "none"
+
+[training]
+max_steps = 2

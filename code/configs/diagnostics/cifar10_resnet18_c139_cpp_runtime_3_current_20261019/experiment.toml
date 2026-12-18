@@ -1,0 +1,16 @@
+extends = ["../../paper-suite/cifar10_resnet18/cat_ar0p1_lre_random_gradient_cpp/seed0/experiment.toml"]
+
+[experiment]
+name = "cifar10_resnet18_c139_cpp_runtime_3_current_20261019"
+
+[CAT]
+warmup_steps = 2
+
+[data.subset]
+train_examples = 1536
+val_examples = 256
+selection = "first_after_seeded_shuffle"
+
+[training]
+max_steps = 3
+validation_max_batches = 2

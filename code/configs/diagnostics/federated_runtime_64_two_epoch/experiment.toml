@@ -1,0 +1,17 @@
+extends = ["../../test-suite/federated_cifar10_resnet18/reference_condition/experiment.toml"]
+
+[experiment]
+name = "federated_runtime_short_64_two_epoch"
+
+[CAT]
+active_ratio = 0.1
+warmup_steps = 32
+
+[data.subset]
+selection = "first_after_seeded_shuffle"
+train_examples = 4096
+val_examples = 128
+
+[training]
+epochs = 2
+max_steps = 64

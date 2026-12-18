@@ -1,0 +1,16 @@
+extends = ["../../paper-suite/moe_wikitext2/dense_conditional_adam/seed0/experiment.toml"]
+
+[data]
+num_workers = 0
+
+[data.subset]
+train_examples = 32
+val_examples = 32
+selection = "first_after_seeded_shuffle"
+
+[experiment]
+name = "moe_wikitext2_dense_conditional_adam_step6_current"
+
+[training]
+max_steps = 6
+validation_max_batches = 1

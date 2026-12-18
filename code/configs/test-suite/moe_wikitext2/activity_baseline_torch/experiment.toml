@@ -1,0 +1,5 @@
+extends = ["../baseline_torch/experiment.toml"]
+
+[experiment]
+name = "moe_wikitext2_activity_baseline_torch"
+

@@ -1,0 +1,8 @@
+extends = ["../../paper-suite/fashion_convnet/cat_ar0p1_lre_r32_random_gradient_cpp/seed2/experiment.toml"]
+
+[experiment]
+name = "fashion_convnet_r32_deterministic_235_current"
+
+[training]
+max_steps = 235
+deterministic_algorithms = true

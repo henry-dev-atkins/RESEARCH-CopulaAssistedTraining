@@ -1,0 +1,8 @@
+extends = ["../../paper-suite/quantum_vqc_vine_252/baseline_full_parameter_shift/seed0/experiment.toml"]
+
+[experiment]
+name = "quantum_vqc252_baseline_4_current"
+
+[training]
+max_steps = 4
+validation_max_batches = 1

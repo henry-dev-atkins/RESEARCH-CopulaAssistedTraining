@@ -1,0 +1,69 @@
+
+[CAT]
+active_ratio = 0.1
+closure = "gradient"
+compute_level = "dense"
+enabled = true
+warmup_steps = 256
+
+
+[CAT.estimator]
+name = "zero"
+
+[CAT.selector]
+name = "random_sparse_architectural"
+unit = "vqc_vine_window"
+
+[data]
+batch_size = 32
+dataset = "TwoMoonsVQC252"
+eval_batch_size = 32
+num_workers = 0
+pin_memory = false
+prepared_manifest = "data/manifest.json"
+root = "data"
+
+[experiment]
+device = "cuda"
+name = "quantum_vqc_vine_252_cat_ar0p1_zero_random_sparse_architectural_vqc_vine_window_gradient_dense_seed1"
+seed = 1
+
+[model]
+activation = "quantum_circuit"
+bias = false
+hidden_dims = []
+input_dim = 2
+name = "vqc_252"
+output_dim = 2
+[optimizer]
+grad_clip_norm = 0.0
+learning_rate = 0.01
+rule = "sgd"
+weight_decay = 0.0
+grad_clip_scope = "none"
+weight_decay_mode = "none"
+weight_decay_scope = "none"
+
+[quantum]
+backend = "vqc252_statevector_shots"
+shots_per_expectation = 1000
+parameter_shift = true
+
+[training]
+allow_tf32 = false
+deterministic_algorithms = false
+epochs = 100
+loss = "sampled_binary_cross_entropy"
+max_steps = 0
+validation_max_batches = 7
+
+[optimizer.lr_schedule]
+kind = "constant"
+
+[training.precision]
+policy = "fp32"
+
+[use_case]
+name = "quantum_vqc_vine_252"
+protocol_id = "quantum_vqc_vine_252"
+

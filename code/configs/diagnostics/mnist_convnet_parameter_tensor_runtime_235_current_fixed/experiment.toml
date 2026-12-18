@@ -1,0 +1,7 @@
+extends = ["../../paper-suite/mnist_convnet/cat_ar0p5_lre_random_parameter_tensor/seed0/experiment.toml"]
+
+[experiment]
+name = "mnist_convnet_parameter_tensor_runtime_235_current_fixed"
+
+[training]
+max_steps = 235

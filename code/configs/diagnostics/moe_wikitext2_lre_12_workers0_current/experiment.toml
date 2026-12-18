@@ -1,0 +1,13 @@
+extends = ["../../test-suite/moe_wikitext2/reference_condition/experiment.toml"]
+
+[CAT]
+warmup_steps = 4
+
+[data]
+num_workers = 0
+
+[experiment]
+name = "moe_wikitext2_lre_12_workers0_current"
+
+[training]
+max_steps = 12

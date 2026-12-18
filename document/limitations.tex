@@ -1,0 +1,81 @@
+
+\section{Limitations}
+
+\subsection{Modelling Assumptions}
+In Assumption \ref{assump:margins_stationary_copula} we formalise dependence structure stability through a locally stationary copula where the covariance $\Sigma^t=\sigma^t r \sigma^t$ is written as a fixed dependence $r$ with drifting marginal-scaling $\sigma^t$.
+This assumption can fail under abrupt routing changes, curriculum changes, distribution shift, or rapid optimiser-state transitions.
+
+
+
+Practical CAT replaces the ideal, unknown update $\widehat G^t_{\mathrm{RB}}=\mathbb E[G^t\mid F_{\mathrm{obs}}^{t-1},G^t_{A^t}]$ with an estimated conditional model that has implementation error.
+For conditional completion to improve realised-gradient prediction beyond an unconditional mean, the predictable linkage variance must dominate implementation error:
+\[
+    \mathcal V_{\mathrm{link}}^t(A^t)
+    \gg
+    \varepsilon_{\mathrm{mspec}}(A^t)
+    +
+    \varepsilon_{\mathrm{est}}(t,A^t)
+    +
+    \varepsilon_{\mathrm{noise}}(t,A^t,n^t).
+\]
+Intuitively, if $G^t_{A^t}$ has little structural link to $G^t_{S^t}$, the predictable linkage variance $\mathcal V_{\mathrm{link}}^t(A^t)$ is small, the residual $\mathcal V_{\mathrm{res}}^t(A^t)$ remains large relative to the total inactive variance, and conditional estimation approaches an unconditional mean update.
+When this inequality fails, CAT may add estimator overhead without improving convergence.
+
+Selection controls both cost and estimation accuracy through $A^t$.
+Practical selectors must rely on stale gradients, routing statistics, uncertainty estimates, block costs, schedules, or other proxies because a current full gradient is not available.
+Designing selectors that are cheap, stable, and non-oracular is therefore a central open component of CAT.
+
+A copula model over all coordinates is infeasible for large models.
+At scale, CAT would require structural approximations such as block factorisation, module-level aggregation, or pairwise/vine copulas which improve scalability but restrict dependency options.
+
+
+\subsection{Simple Counter Examples}
+
+\subsubsection{Independent gradient blocks}
+Let $G^t_{A^t}$ and $G^t_{S^t}$ be independent and assume the inactive block is centred, $\mathbb E[G^t_{S^t}]=0$.  Then
+\[
+    \mathbb E[G^t_{S^t}\mid F_{\mathrm{obs}}^{t-1},G^t_{A^t}]
+    =\mathbb E[G^t_{S^t}\mid F_{\mathrm{obs}}^{t-1}]
+    =0,
+\]
+and the optimal conditional-mean reconstruction error is
+\[
+    \mathbb E\!\left[
+        \left\|G^t_{S^t}-\mathbb E[G^t_{S^t}\mid F_{\mathrm{obs}}^{t-1},G^t_{A^t}]\right\|_2^2
+    \right]
+    =\mathbb E\|G^t_{S^t}\|_2^2.
+\]
+Thus the active block provides no conditional-mean reconstruction gain beyond the inactive mean.  This can arise from a separable stochastic loss.
+
+\subsubsection{Random-sign fluctuation}
+Let $H^t$ be an inactive-block magnitude or direction that is predictable from the active observation, and define the realised inactive block by
+\[
+    G^t_{S^t}:=R^tH^t,
+    \qquad
+    R^t\in\{-1,+1\},
+    \qquad
+    \Pr(R^t=1)=\Pr(R^t=-1)=\tfrac12,
+\]
+with $R^t$ conditionally independent of $(F_{\mathrm{obs}}^{t-1},G^t_{A^t},H^t)$.  Then the magnitude may be predictable while the sign is not, and
+\[
+    \mathbb E[G^t_{S^t}\mid F_{\mathrm{obs}}^{t-1},G^t_{A^t}]=0.
+\]
+
+\subsubsection{Useless Conditional Mean}
+The analysis performed here relies on a completed conditional mean.
+Dependence or mutual information alone is therefore insufficient.
+CAT specifically needs useful conditional-mean predictability.
+
+
+\subsection{Correlation, Conditioning, and CAT}
+\label{sec:correlation-conditioning-cat}
+
+A possible concern is that correlated model parameters are often associated with slow optimisation.
+Off-diagonal curvature in the Hessian can make the objective ill-conditioned, which can slow convergence through the condition number.
+Therefore, a bad Hessian can make CAT harder by causing fast gradient-covariance drift or by inducing poorly conditioned active covariance blocks.
+However, CAT's estimator only fails through low update predictability, or an ill-conditioned active covariance block. Neither of these are directly caused by Hessian conditioning alone.
+For example, an ill-conditioned or singular quadratic Hessian can still produce predictable gradient coordinates.
+Conversely, a well-conditioned Hessian $H=I$ can coexist with independent stochastic gradient noise, in which case
+$\operatorname{Var}(G_S\mid G_A)=\operatorname{Var}(G_S)$, and CAT obtains no conditional-completion benefit.
+While indirect effects from drift and changing distributions remain, CAT does not suffer from the usual ill-conditioning concern associated with coupled parameter directions, because the correlations CAT uses are between updates, not parameters.
+

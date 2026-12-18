@@ -1,0 +1,54 @@
+
+[CAT]
+enabled = false
+[control]
+kind = "baseline_torch"
+
+[data]
+batch_size = 256
+dataset = "MNIST"
+eval_batch_size = 512
+num_workers = 4
+pin_memory = true
+prepared_manifest = "data/manifest.json"
+root = "data"
+
+[experiment]
+device = "cuda"
+name = "mnist_convnet_baseline_torch_seed2"
+seed = 2
+
+[model]
+activation = "relu"
+bias = true
+hidden_dims = [16, 32, 64]
+input_dim = 784
+name = "convnet_16_32_64"
+output_dim = 10
+
+[optimizer]
+grad_clip_norm = 0.0
+learning_rate = 0.05
+rule = "sgd"
+weight_decay = 0.0
+grad_clip_scope = "none"
+weight_decay_mode = "none"
+weight_decay_scope = "none"
+
+[training]
+allow_tf32 = false
+deterministic_algorithms = false
+epochs = 10
+loss = "cross_entropy"
+max_steps = 0
+validation_max_batches = 0
+
+[optimizer.lr_schedule]
+kind = "constant"
+
+[training.precision]
+policy = "fp32"
+
+[use_case]
+name = "mnist_convnet"
+protocol_id = "mnist_convnet"

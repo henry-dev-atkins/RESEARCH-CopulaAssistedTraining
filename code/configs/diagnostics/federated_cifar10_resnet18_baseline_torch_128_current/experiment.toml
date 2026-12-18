@@ -1,0 +1,8 @@
+extends = ["../../paper-suite/federated_cifar10_resnet18/baseline_torch/seed0/experiment.toml"]
+
+[experiment]
+name = "federated_cifar10_resnet18_baseline_torch_128_current"
+
+[training]
+max_steps = 128
+validation_max_batches = 1

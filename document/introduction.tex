@@ -1,0 +1,164 @@
+\section{Introduction}
+
+\subsection{Script Notation}
+Iteration index is shown by superscript $t$ and we select vector or matrix coordinates with subscripts.
+Let the full parameter-coordinate index set be
+\[
+    D:=\{1,\ldots,d\}.
+\]
+At iteration $t$, $A^t\subseteq D$ is the active/observed set and $S^t:=D\setminus A^t$ is the inactive/unobserved set.
+Restricting a vector $x^t\in\mathbb R^d$ to $A^t$ is written $x^t_{A^t}$.
+Fitted quantities are denoted with a hat, for example $\widehat g^t_{S^t}$.
+Coordinates are referred to by their index $n\in D$.
+Set $D$ is not ordered specifically but its order must be constant once initialised.
+When closure or diversity must be introduced to the selector, this is considered part of the selection step.
+See Section~\ref{subsec:closure} for closure information.
+
+
+\subsection{Gradient Notation}
+\label{sec:gradient_notation}
+% \label{subsec:gradient_target_taxonomy}
+At step $t$, $G_D^t\in\mathbb R^d$ denotes the random full-coordinate stochastic/minibatch gradient.
+The symbol $g_D^t$ denotes one realised value.
+Its conditional law may vary with time, state, and history, and is written
+\[
+    G_D^t\mid F_D^{t-1}\sim P_t(\,\cdot\mid\theta^t,F_D^{t-1}).
+\]
+Define the population-gradient shorthand $\nabla_D\mathcal L(\theta^t)$, and whenever stochastic-gradient unbiasedness is invoked,
+\[
+    \nabla_D\mathcal L(\theta^t)
+    =
+    \mathbb E\!\left[G_D^t\mid F_D^{t-1}\right].
+\]
+Uppercase symbols denote random quantities.
+Lowercase symbols denote realised or computed values.
+A fitted law is denoted $\widehat P_t$ rather than by reusing $G_D^t$.
+Before the current active block is realised, the random full CAT direction is
+\[
+    \widetilde G_D^t
+    :=\mathcal I_{A^t,S^t}\!\left(G^t_{A^t},\widehat G^t_{S^t}\right),
+\]
+where $\widehat G^t_{S^t}$ denotes the random inactive-coordinate output of the fitted estimator.
+It may be the fitted conditional mean evaluated at the random active block or a conditional Monte Carlo average.
+After the current observation and estimator randomness are realised the full-coordinate gradient surrogate is
+\[
+    \widetilde g_D^t
+    :=\mathcal I_{A^t,S^t}\!\left(g^t_{A^t},\widehat g^t_{S^t}\right).
+\]
+
+\begin{figure}[t]
+    \centering
+    \input{figures/JMLR_diagram/gradient_schematic.tex}
+    \caption{
+        Schematic coordinate-wise view of a stochastic gradient before and after realisation.
+        Under conditional unbiasedness,
+        $\mathbb E([G_D^s]_j\mid F_{\mathrm{obs}}^{s-1})=[\nabla_D\mathcal L(\theta^s)]_j$.
+        The vertical whiskers show one conditional standard deviation.
+        The orange points show one realised history through iteration $t$.
+        At iteration $t+1$, $[G_D^{t+1}]_j$ remains random until the next stochastic-gradient draw is observed.
+        The trajectories are illustrative only; no monotonicity, variance decay, or temporal independence is assumed.
+    }
+    \label{fig:gradient-random-variable-timeseries}
+\end{figure}
+
+
+
+
+At a fixed parameter vector, the population gradient is one deterministic direction defined by the expected loss, and a stochastic (minibatch-) gradient is a random draw whose value changes with the sampled data.
+Before the minibatch is drawn, $G_D^t$ denotes the random gradient whose value is not yet known, while $g_D^t$ denotes the one value observed after the draw.
+If the stochastic gradient is conditionally unbiased, repeatedly drawing minibatches from the same pre-step state would produce a cloud of values centred on $\nabla_D\mathcal L(\theta^t)$.
+CAT observes the active coordinates of one draw and predicts the inactive coordinates, so $\widetilde G_D^t$ is also random before the current draw and $\widetilde g_D^t$ is its realised completed value.
+Gradient reconstruction asks whether $\widetilde g_D^t$ is close to the particular stochastic draw $g_D^t$, whereas stochastic optimisation asks whether the distribution of $\widetilde G_D^t$ is centred on the population gradient and with low range.
+These are different questions: removing unpredictable minibatch variation can make CAT reproduce an individual draw less closely while making it a better estimator of the population gradient.
+
+
+Every theorem, estimator and experiment must identify its target before comparing two update rules.
+The following five targets are deliberately distinct.
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{0.96\linewidth}{@{}lYY@{}}
+\toprule
+Target & Canonical object & Principal use \\
+\midrule
+stochastic gradient
+& $g_D^t$, a realised value of $G_D^t$
+& Reconstruction diagnostics and estimator training from exact observations. \\
+Population gradient
+& $\nabla_D\mathcal L(\theta^t)$
+& One-step descent, stochastic bias/variance analysis, and convergence. \\
+%Window-averaged gradient
+%& $\overline g_{D,w}^t:=w^{-1}\sum_{j=0}^{w-1}g_D^{t-j}$
+%& Explicitly lagged or smoothed selector/estimator targets only. \\
+%Optimiser-transformed update
+%& $u^t=\operatorname{OptState}(\widetilde g_D^t)$
+%& Momentum, Adam, TIGER, and other stateful optimiser extensions. \\
+%Dense reference trajectory
+%& $\theta_{\mathrm{dense}}^t$
+%& Matched-run behavioural parity and parameter-trajectory experiments. \\
+\bottomrule
+\end{tabularx}
+\caption{Gradient and update targets used by the CAT workbook. Moving from one row to another requires an explicit mapping.}
+\label{tab:gradient_target_taxonomy}
+\end{table}
+The reconstruction difference $\widetilde G_D^t-G_D^t$ targets the first row.
+The population-gradient difference $\widetilde G_D^t-\nabla_D\mathcal L(\theta^t)$ targets the second row.
+An optimiser-transformed update or a dense reference trajectory must not be substituted for either quantity inside the same argument.
+
+\subsection{Filtration and Fitted-Information Notation}
+\label{subsec:intro_filtration}
+The workbook uses the filtration $F_D^t$ and the CAT-observed filtration $F_{\mathrm{obs}}^t$ from Assumption~\ref{assump:filter}, with
+\[
+    F_{\mathrm{obs}}^t\subseteq F_D^t.
+\]
+Before the current stochastic gradient is observed, $\theta^t$, $A^t$, $S^t$, the fitted model $\widehat P_t$, and estimator hyperparameters are $F_{\mathrm{obs}}^{t-1}$-measurable.
+Exact operational CAT therefore conditions on the available pre-step information and the newly observed active block:
+\[
+    \mathbb E\!\left[G_{S^t}^t\mid F_{\mathrm{obs}}^{t-1},G_{A^t}^t\right].
+\]
+
+\subsection{Interleaving Operator}
+\label{sec:InterleavingOperator}
+Let $A=(a_1,\ldots,a_{|A|})$ and $S=(s_1,\ldots,s_{|S|})$ be the increasing-order index tuples associated with disjoint sets $A,S\subseteq D$ such that $A\cup S=D$.
+Define the local-index maps $\pi_A(a_j):=j$ and $\pi_S(s_k):=k$.
+The active-first interleaving operator
+\[
+    \mathcal I_{A,S}:\mathbb R^{|A|}\times\mathbb R^{|S|}\to\mathbb R^d
+\]
+is defined coordinatewise by
+\begin{equation}
+    \label{eq:interleaveoperator}
+    \bigl[\mathcal I_{A,S}(x_A,x_S)\bigr]_i
+    :=
+    \begin{cases}
+        (x_A)_{\pi_A(i)}, & i\in A,\\
+        (x_S)_{\pi_S(i)}, & i\in S.
+    \end{cases}
+\end{equation}
+For example, with $A=(2,4,5)$, $S=(1,3)$, $x_A=(0.2,0.8,0.6)$, and $x_S=(0.1,3.6)$,
+\[
+    \mathcal I_{A,S}(x_A,x_S)=(0.1,0.2,3.6,0.8,0.6).
+\]
+Hence
+\[
+    g_D^t=\mathcal I_{A^t,S^t}\!\left(g_{A^t}^t,g_{S^t}^t\right).
+\]
+For matrices, let $E_A\in\{0,1\}^{|A|\times d}$ and $E_S\in\{0,1\}^{|S|\times d}$ be the selection matrices satisfying $E_Ax=x_A$ and $E_Sx=x_S$.
+Then
+\[
+    \Sigma_{AA}=E_A\Sigma E_A^\top,
+\]
+not a full $d\times d$ permutation.
+The block-order permutation is
+\[
+    \Pi_{A,S}:=\begin{bmatrix}E_A\\E_S\end{bmatrix},
+\]
+so vector interleaving and the corresponding two-sided matrix interleaving are
+\[
+    \mathcal I_{A,S}(x_A,x_S)
+    =\Pi_{A,S}^\top\begin{bmatrix}x_A\\x_S\end{bmatrix},
+    \qquad
+    \mathcal I^{(2)}_{A,S}(M)
+    :=\Pi_{A,S}^\top M\Pi_{A,S},
+\]
+where $M$ is expressed in $(A,S)$ block order.

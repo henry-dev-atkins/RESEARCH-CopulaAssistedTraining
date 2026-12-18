@@ -1,0 +1,10 @@
+extends = ["../federated_runtime_144_mixed_current_20261015/experiment.toml"]
+
+[experiment]
+name = "federated_runtime_132_sparse_boundary_current_20261016"
+
+[training]
+max_steps = 132
+
+[data.subset]
+train_examples = 16896

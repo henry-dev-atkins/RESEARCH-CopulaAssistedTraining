@@ -1,0 +1,78 @@
+
+[CAT]
+active_ratio = 0.25
+closure = "None"
+compute_level = "dense"
+enabled = true
+warmup_steps = 32
+
+
+[CAT.estimator]
+name = "zero"
+
+[CAT.selector]
+name = "random_sparse_architectural"
+unit = "resnet_natural_component"
+
+[data]
+batch_size = 128
+dataset = "CIFAR10"
+eval_batch_size = 128
+num_workers = 4
+pin_memory = true
+prepared_manifest = "data/manifest.json"
+root = "data"
+
+[experiment]
+device = "cuda"
+name = "federated_cifar10_resnet18_cat_ar0p25_zero_random_none_dense_seed0"
+seed = 0
+
+[federated]
+client_count = 4
+clients_per_round = 4
+local_steps_per_round = 32
+serialization = "indexed_fp32"
+
+[model]
+activation = "relu"
+bias = true
+hidden_dims = [64, 128, 256, 512]
+input_dim = 3072
+name = "cifar_resnet18"
+output_dim = 10
+
+[optimizer]
+grad_clip_norm = 0.0
+learning_rate = 0.1
+rule = "sgd"
+weight_decay = 0.0
+grad_clip_scope = "none"
+weight_decay_mode = "none"
+weight_decay_scope = "none"
+
+[protocol]
+barrier_steps = [32, 64, 96, 98]
+card_id = "federated_cifar10_resnet18"
+examples_per_client = 12500
+local_batch_size = 128
+local_steps_per_epoch = 98
+message_header_bytes = 32
+partition_rule = "example_id_mod_client_count"
+[training]
+allow_tf32 = false
+deterministic_algorithms = true
+epochs = 100
+loss = "cross_entropy"
+max_steps = 0
+validation_max_batches = 0
+
+[optimizer.lr_schedule]
+kind = "constant"
+
+[training.precision]
+policy = "fp32"
+
+[use_case]
+name = "federated_cifar10_resnet18"
+protocol_id = "federated_cifar10_resnet18"

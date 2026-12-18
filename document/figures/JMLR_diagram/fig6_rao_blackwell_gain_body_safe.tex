@@ -1,0 +1,35 @@
+% fig6_rao_blackwell_gain_body_safe.tex -- v4
+\begingroup
+\pgfplotsset{compat=1.18}
+\definecolor{Warm}{RGB}{251,238,220}
+\definecolor{SGDBlue}{RGB}{30,92,170}
+\definecolor{CATOrange}{RGB}{225,105,15}
+\definecolor{GainFill}{RGB}{220,235,248}
+\begin{tikzpicture}
+\begin{axis}[
+  width=12.6cm, height=8.2cm,
+  title={Rao-Blackwell gain}, title style={font=\Large},
+  xlabel={training step / epoch}, ylabel={variance / noise scale},
+  xmode=log, ymode=log, xmin=1, xmax=1e3, ymin=1e-6, ymax=1,
+  axis line style={line width=0.55pt}, tick style={line width=0.45pt}, ticklabel style={font=\small}, label style={font=\normalsize},
+  clip=false, axis on top=true, samples=240,
+]
+  \fill[Warm, opacity=0.75] (axis cs:1,1e-6) rectangle (axis cs:7.5,1);
+  \node[font=\small, text=black!55] at (axis cs:3.0,4e-6) {dense / full};
+  \addplot[name path=sgd, SGDBlue, line width=1.1pt, domain=1:1e3]
+    {x<=7.5 ? 0.75*pow(x,-0.78) : 4.0e-4 + (0.75*pow(7.5,-0.78)-4.0e-4)*pow(x/7.5,-0.92)};
+  \addplot[name path=cat, CATOrange, line width=1.1pt, domain=1:1e3]
+    {x<=7.5 ? 0.75*pow(x,-0.78) : 1.0e-5 + (0.75*pow(7.5,-0.78)-1.0e-5)*pow(x/7.5,-1.88)};
+  \addplot[GainFill, opacity=0.55] fill between[of=sgd and cat];
+  \addplot[SGDBlue, line width=1.1pt, domain=1:1e3]
+    {x<=7.5 ? 0.75*pow(x,-0.78) : 4.0e-4 + (0.75*pow(7.5,-0.78)-4.0e-4)*pow(x/7.5,-0.92)};
+  \addplot[CATOrange, line width=1.1pt, domain=1:1e3]
+    {x<=7.5 ? 0.75*pow(x,-0.78) : 1.0e-5 + (0.75*pow(7.5,-0.78)-1.0e-5)*pow(x/7.5,-1.88)};
+  % vertical arrow placed where the gap is clear; label set above the curves
+  \draw[<->, line width=0.7pt] (axis cs:80,1.85e-2)--(axis cs:80,1.85e-3);
+  \node[anchor=west, font=\normalsize, fill=white, inner sep=1pt] at (axis cs:116,4.4e-2) {Rao-Blackwell gain};
+  \node[anchor=west, text=SGDBlue, font=\normalsize, fill=white, inner sep=1pt] at (axis cs:360,2.5e-3) {SGD variance};
+  \node[anchor=west, text=CATOrange, font=\normalsize, fill=white, inner sep=1pt] at (axis cs:360,2.2e-5) {CAT variance};
+\end{axis}
+\end{tikzpicture}
+\endgroup

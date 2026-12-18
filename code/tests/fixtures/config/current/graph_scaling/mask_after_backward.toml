@@ -1,0 +1,14 @@
+
+[diagnostic]
+kind = "graph_scaling"
+
+[experiment]
+device = "cuda"
+name = "fixture_graph_scaling_mask_after_backward"
+seed = 0
+
+[graph_scaling]
+active_fraction = 0.125
+algorithm = "mask_after_backward"
+batch_size = 2
+steps = 1

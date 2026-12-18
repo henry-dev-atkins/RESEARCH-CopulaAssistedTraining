@@ -1,0 +1,14 @@
+extends = ["../../test-suite/transformer_wikitext2/native_reference_condition/experiment.toml"]
+
+[experiment]
+name = "transformer_wikitext2_lre_postwarmup24_data3200_current"
+
+[CAT]
+active_ratio = 0.01
+warmup_steps = 200
+
+[data.subset]
+train_examples = 3200
+
+[training]
+max_steps = 224

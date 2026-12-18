@@ -1,0 +1,79 @@
+
+[CAT]
+active_count = 2
+closure = "None"
+compute_level = "dense"
+enabled = true
+warmup_steps = 256
+
+[CAT.distribution]
+name = "vine_copula"
+
+[CAT.distribution.vine_copula]
+conditional_samples = 64
+families = ["independence", "gaussian", "student_t"]
+student_pair_df = 5
+truncation_depth = 2
+uniform_clip = 1e-06
+
+[CAT.estimator]
+name = "vine_copula"
+
+[CAT.estimator.vine_copula]
+family_refit_interval_steps = 0
+history_window = 256
+minimum_edge_support = 16
+parameter_refit_interval_steps = 1
+
+[CAT.selector]
+name = "random_sparse_architectural"
+unit = "vine_d8_window"
+
+[data]
+batch_size = 1
+dataset = "GeneratedVineUpdate8"
+eval_batch_size = 1
+num_workers = 0
+pin_memory = false
+prepared_manifest = "data/manifest.json"
+root = "data"
+
+[experiment]
+device = "cuda"
+name = "vine_d8_synthetic_cat_ac2_vine_copula_random_sparse_architectural_vine_d8_window_none_dense_seed2"
+seed = 2
+
+[model]
+activation = "identity"
+bias = false
+hidden_dims = []
+input_dim = 8
+name = "vine_d8_update_target"
+output_dim = 1
+
+[optimizer]
+grad_clip_norm = 0.0
+learning_rate = 0.01
+rule = "sgd"
+weight_decay = 0.0
+grad_clip_scope = "none"
+weight_decay_mode = "none"
+weight_decay_scope = "none"
+
+[training]
+allow_tf32 = false
+deterministic_algorithms = false
+epochs = 1
+loss = "direct_generated_update"
+max_steps = 2304
+validation_max_batches = 0
+
+[optimizer.lr_schedule]
+kind = "constant"
+
+[training.precision]
+policy = "fp32"
+
+[use_case]
+name = "vine_d8_synthetic"
+protocol_id = "vine_d8_synthetic"

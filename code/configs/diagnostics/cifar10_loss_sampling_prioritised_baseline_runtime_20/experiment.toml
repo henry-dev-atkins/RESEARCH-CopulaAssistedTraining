@@ -1,0 +1,13 @@
+extends = ["../../paper-suite/cifar10_loss_sampling/loss_prioritised_sampler_baseline_cpp/seed0/experiment.toml"]
+
+[experiment]
+name = "cifar10_loss_sampling_prioritised_baseline_runtime_20"
+
+[data.subset]
+train_examples = 512
+val_examples = 256
+selection = "first_after_seeded_shuffle"
+
+[training]
+max_steps = 20
+validation_max_batches = 1

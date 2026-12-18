@@ -1,0 +1,4 @@
+extends = ["../federated_runtime_32_r16_current/experiment.toml"]
+
+[experiment]
+name = "federated_runtime_short_32_steps_r16_probe_20261019_1317"

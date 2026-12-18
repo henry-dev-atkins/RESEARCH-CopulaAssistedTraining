@@ -1,0 +1,35 @@
+% fig5_cat_error_terms_body_safe.tex -- v4
+\begingroup
+\pgfplotsset{compat=1.18}
+\definecolor{Warm}{RGB}{251,238,220}
+\definecolor{SGDGray}{RGB}{95,95,95}
+\definecolor{CATBlue}{RGB}{30,92,170}
+\definecolor{CondPurple}{RGB}{125,60,185}
+\definecolor{MissOrange}{RGB}{230,110,20}
+\definecolor{NoiseGreen}{RGB}{0,130,35}
+\begin{tikzpicture}
+\begin{axis}[
+  width=12.8cm, height=8.4cm,
+  title={CAT error terms}, title style={font=\Large},
+  xlabel={training step / epoch}, ylabel={mean-squared update error},
+  xmode=log, ymode=log, xmin=1, xmax=1e5, ymin=1e-6, ymax=1,
+  axis line style={line width=0.55pt}, tick style={line width=0.45pt}, ticklabel style={font=\small}, label style={font=\normalsize},
+  legend style={draw=black!35, fill=white, font=\scriptsize, at={(0.50,-0.19)}, anchor=north, legend columns=2, /tikz/every even column/.append style={column sep=0.55cm}},
+  legend cell align=left, clip=false, axis on top=true, samples=240,
+]
+  \fill[Warm, opacity=0.75] (axis cs:1,1e-6) rectangle (axis cs:10,1);
+  \node[font=\small, text=black!55] at (axis cs:3.1,0.48) {dense / full};
+  \draw[black!45, dashed, line width=0.55pt] (axis cs:10,1e-6)--(axis cs:10,1);
+  \addplot[SGDGray, dashed, line width=1.0pt, domain=1:1e5]
+    {x<=10 ? 0.14 : 0.015 + (0.14-0.015)*pow(x/10,-0.18)}; \addlegendentry{SGD variance scale}
+  \addplot[CATBlue, line width=1.05pt, domain=1:1e5]
+    {x<=10 ? 0.14 : 2.3e-3 + (0.14-2.3e-3)*pow(x/10,-1.18)}; \addlegendentry{total CAT error}
+  \addplot[MissOrange, densely dotted, line width=1.1pt, domain=10:1e5]
+    {2.0e-4 + (0.14-2.0e-4)*pow(x/10,-1.35)}; \addlegendentry{$\epsilon_{\rm misspec}(A_t)$}
+  \addplot[NoiseGreen, dashdotted, line width=1.0pt, domain=10:1e5]
+    {1.0e-6 + (0.14-1.0e-6)*pow(x/10,-1.75)}; \addlegendentry{estimation / MC / SGD-noise}
+  \addplot[CondPurple, dotted, line width=1.3pt, domain=10:1e5]
+    {2.0e-3}; \addlegendentry{$\epsilon_{\rm cond}(A_t)$}
+\end{axis}
+\end{tikzpicture}
+\endgroup

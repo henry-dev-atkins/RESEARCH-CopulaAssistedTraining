@@ -1,0 +1,64 @@
+
+[CAT]
+active_ratio = 0.1
+closure = "gradient"
+compute_level = "cpp_kernel"
+enabled = true
+warmup_steps = 256
+
+
+[CAT.estimator]
+name = "zero"
+
+[CAT.selector]
+name = "random_sparse_architectural"
+unit = "linear_row"
+
+[data]
+batch_size = 256
+dataset = "MNIST"
+eval_batch_size = 256
+num_workers = 4
+pin_memory = true
+prepared_manifest = "data/manifest.json"
+root = "data"
+
+[experiment]
+device = "cuda"
+name = "student_mnist49_cat_ar0p1_zero_random_sparse_architectural_linear_row_gradient_cpp_seed1"
+seed = 1
+
+[model]
+activation = "identity"
+bias = true
+hidden_dims = []
+input_dim = 49
+name = "student_mnist49_linear_7x7"
+output_dim = 10
+
+[optimizer]
+grad_clip_norm = 0.0
+learning_rate = 0.05
+rule = "sgd"
+weight_decay = 0.0
+grad_clip_scope = "none"
+weight_decay_mode = "none"
+weight_decay_scope = "none"
+
+[training]
+allow_tf32 = false
+deterministic_algorithms = false
+epochs = 10
+loss = "cross_entropy"
+max_steps = 0
+validation_max_batches = 0
+
+[optimizer.lr_schedule]
+kind = "constant"
+
+[training.precision]
+policy = "fp32"
+
+[use_case]
+name = "student_mnist49"
+protocol_id = "student_mnist49"

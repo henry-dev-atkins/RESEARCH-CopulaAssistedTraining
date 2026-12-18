@@ -1,0 +1,4 @@
+extends = ["../cifar10_resnet18_runtime_2_mixed/experiment.toml"]
+
+[experiment]
+name = "cifar10_resnet18_runtime_2_mixed_output_validation_20261016"

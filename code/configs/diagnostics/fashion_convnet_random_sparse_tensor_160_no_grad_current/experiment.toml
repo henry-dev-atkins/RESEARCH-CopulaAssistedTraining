@@ -1,0 +1,4 @@
+extends = ["../fashion_convnet_random_sparse_tensor_160_current/experiment.toml"]
+
+[experiment]
+name = "fashion_convnet_random_sparse_tensor_160_no_grad_current"

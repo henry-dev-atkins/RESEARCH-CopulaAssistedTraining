@@ -1,0 +1,1 @@
+extends = ["../../../../../configs/paper-suite/linear_mnist/cat_ar0p1_history_svd_ridge_cyclic_linear_row_none_dense/seed0/experiment.toml"]

@@ -1,0 +1,7 @@
+extends = ["../../paper-suite/movielens_dlrm/baseline_full_update/seed0/experiment.toml"]
+
+[experiment]
+name = "movielens_dlrm_baseline_8_native_dropout_validation_current"
+
+[training]
+max_steps = 8

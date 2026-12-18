@@ -1,0 +1,10 @@
+extends = ["../../paper-suite/mnist_convnet/cat_ar0p1_lre_random_gradient_cpp/seed0/experiment.toml"]
+
+[experiment]
+name = "mnist_convnet_rank16_runtime_160_current"
+
+[CAT.estimator.lowrank]
+r_max = 16
+
+[training]
+max_steps = 160

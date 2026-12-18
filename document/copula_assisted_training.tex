@@ -1,0 +1,5309 @@
+\section{Copula Assisted Training}
+\label{sec:copula_assisted_training}
+Gradient acquisition is a measurement problem. 
+Dense backpropagation acquires more current update information than may be necessary. 
+We ask whether a carefully chosen subset of exact measurements, coupled with a conditional model of the unobserved update, can provide a better quality/resource frontier.
+
+Up to iteration $t-1$, CAT fits a distribution to the observed gradient history.
+At iteration $t$, it computes exact coordinates of the current stochastic/minibatch gradient on the active/observed set $A^t$.
+It estimates the inactive/unobserved coordinates on $S^t$ from the fitted model.
+
+\subsection{Compute exact gradients on active set $A^t$}
+For the selected subset $A^t$, compute the exact coordinates of the current stochastic/minibatch gradient restricted to the parameters indexed by $A^t$.
+If $g_D^t$ denotes the realised current dense stochastic gradient, then
+\[
+    g^t_{A^t} := E[g_D^t]_{A^t}.
+\]
+The population gradient $\nabla_D\mathcal L(\theta^t)$ remains the target of the convergence analysis and is not assumed to be available to the algorithm.
+
+\subsection{Estimate gradients on inactive set $S^t$}
+The realised inactive gradient $g^t_{S^t}$ is not computed directly.
+CAT instead evaluates the conditional mean under the fitted law $\widehat P_t$ using the observed pre-step information and the exact active block:
+\[
+    \widehat g^t_{S^t}
+    :=
+    \mathbb E_{\widehat P_t}\!\left[
+        G^t_{S^t}
+        \mid
+        F_{\mathrm{obs}}^{t-1},
+        G^t_{A^t}=g^t_{A^t}
+    \right].
+\]
+Sampling-based estimators may approximate this mean by Monte Carlo.
+The production update below uses the deterministic conditional-mean estimate.
+This leads to the following \textbf{CAT update rule} using a partially estimated gradient:
+\begin{equation}
+    \label{eq:UpdateRule}
+    \theta^{t+1} = \theta^t - \eta \mathcal I_{A^t,S^t}(g^t_{A^t},\hat{g}^t_{S^t})
+\end{equation}
+Dense observations initialise the model.
+The stopping diagnostic is evaluated only after the current exact update has entered the state.
+The estimator is trained only from exact active coordinates.
+
+
+\begin{algorithm}[H]
+\caption{Copula‐Assisted Training with an explicit warm-up surface}
+\label{alg:copula_assisted^training}
+\begin{algorithmic}[1]
+  \Require
+    \\
+    $\theta^0 \in \mathbb{R}^d$ \Comment{initial parameters} \\
+    $\eta > 0$ \Comment{learning rate}
+    \\
+    $T$ \Comment{total iterations}
+    \\
+    $T_{\min},T_{\max}$ and $\operatorname{WarmupReady}$ \Comment{observable warm-up rule}
+    \\
+    $\{a^t\}_{t=0}^{T-1}$ or feasible families $\{\mathcal A_t\}$ \Comment{active-set size or closed candidates}
+    \\
+    $\mathbb{G}$ \Comment{joint gradient model over $D = \{1,\dots,d\}$}
+
+  \State initialise $\widehat P_0$ and set $\mathrm{warmup}\gets\mathrm{true}$
+  \For{$t = 0,1,\dots,T-1$}
+    \If{$\mathrm{warmup}$}
+      \State $A^t\gets D$, $S^t\gets\varnothing$
+      \State Observe/compute the full current stochastic gradient $g_D^t$; set $\tilde g_D^t\gets g_D^t$
+      \State Update $\widehat P_{t+1}$ using the exact full observation $g_D^t$
+      \State $\mathrm{warmup}\gets\neg\operatorname{WarmupReady}(t+1,\widehat P_{t+1})\land(t+1<T_{\max})$
+    \Else
+      \State $A^t \gets \operatorname{Select}(F_{\mathrm{obs}}^{t-1},a^t,\mathcal A_t)$
+      \State $S^t \gets D \setminus A^t$
+      \State Observe/compute the exact current stochastic-gradient block $g^t_{A^t}$
+      \State $\hat g^t_{S^t} \gets \mathbb{E}_{\widehat P_t}\!\bigl[G^t_{S^t}\mid F_{\mathrm{obs}}^{t-1},G^t_{A^t}=g^t_{A^t}\bigr]$
+      \State $\tilde g_D^t \gets \mathcal I_{A^t,S^t}\bigl(g^t_{A^t},\hat g^t_{S^t}\bigr)$
+      \State Update $\widehat P_{t+1}$ using the exact observed pair $(A^t,g^t_{A^t})$
+    \EndIf
+    \State $\theta^{t+1} \gets \theta^t - \eta \tilde g_D^t$
+  \EndFor
+
+  \Ensure $\theta^T$
+\end{algorithmic}
+\end{algorithm}
+
+
+
+
+\begin{figure}[H]
+  \centering
+  \statusschematic\par\medskip
+  % build the child PDF automatically if it's missing/stale
+  \includestandalone[mode=tex,width=0.8\linewidth]{CAT_figure}
+  \caption{
+  Schematic per-step CAT flow (illustrative, not empirical). 
+  Green denotes the active/observed set $A^t$.
+  The three initial columns illustrate three warm-up steps. 
+  The diagram does not encode systems closure.}
+  \label{diagram}
+\end{figure}
+
+
+\subsection{Observation Protocol}
+\label{subsec:observation_protocol}
+Assumption~\ref{assump:filter} defines the observed filtration $F_{\mathrm{obs}}^{t-1}$.
+The fitted model and active set are determined from this pre-step information.
+Completed or imputed inactive gradients may form the optimisation direction but are never fed back as exact observations for learning the gradient dynamics.
+The difference between complete-history and observed-history conditional targets is measured by $\varepsilon_{\mathrm{obs}}(A^t,S^t)$ in Proposition~\ref{theorem:general_error_decomp}.
+When $F_{\mathrm{obs}}^{t-1}=F_D^{t-1}$, this observation term is zero.
+Full-gradient warm-up and selection constraints reduce observation staleness.
+
+
+\section{CAT Analysis}
+\label{sec:cat_analysis}
+\label{sec:convergence}
+\label{sec:ConvergenceAnalysis}
+
+
+\subsection{Analytical Approaches}
+The population-gradient target at step $t$ is $\nabla_D\mathcal L(\theta^t)$, however the CAT mechanism does not observe this quantity.
+The current stochastic-gradient random vector is $G_D^t$ and it's realisation (the current realised stochastic gradient) is $g_D^t$.
+The fitted inactive prediction after observing the active block is $\widehat g_{S^t}^t$.
+The resulting dense CAT random gradient direction is $\widetilde G_D^t$ with realisation (the realised random predicted gradient direction) is $\widetilde g_D^t$.
+The pre-step mean complete CAT direction is
+\begin{equation}
+\label{eq:cat_conditional_mean}
+    \overline g_{\mathrm{CAT},D}^t
+    :=
+    \mathbb E\!\left[
+        \widetilde G_D^t
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right],
+\end{equation}
+which is not the same as the step wise inactive estimation $\widehat g_{S^t}^t$.
+It averages the complete CAT direction over the current stochastic draw with a fixed pre-step information filtration.
+If you measured this step's CAT direction many times ($\widehat g_{S^t}^t$), it's mean would converge to this value.
+The CAT conditional bias and varience obey
+\begin{equation}
+    \label{eq:cat_conditional_bias_variance}
+    %\label{eq:cat_conditional_bias}
+    %\label{eq:cat_conditional_variance}
+    b_{\mathrm{CAT}}^t
+    :=
+    \overline g_{\mathrm{CAT},D}^t
+    -
+    \nabla_D\mathcal L(\theta^t),
+    \quad
+    V_{\mathrm{CAT}}^t
+    :=
+    \mathbb E\!\left[
+        \|\widetilde G_D^t-\overline g_{\mathrm{CAT},D}^t\|_2^2
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right].
+\end{equation}
+The bias--variance identity is
+\begin{equation}
+\label{eq:population_error_bias_variance}
+    \operatorname{MSE}_{\mathrm{pop}}^t
+    =
+    \|b_{\mathrm{CAT}}^t\|_2^2
+    +
+    V_{\mathrm{CAT}}^t.
+\end{equation}
+For reference, the matched-SGD conditional trace variance is
+\begin{equation}
+\label{eq:sgd_conditional_variance}
+    V_{\mathrm{SGD}}^t
+    :=
+    \mathbb E\!\left[
+        \|G_D^t-\mathbb E[G_D^t\mid F_{\mathrm{obs}}^{t-1}]\|_2^2
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right].
+\end{equation}
+Error terms can be represented through the instantaneous reconstruction error between this steps draw and the correct gradient if measured, and the population error between this draw and the population gradient. 
+The realised reconstruction residual and it's MSE is
+\begin{equation}
+    \label{eqn:error_simple}
+    %\label{eq:reconstruction_error_mse}
+    e_{\mathrm{rec}}^t
+    :=
+    \widetilde g_D^t-g_D^t,
+    \quad
+    \operatorname{MSE}_{\mathrm{rec}}^t
+    :=
+    \mathbb E\!\left[
+        \|\widetilde G_D^t-G_D^t\|_2^2
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right].
+\end{equation}
+The realised population-gradient residual is
+\begin{equation}
+    \label{eqn:pop_error_simple}
+    %\label{eq:population_error_mse}
+    e_{\mathrm{pop}}^t
+    :=
+    \widetilde g_D^t-
+    \nabla_D\mathcal L(\theta^t),
+    \quad
+    \operatorname{MSE}_{\mathrm{pop}}^t
+    :=
+    \mathbb E\!\left[
+        \|\widetilde G_D^t-\nabla_D\mathcal L(\theta^t)\|_2^2
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right].
+\end{equation}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{p{0.28\linewidth}p{0.28\linewidth}p{0.34\linewidth}}
+    \toprule
+    Object & Symbol & Role \\
+    \midrule
+    Population target & $\nabla_D\mathcal L(\theta^t)$ & Analytical descent target is not observed by CAT. \\
+    Stochastic gradient & $G_D^t$ & Current random dense stochastic-gradient draw. \\
+    Practical CAT direction & $\widetilde G_D^t$ & Complete random direction used by fitted CAT. \\
+    Inactive prediction & $\widehat g_{S^t}^t$ & Fitted inactive block after observing the active block. \\
+    Mean CAT direction & $\overline g_{\mathrm{CAT},D}^t$ & Pre-step conditional mean of $\widetilde G_D^t$. \\
+    \bottomrule
+\end{tabular}
+\caption{Core objects used in the CAT analysis.}
+\label{tab:cat_analysis_objects}
+\end{table}
+
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lll}
+    \toprule
+    Lens & Quantity & Question \\
+    \midrule
+    Stochastic optimisation & $\overline g_{\mathrm{CAT},D}^t$, $b_{\mathrm{CAT}}^t$, $V_{\mathrm{CAT}}^t$ & Does CAT give expected descent and convergence?  \\
+    Population error & $e_{\mathrm{pop}}^t$ & How far is one realised CAT direction from the population gradient?  \\
+    Gradient reconstruction & $e_{\mathrm{rec}}^t$, $\operatorname{MSE}_{\mathrm{rec}}^t$ & How well does CAT reconstruct the current dense stochastic-gradient draw?  \\
+    \bottomrule
+    \end{tabular}
+    \caption{The three analytical approaches used below.}
+    \label{tab:cat_analysis_lenses}
+\end{table}
+Stochastic optimisation is the primary convergence approach.
+Population-gradient error gives a conservative pathwise robustness approach.
+Gradient reconstruction explains how accurately CAT reproduces the current dense stochastic-gradient draw.
+The three approaches are connected explicitly below but answer different questions.
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[t]{0.31\linewidth}
+        \vspace{0pt}%
+        \centering
+        \resizebox{0.98\linewidth}{!}{%
+            \input{figures/JMLR_diagram/fig3_training_loss_body_safe}%
+        }
+        \phantomsubcaption
+        \label{fig:training-loss}
+    \end{subfigure}\hfill%
+    \begin{subfigure}[t]{0.31\linewidth}
+        \vspace{0pt}%
+        \centering
+        \resizebox{0.98\linewidth}{!}{%
+            \input{figures/JMLR_diagram/fig4_validation_accuracy_body_safe}%
+        }
+        \phantomsubcaption
+        \label{fig:validation-accuracy}
+    \end{subfigure}\hfill%
+    \begin{subfigure}[t]{0.31\linewidth}
+        \vspace{0pt}%
+        \centering
+        \resizebox{0.98\linewidth}{!}{%
+            \input{figures/JMLR_diagram/fig5_cat_error_terms_body_safe}%
+        }
+        \phantomsubcaption
+        \label{fig:cat-error-terms}
+    \end{subfigure}
+
+    \caption{
+    Illustrative convergence schematics. 
+    These do not show measured data.
+    The left and middle panels show optimisation trajectories, while the right panel shows schematic reconstruction-error components.
+    The reconstruction terms do not by themselves determine the optimisation
+    trajectories or constitute a population-gradient error floor.}
+    \label{fig:cat-training-dynamics}
+\end{figure}
+
+\subsection{Stochastic Optimisation}
+\label{sec:cat_analysis__stochastic_optimisation}
+
+
+\subsubsection{Conditional Smoothness}
+
+\begin{proposition}[Conditional smoothness]
+\label{prop:conditional_smoothness}
+Assume Assumptions~\ref{assump:smoothness} and~\ref{assump:filter}.
+Let $H^t$ be a square-integrable random update direction.
+For the update $\theta^{t+1}=\theta^t-\eta_tH^t$,
+\begin{equation}
+\label{eq:conditional_smoothness}
+    \mathbb E\!\left[
+        \mathcal L(\theta^{t+1})
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \le
+    \mathcal L(\theta^t)
+    -
+    \eta_t
+    \left\langle
+        \nabla_D\mathcal L(\theta^t),
+        \mathbb E[H^t\mid F_{\mathrm{obs}}^{t-1}]
+    \right\rangle
+    +
+    \frac{L\eta_t^2}{2}
+    \mathbb E\!\left[
+        \|H^t\|_2^2
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right].
+\end{equation}
+Proven in Appendix~\ref{proof:conditional_smoothness}.
+\end{proposition}
+
+\subsubsection{CAT One-step Bound}
+This section covers the bias variance of CAT through one step descent expressions, as is standard in stochastic analysis. 
+These are not novel, and the applied methods follow existing methods of bias/variance investigations as is standard in stochastic gradient descent analyses. 
+Here we investigate how the bias and variance of CAT impact convergence rates, and show that they enter the expressions in an identical way to SGD's own bias and variance.
+\begin{theorem}[CAT one-step conditional expected-loss bound]
+\label{theorem:stochastic_cat_one_step}
+Assume Assumptions~\ref{assump:smoothness}, \ref{assump:control_step_size}, and \ref{assump:filter}.
+Assume $\mathbb E[\|\widetilde G_D^t\|_2^2\mid F_{\mathrm{obs}}^{t-1}]<\infty$.
+For the update $\theta^{t+1}=\theta^t-\eta_t\widetilde G_D^t$,
+\begin{equation}
+\label{eq:cat_master_equation}
+    \mathbb E\!\left[
+        \mathcal L(\theta^{t+1})
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \le
+    \mathcal L(\theta^t)
+    -
+    \eta_t
+    \left\langle
+        \nabla_D\mathcal L(\theta^t),
+        \overline g_{\mathrm{CAT},D}^t
+    \right\rangle
+    +
+    \frac{L\eta_t^2}{2}
+    \mathbb E\!\left[
+        \|\widetilde G_D^t\|_2^2
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right].
+\end{equation}
+Proven in Appendix~\ref{proof:stochastic_cat_one_step}.
+\end{theorem}
+
+\begin{corollary}[Bias--variance form of the CAT one-step bound]
+\label{cor:cat_one_step_bias_variance}
+Under the conditions of Theorem~\ref{theorem:stochastic_cat_one_step},
+\begin{equation}
+\label{eq:stochastic_cat_one_step_bias_variance}
+    \mathbb E\!\left[
+        \mathcal L(\theta^{t+1})
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \le
+    \mathcal L(\theta^t)
+    -
+    \eta_t\left(1-\frac{L\eta_t}{2}\right)
+    \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    -
+    \eta_t(1-L\eta_t)
+    \left\langle
+        \nabla_D\mathcal L(\theta^t),
+        b_{\mathrm{CAT}}^t
+    \right\rangle
+    +
+    \frac{L\eta_t^2}{2}
+    \left(
+        \|b_{\mathrm{CAT}}^t\|_2^2
+        +
+        V_{\mathrm{CAT}}^t
+    \right).
+\end{equation}
+Proven in Appendix~\ref{proof:cat_one_step_bias_variance}.
+\end{corollary}
+Analysing the filter-conditioned dense CAT stochastic gradient estimator expresses an expected-loss upper bound in terms of the CAT mean and conditional second moment. 
+This implies nothing about parameter convergence, or resource savings, it only materialises the idea that an estimator with accurate mean and variance yields an accurate descent.
+This is further developed by Corollary \ref{cor:stochastic_cat_expected_descent}, where the agreement between CAT's fitted conditional mean and the population gradient provides clean convergence. 
+
+\begin{corollary}[CAT one-step expected descent]
+\label{cor:stochastic_cat_expected_descent}
+Under the conditions of Theorem~\ref{theorem:stochastic_cat_one_step}, suppose
+\begin{equation}
+\label{eq:cat_expected_descent_condition}
+    \left\langle
+        \nabla_D\mathcal L(\theta^t),
+        \overline g_{\mathrm{CAT},D}^t
+    \right\rangle
+    >
+    \frac{L\eta_t}{2}
+    \mathbb E\!\left[
+        \|\widetilde G_D^t\|_2^2
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right].
+\end{equation}
+Then
+\begin{equation}
+    \mathbb E\!\left[
+        \mathcal L(\theta^{t+1})
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    <
+    \mathcal L(\theta^t).
+\end{equation}
+The condition is analytical unless its population-gradient term is estimated, in which case estimator error needs considering.
+See Theorem \ref{} for estimator factors.
+XXX: NOTE: REVIEW: FIND THE REFERENCE HERE!
+Proven in Appendix~\ref{proof:stochastic_cat_expected_descent}.
+\end{corollary}
+
+\begin{corollary}[Conditionally unbiased CAT one-step bound]
+\label{cor:unbiased_stochastic_cat_one_step}
+Under the conditions of Corollary~\ref{cor:cat_one_step_bias_variance}, suppose $b_{\mathrm{CAT}}^t=0$.
+Then
+\begin{equation}
+\label{eq:unbiased_stochastic_cat_one_step}
+    \mathbb E\!\left[
+        \mathcal L(\theta^{t+1})
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \le
+    \mathcal L(\theta^t)
+    -
+    \eta_t\left(1-\frac{L\eta_t}{2}\right)
+    \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    +
+    \frac{L\eta_t^2}{2}V_{\mathrm{CAT}}^t.
+\end{equation}
+For $0<\eta_t\le1/L$, the gradient coefficient is at least $\eta_t/2$.
+Proven in Appendix~\ref{proof:unbiased_stochastic_cat_one_step}.
+\end{corollary}
+
+\subsubsection{Smooth Objective Stationarity}
+From the bias variance expressions, we now investigate how the accuracy of CAT impacts update, by expressing the size and alignment of the CAT update to the population gradient. 
+When the mean and conditional variance are controlled, updates are stationary and stable.
+\begin{corollary}[Smooth Objective Stationarity]
+\label{theorem:stochastic_cat_global_smooth}
+Assume Assumptions~\ref{assump:smoothness}, \ref{assump:control_step_size}, and \ref{assump:filter}.
+Assume the conditional second moment of $\widetilde G_D^t$ is finite.
+Suppose there are constants $c_{\mathrm{align}}>0$ and $c_{\mathrm{size}}>0$, and a non-negative $F_{\mathrm{obs}}^{t-1}$-measurable sequence $s_t^2$, such that
+\begin{equation}
+\label{eq:stochastic_cat_alignment_condition}
+    \left\langle
+        \nabla_D\mathcal L(\theta^t),
+        \overline g_{\mathrm{CAT},D}^t
+    \right\rangle
+    \ge
+    c_{\mathrm{align}}
+    \|\nabla_D\mathcal L(\theta^t)\|_2^2,
+\end{equation}
+\begin{equation}
+\label{eq:stochastic_cat_second_moment_condition}
+    \mathbb E\!\left[
+        \|\widetilde G_D^t\|_2^2
+        \middle|
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \le
+    c_{\mathrm{size}}
+    \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    +s_t^2.
+\end{equation}
+Let
+\begin{equation}
+\label{eq:stochastic_cat_step_coefficient}
+    c_t
+    :=
+    c_{\mathrm{align}}
+    -
+    \frac{L\eta_t}{2}c_{\mathrm{size}},
+\end{equation}
+and assume $c_t\ge c>0$.
+Then, for every $T\ge1$,
+\begin{equation}
+\label{eq:stochastic_cat_global_smooth_weighted}
+    \sum_{t=0}^{T-1}
+    \eta_t c_t
+    \mathbb E\!\left[
+        \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \right]
+    \le
+    \mathcal L(\theta^0)-\mathcal L_\star
+    +
+    \frac L2
+    \sum_{t=0}^{T-1}
+    \eta_t^2\mathbb E[s_t^2].
+\end{equation}
+Consequently,
+\begin{equation}
+\label{eq:stochastic_cat_global_smooth_average}
+    \frac{
+        \sum_{t=0}^{T-1}
+        \eta_t
+        \mathbb E\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    }{
+        \sum_{t=0}^{T-1}\eta_t
+    }
+    \le
+    \frac{
+        \mathcal L(\theta^0)-\mathcal L_\star
+        +
+        \frac L2\sum_{t=0}^{T-1}\eta_t^2\mathbb E[s_t^2]
+    }{
+        c\sum_{t=0}^{T-1}\eta_t
+    }.
+\end{equation}
+For constant $\eta_t=\eta$, this reduces to
+\begin{equation}
+\label{eq:stochastic_cat_global_smooth_constant}
+    \frac1T
+    \sum_{t=0}^{T-1}
+    \mathbb E\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \le
+    \frac{\mathcal L(\theta^0)-\mathcal L_\star}{\eta cT}
+    +
+    \frac{L\eta}{2cT}
+    \sum_{t=0}^{T-1}\mathbb E[s_t^2].
+\end{equation}
+Proven in Appendix~\ref{proof:stochastic_cat_global_smooth}.
+\end{corollary}
+
+\subsubsection{PL Convergence}
+Taking the expressions developed previously, convergence is explicitly investigated through expected function-value suboptimality under PL-geometry. 
+Note that internal CAT errors have not been introduced yet, nor have bias or variance been bounded.
+Geometric contraction with an accumulated stochastic forcing term is shown.
+
+\begin{corollary}[PL Convergence]
+\label{theorem:stochastic_cat_global_pl}
+Assume Assumptions~\ref{assump:smoothness}, \ref{assump:control_step_size}, and \ref{assump:filter}.
+Assume the controls in Equations~\ref{eq:stochastic_cat_alignment_condition} and~\ref{eq:stochastic_cat_second_moment_condition}, with $c_t$ defined by Equation~\ref{eq:stochastic_cat_step_coefficient}.
+Invoke the PL part of Assumption~\ref{assump:smoothness} with parameter $\mu>0$.
+Define
+\begin{equation}
+\label{eq:stochastic_cat_pl_factor}
+    q_t
+    :=
+    1-2\mu\eta_t c_t,
+\end{equation}
+and assume $0\le q_t\le1$.
+Then
+\begin{equation}
+\label{eq:stochastic_cat_global_pl}
+\begin{split}
+    \mathbb E\!\left[
+        \mathcal L(\theta^T)-\mathcal L_\star
+    \right]
+    \le{}
+    \left(\prod_{j=0}^{T-1}q_j\right)
+    \left(\mathcal L(\theta^0)-\mathcal L_\star\right)
+    +
+    \frac L2
+    \sum_{t=0}^{T-1}
+    \eta_t^2\mathbb E[s_t^2]
+    \prod_{j=t+1}^{T-1}q_j.
+\end{split}
+\end{equation}
+For constant $\eta_t=\eta$, constant $c_t=c$, and $\mathbb E[s_t^2]\le s^2$, let $q:=1-2\mu\eta c$.
+Then
+\begin{equation}
+\label{eq:stochastic_cat_global_pl_constant}
+\begin{split}
+    \mathbb E\!\left[
+        \mathcal L(\theta^T)-\mathcal L_\star
+    \right]
+    \le{}
+    q^T\left(\mathcal L(\theta^0)-\mathcal L_\star\right)
+    +
+    \frac{L\eta s^2}{4\mu c}
+    \left(1-q^T\right).
+\end{split}
+\end{equation}
+Proven in Appendix~\ref{proof:stochastic_cat_global_pl}.
+\end{corollary}
+
+
+\subsubsection{Parameter Distance}
+To investigate parameter distance convergence, strong convexity is invoked and the expected squared distance to the unique minimiser is analysed.
+This makes explicit the convergences dependence on both bias through $s_t$ and the estimator accuracy through $q_j$. 
+Estimator accuracy both slows convergence and increases variance, while the bias impacts only the variance through term two. 
+
+\begin{corollary}[Parameter distance under strong convexity]
+\label{cor:stochastic_cat_parameter_distance}
+Assume the conditions of Theorem~\ref{theorem:stochastic_cat_global_pl} and Assumption~\ref{assump:strong_convexity}.
+Then
+\begin{equation}
+\label{eq:stochastic_cat_parameter_distance}
+\begin{split}
+    \mathbb E\!\left[
+        \|\theta^T-\theta^\star\|_2^2
+    \right]
+    \le{}
+    \frac{2}{\mu_{\mathrm{sc}}}
+    \left(\prod_{j=0}^{T-1}q_j\right)
+    \bigl(\mathcal L(\theta^0)-\mathcal L_\star\bigr)
+    +
+    \frac{L}{\mu_{\mathrm{sc}}}
+    \sum_{t=0}^{T-1}
+    \eta_t^2
+    \mathbb E[s_t^2]
+    \prod_{j=t+1}^{T-1}q_j.
+\end{split}
+\end{equation}
+Proven in Appendix~\ref{proof:stochastic_cat_parameter_distance}.
+\end{corollary}
+\begin{corollary}[Relative-bias CAT convergence]
+\label{cor:relative_bias_cat}
+Assume the conditions of Theorem~\ref{theorem:stochastic_cat_one_step}.
+Suppose there are constants
+\[
+    0\le r_{\mathrm{bias}}<1,
+    \qquad
+    c_{\mathrm{var}}\ge0,
+\]
+and a non-negative $F_{\mathrm{obs}}^{t-1}$-measurable sequence $s_t^2$ such that
+\begin{equation}
+\label{eq:relative_bias_condition}
+    \|b_{\mathrm{CAT}}^t\|_2
+    \le
+    r_{\mathrm{bias}}\|\nabla_D\mathcal L(\theta^t)\|_2,
+    \qquad
+    V_{\mathrm{CAT}}^t
+    \le
+    c_{\mathrm{var}}\|\nabla_D\mathcal L(\theta^t)\|_2^2+s_t^2.
+\end{equation}
+Then the stochastic controls in Theorem~\ref{theorem:stochastic_cat_global_smooth} hold with
+\begin{equation}
+\label{eq:relative_bias_controls}
+    c_{\mathrm{align}}
+    =
+    1-r_{\mathrm{bias}},
+    \qquad
+    c_{\mathrm{size}}
+    =
+    (1+r_{\mathrm{bias}})^2+c_{\mathrm{var}}.
+\end{equation}
+Consequently, if
+\begin{equation}
+\label{eq:relative_bias_step_condition}
+    1-r_{\mathrm{bias}}
+    -
+    \frac{L\eta_t}{2}
+    \left[(1+r_{\mathrm{bias}})^2+c_{\mathrm{var}}\right]
+    \ge c>0,
+\end{equation}
+then Theorem~\ref{theorem:stochastic_cat_global_smooth} applies.
+Under PL, Theorem~\ref{theorem:stochastic_cat_global_pl} also applies.
+The ratio in Equation~\ref{eq:relative_bias_condition} is an analytical condition; production estimation requires diagnostic full-gradient steps or an explicitly controlled proxy.
+Proven in Appendix~\ref{proof:relative_bias_cat}.
+\end{corollary}
+
+\subsection{CAT vs SGD}
+\label{sec:stochastic_population_analysis}
+\label{sec:cat_rao_blackwell}
+
+\subsubsection{Rao--Blackwell CAT}
+Exact CAT assumes $F_{\mathrm{obs}}^{t-1} \equiv F_{D}^{t}$, and therefore its inactive block by its conditional mean has no estimator error and is:
+\begin{equation}
+\label{eq:exact_cat_definition}
+    \widetilde G_{\mathrm{exact}}^t
+    :=
+    \mathbb E\!\left[
+        G_D^t
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1},
+        G_{A^t}^t
+    \right].
+\end{equation}
+By comparing the exact conditional-mean CAT with SGD under the same stochastic gradient, identical conditional means are shown, and CAT additionally shows a reduced conditional variance. 
+This Rao--Blackwell analysis is not novel, but illustrates a benefit of CAT.
+
+\begin{theorem}[Exact CAT is Rao--Blackwellised SGD]
+\label{theorem:cat_rao_blackwell}
+Assume filtration Assumption~\ref{assump:filter}, that $G_D^t$ has finite conditional second moments and that CAT is exact, meaning that $\widetilde G_D^t=\widetilde G_{\mathrm{exact}}^t$.
+Then, 
+\begin{equation}
+    \label{eq:cat_unbiased}
+    \mathbb{E}[G_D^t\mid F_{\mathrm{obs}}^{t-1}]
+    =
+    \nabla_D\mathcal L(\theta^t)
+    =
+    \mathbb{E}\left[\widetilde G_{\mathrm{exact}}^t \mid F_{\mathrm{obs}}^{t-1}\right]
+\end{equation}
+The variance of the exact CAT update satisfies
+\begin{equation}
+    \label{eq:cat_variance_reduction}
+    % \label{eq:exact_cat_variance_substitution}
+    \boxed{
+    \operatorname{tr}\operatorname{Var}\left(\widetilde G_{\mathrm{exact}}^t\mid F_{\mathrm{obs}}^{t-1}\right)
+    =
+    \operatorname{tr}\operatorname{Var}\left(G_D^t\mid F_{\mathrm{obs}}^{t-1}\right)
+    -
+    \mathcal V_{\mathrm{res}}^t(A^t)
+    = 
+    V_{\mathrm{SGD}}^t-\mathcal V_{\mathrm{res}}^t(A^t)
+    }
+\end{equation}
+with residual conditional variance
+\[
+    \mathcal V_{\mathrm{res}}^t(A^t)
+    :=
+    \mathbb E\!\left[
+        \operatorname{tr}\operatorname{Var}\!\left(
+            G^t_{S^t}
+            \mid
+            F_{\mathrm{obs}}^{t-1},G^t_{A^t}
+        \right)
+        \middle|
+        F_{\mathrm{obs}}^{t-1}
+    \right].
+\]
+Hence exact CAT is an unbiased stochastic-gradient estimator whose variance is no larger than that of the original stochastic gradient $G_D^t$.
+The residual conditional variance $\mathcal V_{\mathrm{res}}^t(A^t)$ is the Rao--Blackwell variance reduction relative to the original stochastic draw.
+It is not the amount of inactive variance explained by linkage.
+For statements about structural predictability, define the explained/linkage variance
+\[
+    \mathcal V_{\mathrm{link}}^t(A^t)
+    :=
+    \operatorname{tr}\operatorname{Var}(G_{S^t}^t\mid F_{\mathrm{obs}}^{t-1})
+    -
+    \mathcal V_{\mathrm{res}}^t(A^t).
+\]
+The Rao--Blackwell variance reduction is strict whenever $\mathcal V_{\mathrm{res}}^t(A^t)>0$.
+The structural prediction gain is $\mathcal V_{\mathrm{link}}^t(A^t)$ and is small under weak active--inactive linkage.
+Proven in Appendix~\ref{proof:cat_rao_blackwell}.
+\end{theorem}
+
+
+\begin{figure}[H]
+    \centering
+    \statusschematic\par\medskip
+    \resizebox{0.5\linewidth}{!}{%
+        \input{figures/JMLR_diagram/fig6_rao_blackwell_gain_body_safe}
+    }
+    \caption{
+    This schematic shows idealised variance trajectories for exact CAT and matched SGD.
+    The shaded difference represents the analytical result in Theorem \ref{theorem:cat_rao_blackwell}. 
+    }
+    \label{fig:rb_cat_}
+\end{figure}
+
+\subsubsection{Practical Bias and Variance}
+Following the shown variance reduction, the variance can be decomposed into estimator accuracy, SGD, and residual components.
+This shows, through this Rao--Blackwell lens, how stronger statistical models impact convergence and errors.
+Bias may be reduced to zero in a perfectly fitted model, and the variance depends on both the raw error size and alignment through the final two trace terms.  
+\begin{proposition}[Practical CAT bias and variance decomposition]
+\label{prop:practical_cat_bias_variance}
+Assume the conditions of Theorem~\ref{theorem:cat_rao_blackwell}.
+Let $\widetilde G_D^t$ denote the fitted practical CAT direction and $\widetilde G_{\mathrm{exact}}^t$ denote the exact conditional-mean CAT direction from Equation~\ref{eq:exact_cat_definition}.
+Then
+\begin{equation}
+\label{eq:practical_cat_population_bridge}
+    \widetilde G_D^t-
+    \nabla_D\mathcal L(\theta^t)
+    =
+    \left(
+        \widetilde G_{\mathrm{exact}}^t-
+        \nabla_D\mathcal L(\theta^t)
+    \right)
+    +
+    \left(
+        \widetilde G_D^t-
+        \widetilde G_{\mathrm{exact}}^t
+    \right).
+\end{equation}
+The CAT bias is therefore
+\begin{equation}
+\label{eq:practical_cat_bias_from_exact}
+    b_{\mathrm{CAT}}^t
+    =
+    \mathbb E\!\left[
+        \widetilde G_D^t-
+        \widetilde G_{\mathrm{exact}}^t
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right].
+\end{equation}
+The CAT variance decomposes as
+\begin{equation}
+\label{eq:practical_cat_variance_decomposition}
+    V_{\mathrm{CAT}}^t
+    ={}
+    V_{\mathrm{SGD}}^t-
+    \mathcal V_{\mathrm{res}}^t(A^t)
+    +
+    \operatorname{tr}\operatorname{Var}\!\left(
+        \widetilde G_D^t-
+        \widetilde G_{\mathrm{exact}}^t
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right)
+    +
+    2\operatorname{tr}\operatorname{Cov}\!\left(
+        \widetilde G_{\mathrm{exact}}^t,
+        \widetilde G_D^t-
+        \widetilde G_{\mathrm{exact}}^t
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right).
+\end{equation}
+The difference $\widetilde G_D^t-\widetilde G_{\mathrm{exact}}^t$ contains estimator errors such as misspecification, finite fitting, plug-in, tracking, and evaluation.
+Proven in Appendix~\ref{proof:practical_cat_bias_variance}.
+\end{proposition}
+
+\subsubsection{One-step SGD Comparison}
+\begin{corollary}[One-step SGD comparison]
+\label{cor:exact_cat_vs_sgd}
+For exact conditional-mean CAT, Theorem~\ref{theorem:cat_rao_blackwell} gives $b_{\mathrm{CAT}}^t=0$ and Equation \ref{eq:cat_variance_reduction}, and so Equation~\ref{eq:unbiased_stochastic_cat_one_step} is no worse than the matched SGD smoothness bound and is tighter by
+\begin{equation}
+    \label{eq:exact_cat_sgd_one_step_gain}
+    \frac{L\eta_t^2}{2}
+    \mathcal V_{\mathrm{res}}^t(A^t).
+\end{equation}
+The improvement is strict whenever $\mathcal V_{\mathrm{res}}^t(A^t)>0$.
+Proven in Appendix~\ref{proof:exact_cat_vs_sgd}.
+\end{corollary}
+
+
+\subsubsection{Smooth and PL Corollaries}
+From the Rao-Blackwell analysis so far, convergence is compared between SGD and CAT.
+Exact CAT is shown to inherit the generic smooth and PL results with the matched-SGD variance reduced by $\mathcal V_{\mathrm{res}}^t(A^t)$.
+CAT therefore trades exact-gradient acquisition against reliance on a fitted conditional model, customised on the active set size axis.
+\begin{corollary}[Exact CAT smooth objective stationarity]
+\label{cor:exact_cat_smooth}
+\label{theorem:global_convergence_rao_blackwell}
+Assume Assumptions~\ref{assump:smoothness}, \ref{assump:control_step_size}, and \ref{assump:filter}.
+Assume exact CAT as in Theorem~\ref{theorem:cat_rao_blackwell} and a constant step size $0<\eta\le1/L$.
+Then, for every $T\ge1$,
+\begin{equation}
+\label{eq:global-avg-grad-rb}
+    \frac1T
+    \sum_{t=0}^{T-1}
+    \mathbb E\!\left[
+        \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \right]
+    \le
+    \frac{2\bigl(\mathcal L(\theta^0)-\mathcal L_\star\bigr)}{\eta T}
+    +
+    \frac{L\eta}{T}
+    \sum_{t=0}^{T-1}
+    \mathbb E\!\left[
+        V_{\mathrm{SGD}}^t
+        -
+        \mathcal V_{\mathrm{res}}^t(A^t)
+    \right].
+\end{equation}
+Proven in Appendix~\ref{proof:exact_cat_smooth}.
+\end{corollary}
+
+\begin{corollary}[Exact CAT PL convergence]
+\label{cor:exact_cat_pl}
+Assume the conditions of Corollary~\ref{cor:exact_cat_smooth} and invoke the PL part of Assumption~\ref{assump:smoothness} with parameter $\mu>0$.
+Then
+\begin{equation}
+\label{eq:global-PL-rb}
+    \mathbb E\!\left[
+        \mathcal L(\theta^T)-\mathcal L_\star
+    \right]
+    \le{}
+    (1-\eta\mu)^T
+    \bigl(\mathcal L(\theta^0)-\mathcal L_\star\bigr)
+    +
+    \frac{L\eta^2}{2}
+    \sum_{t=0}^{T-1}
+    (1-\eta\mu)^{T-1-t}
+    \mathbb E\!\left[
+        V_{\mathrm{SGD}}^t
+        -
+        \mathcal V_{\mathrm{res}}^t(A^t)
+    \right].
+\end{equation}
+Proven in Appendix~\ref{proof:exact_cat_pl}.
+\end{corollary}
+The limiting cases give clear comparison examples between CAT and SGD.
+If $A^t=D$, then $\widetilde G_{\mathrm{exact}}^t=G_D^t$ and $\mathcal V_{\mathrm{res}}^t(D)=0$ and exact CAT reduces to ordinary SGD, removing no variance.
+If the active set is empty $A^t=\varnothing$, then $\widetilde G_{\mathrm{exact}}^t=\mathbb E[G_D^t\mid F_{\mathrm{obs}}^{t-1}]=\nabla_D\mathcal L(\theta^t)$.
+This ideal has zero stochastic variance but is not directly implementable.
+
+
+
+\subsubsection{Conditional Stochasticity}
+\begin{proposition}[Conditional-stochasticity interpolation]
+\label{prop:conditional_stochasticity_interpolation}
+Assume $G_D^t$ has finite conditional second moments, $A^t$ is $F_{\mathrm{obs}}^{t-1}$-measurable and selected before the current draw, and Equation \ref{eq:cat_unbiased}.
+Let
+\[
+    \mathcal C_t
+    :=
+    \sigma\!\left(F_{\mathrm{obs}}^{t-1},G_{A^t}^t\right),
+    \qquad
+    \widetilde G_{D,0}^t
+    :=
+    \mathbb E[G_D^t\mid\mathcal C_t],
+    \qquad
+    E_{\mathrm{cond}}^t
+    :=
+    G_D^t-\widetilde G_{D,0}^t.
+\]
+Conditionally on $\mathcal C_t$, let $E_{\mathrm{cond}}^{t,\prime}$ be an independent copy of $E_{\mathrm{cond}}^t$.
+For any $F_{\mathrm{obs}}^{t-1}$-measurable noise scaler $r_{\mathrm{noise}}^t\in[0,1]$ define the conditional stochasticity update
+\begin{equation}
+\label{eq:conditional_stochasticity_update}
+    \widetilde G_{D,r}^t
+    :=
+    \widetilde G_{D,0}^t
+    +
+    \sqrt{r_{\mathrm{noise}}^t}\,E_{\mathrm{cond}}^{t,\prime}.
+\end{equation}
+The active block remains exact, and
+\begin{equation}
+\label{eq:conditional_stochasticity_mean_variance}
+    \mathbb E[\widetilde G_{D,r}^t\mid F_{\mathrm{obs}}^{t-1}]
+    =
+    \nabla_D\mathcal L(\theta^t),
+    \qquad
+    \operatorname{tr}\operatorname{Var}(\widetilde G_{D,r}^t\mid F_{\mathrm{obs}}^{t-1})
+    =
+    V_{\mathrm{SGD}}^t
+    -
+    (1-r_{\mathrm{noise}}^t)\mathcal V_{\mathrm{res}}^t(A^t).
+\end{equation}
+The noiseless $r_{\mathrm{noise}}^t=0$ scenario gives deterministic conditional-mean CAT, while $r_{\mathrm{noise}}^t=1$ restores the matched stochastic-gradient conditional variance.
+Intermediate values preserve a chosen fraction of the conditional residual stochasticity without changing the conditional mean.
+A fitted sampler inherits additional misspecification, fitting, tracking, and Monte Carlo terms from Proposition~\ref{theorem:general_error_decomp}.
+Proven in Appendix~\ref{proof:conditional_stochasticity_interpolation}.
+\end{proposition}
+
+
+\subsection{Population Gradient Error}
+
+\subsubsection{Population Error}
+The realised population-gradient residual is $e_{\mathrm{pop}}^t$ from Equation~\ref{eqn:pop_error_simple}.
+We repeat our process of deriving of one-step descent bounds, and then convergence expressions.
+A pathwise, inexact-gradient upper bound controlled is targetted first and we find that it is controlled by by the realised population-gradient residual.
+\subsubsection{One-step Population Bound}
+\begin{proposition}[One-step population-gradient error bound]
+\label{theorem:one_step_convergance}
+Assume Assumptions~\ref{assump:smoothness} and~\ref{assump:control_step_size}.
+Let the realised CAT update be $\theta^{t+1}=\theta^t-\eta_t\widetilde g_D^t$.
+Then
+\begin{equation}
+    \label{eq:cat_single_step_descent}
+      \mathcal{L}(\theta^{t+1})
+       \le
+      \mathcal{L}(\theta^t)
+       -  \frac{\eta_t}{2} \|\nabla \mathcal{L}(\theta^t)\|_2^2
+       +  \frac{\eta_t}{2} \|e_{\mathrm{pop}}^t\|_2^2.
+\end{equation}
+Proven in Appendix~\ref{proof:one_step_convergance}.
+\end{proposition}
+From this Equation \ref{eq:cat_single_step_descent}, the error term is decomposed to reconstruction accuracy and stochastic noise.
+\begin{corollary}[Reconstruction/noise form of the one-step bound]
+\label{cor:reconstruction_noise_one_step}
+Under the conditions of Proposition~\ref{theorem:one_step_convergance},
+\begin{equation}
+    \label{eq:reconstruction_noise_one_step}
+    \mathcal L(\theta^{t+1})
+    \le{}
+    \mathcal L(\theta^t)
+    -
+    \frac{\eta_t}{2}
+    \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    +
+    \frac{\eta_t}{2}
+    \left\|
+        e_{\mathrm{rec}}^t
+        +g_D^t-\nabla_D\mathcal L(\theta^t)
+    \right\|_2^2.
+\end{equation}
+Proven in Appendix~\ref{proof:reconstruction_noise_one_step}.
+\end{corollary}
+The pathwise population-gradient perspective under PL is now investigated, giving a one-step conditional function-gap recursion with population-gradient MSE as the additive term.
+\begin{proposition}[PL one-step population-gradient error recursion]
+\label{theorem:master_equation}
+Assume Assumptions~\ref{assump:smoothness}, \ref{assump:control_step_size}, and \ref{assump:filter}.
+For $\|\nabla_D\mathcal L(\theta^t)\|_2>0$, let $\gamma^t$ be the complete-update alignment gain from Equation~\ref{eq:cat_alignment_gain}.
+At a stationary point set $\gamma^t:=0$.
+Define the predictable descent coefficient
+\begin{equation}
+    \label{eq:population_alignment_coefficient}
+    c_t
+    :=
+    (1-L\eta_t)
+    \mathbb E\!\left[
+        \gamma^t
+        \middle|
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    +
+    \frac{L\eta_t}{2}.
+\end{equation}
+If $c_t\ge0$ and the PL part of Assumption~\ref{assump:smoothness} holds with parameter $\mu>0$, then
+\begin{equation}
+\label{eq:master_one_step_convergence}
+    \mathbb E\!\left[
+        \mathcal L(\theta^{t+1})-\mathcal L_\star
+        \middle|
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \quad\le
+    \left(1-2\mu\eta_t c_t\right)
+    \left(\mathcal L(\theta^t)-\mathcal L_\star\right)
+    +
+    \frac{\eta_t}{2}
+    \operatorname{MSE}_{\mathrm{pop}}^t.
+\end{equation}
+Proven in Appendix~\ref{proof:master_equation}.
+\end{proposition}
+
+\subsubsection{Smooth and PL Bounds}
+Analysing the average population-gradient norm through the conservative pathwise error gives a stationarity bound when the population-gradient MSE sequence is controlled.
+\begin{corollary}[Population-error smooth objective stationarity]
+\label{theorem:global_smooth_cat}
+Assume Assumptions~\ref{assump:smoothness}, \ref{assump:control_step_size}, and \ref{assump:filter}.
+Let CAT use a constant step size $0<\eta\le1/L$.
+Assume there exists a constant $\underline\gamma$ such that
+\begin{equation}
+\label{eq:smooth_alignment_lower_bound}
+    \mathbb E\!\left[
+        \gamma^t
+        \middle|
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \ge
+    \underline\gamma
+    \qquad\text{almost surely for every }t,
+\end{equation}
+and define
+\begin{equation}
+\label{eq:smooth_positive_coefficient}
+    c
+    :=
+    (1-L\eta)\underline\gamma
+    +
+    \frac{L\eta}{2}
+    >0.
+\end{equation}
+Then, for every $T\ge1$,
+\begin{equation}
+\label{eq:global_smooth_cat}
+    \frac1T
+    \sum_{t=0}^{T-1}
+    \mathbb E\!\left[
+        \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \right]
+    \le
+    \frac{\mathcal L(\theta^0)-\mathcal L_\star}{\eta cT}
+    +
+    \frac1{2cT}
+    \sum_{t=0}^{T-1}
+    \mathbb E\!\left[\operatorname{MSE}_{\mathrm{pop}}^t\right].
+\end{equation}
+Consequently,
+\begin{equation}
+\label{eq:global_smooth_cat_minimum}
+    \min_{0\le t<T}
+    \mathbb E\!\left[
+        \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \right]
+    \le
+    \frac{\mathcal L(\theta^0)-\mathcal L_\star}{\eta cT}
+    +
+    \frac1{2cT}
+    \sum_{t=0}^{T-1}
+    \mathbb E\!\left[\operatorname{MSE}_{\mathrm{pop}}^t\right].
+\end{equation}
+When only the reconstruction decomposition is available, the conservative bridge gives
+\begin{equation}
+\label{eq:global_smooth_cat_expanded}
+    \frac1T
+    \sum_{t=0}^{T-1}
+    \mathbb E\!\left[
+        \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \right]
+    \le{}
+    \frac{\mathcal L(\theta^0)-\mathcal L_\star}{\eta cT}
+    +
+    \frac1{cT}
+    \sum_{t=0}^{T-1}
+    \left(
+        \mathbb E\!\left[\|G_D^t-\nabla_D\mathcal L(\theta^t)\|_2^2\right]
+        +
+        \mathbb E\!\left[\operatorname{MSE}_{\mathrm{rec}}^t\right]
+    \right).
+\end{equation}
+Proven in Appendix~\ref{proof:global_smooth_cat}.
+\end{corollary}
+
+\begin{corollary}[Global smooth convergence in reconstruction/noise form]
+\label{cor:global_smooth_reconstruction_noise}
+Under the conditions of Corollary~\ref{theorem:global_smooth_cat}, Equation~\ref{eq:global_smooth_cat_expanded} gives a valid reconstruction-facing convergence bound.
+It retains both the reconstruction budget $\mathbb E\!\left[\operatorname{MSE}_{\mathrm{rec}}^t\right]$ and the stochastic-gradient mean-squared error $\mathbb E\!\left[\|G_D^t-\nabla_D\mathcal L(\theta^t)\|_2^2\,\middle|\,F_{\mathrm{obs}}^{t-1}\right]$; the reconstruction residual is not substituted alone.
+Proven in Appendix~\ref{proof:global_smooth_reconstruction_noise}.
+\end{corollary}
+Then, investigating the expected function-value suboptimality gives PL contraction up to a population-gradient MSE term, which, as with Section \ref{sec:cat_analysis__stochastic_optimisation}, requires Assumption~\ref{assump:strong_convexity} to give parameter-distance convergence expressions.
+\begin{corollary}[Population-error PL convergence]
+\label{theorem:global_pl_cat}
+Assume the conditions of Corollary~\ref{theorem:global_smooth_cat}.
+Invoke the PL part of Assumption~\ref{assump:smoothness} with parameter $\mu>0$.
+Define $q:=1-2\mu\eta c,$ and assume $0 \le q<1$. %\label{eq:pl_cat_contraction_factor}
+For every $T\ge1$,
+\begin{equation}
+\label{eq:global_pl_cat}
+    \mathbb E\!\left[
+        \mathcal L(\theta^T)-\mathcal L_\star
+    \right]
+    \le{}
+    q^T
+    \left(\mathcal L(\theta^0)-\mathcal L_\star\right)
+    +
+    \frac\eta2
+    \sum_{t=0}^{T-1}
+    q^{T-1-t}
+    \mathbb E\!\left[\operatorname{MSE}_{\mathrm{pop}}^t\right].
+\end{equation}
+The conservative reconstruction expansion is
+\begin{equation}
+\label{eq:global_pl_cat_expanded}
+    \mathbb E\!\left[
+        \mathcal L(\theta^T)-\mathcal L_\star
+    \right]
+    \le{}
+    q^T
+    \left(\mathcal L(\theta^0)-\mathcal L_\star\right)
+    +
+    \eta
+    \sum_{t=0}^{T-1}
+    q^{T-1-t}
+    \left(
+        \mathbb E\!\left[\|G_D^t-\nabla_D\mathcal L(\theta^t)\|_2^2\right]
+        +
+        \mathbb E\!\left[\operatorname{MSE}_{\mathrm{rec}}^t\right]
+    \right).
+\end{equation}
+If $\overline{\operatorname{MSE}}_{\mathrm{pop}}:=\sup_{t\ge0}\mathbb E\!\left[\operatorname{MSE}_{\mathrm{pop}}^t\right]<\infty$, then %\label{eq:uniform_error_bound}
+\begin{equation}
+\label{eq:global_pl_cat_floor}
+    \mathbb E\!\left[
+        \mathcal L(\theta^T)-\mathcal L_\star
+    \right]
+    \le{}
+    q^T
+    \left(\mathcal L(\theta^0)-\mathcal L_\star\right)
+    +
+    \frac{\overline{\operatorname{MSE}}_{\mathrm{pop}}}{4\mu c}
+    \left(1-q^T\right).
+\end{equation}
+Consequently,
+\begin{equation}
+\label{eq:global_pl_cat_asymptote}
+    \limsup_{T\to\infty}
+    \mathbb E\!\left[
+        \mathcal L(\theta^T)-\mathcal L_\star
+    \right]
+    \le
+    \frac{\overline{\operatorname{MSE}}_{\mathrm{pop}}}{4\mu c}.
+\end{equation}
+Proven in Appendix~\ref{proof:global_pl_cat}.
+\end{corollary}
+
+\begin{corollary}[Global PL convergence in reconstruction/noise form]
+\label{cor:global_pl_reconstruction_noise}
+Under the conditions of Corollary~\ref{theorem:global_pl_cat}, Equation~\ref{eq:global_pl_cat_expanded} is the corresponding reconstruction-facing recursion.
+Any neighbourhood conclusion depends on the combined reconstruction and stochastic-gradient terms displayed there.
+Proven in Appendix~\ref{proof:global_pl_reconstruction_noise}.
+\end{corollary}
+
+
+\subsection{Gradient Reconstruction}
+
+\subsubsection{Reconstruction Error}
+The realised reconstruction residual is $e_{\mathrm{rec}}^t$ from Equation~\ref{eqn:error_simple} measures the difference between the CAT update and the current realised dense stochastic gradient.
+The active block is zero because CAT observes it exactly, so
+\begin{equation}
+\label{eqn:random_residual_error}
+    \widetilde G_D^t-G_D^t
+    =
+    \mathcal I_{A^t,S^t}
+    \left(
+        0_{A^t},
+        \widehat G_{S^t}^t-G_{S^t}^t
+    \right).
+\end{equation}
+
+\subsubsection{Error Decomposition}
+\begin{proposition}[Realised-gradient reconstruction error decomposition]
+\label{theorem:general_error_decomp}
+Analysing reconstruction of the current realised dense stochastic gradient allows separation of conditional residual, observation, misspecification, finite-fit or plug-in, and Monte Carlo error components.
+They may then be investigated independently.
+Assume Assumptions~\ref{assump:best_linear_predictor},
+\ref{assump:filter}, \ref{assump:asymptotic_linearity} and, when Monte Carlo is used, Assumption~\ref{assump:monte_carlo_iid}.
+Define the full-information conditional gradient, observable conditional gradient, and modelled conditional gradient as specified in Assumption~\ref{assump:asymptotic_linearity} by
+\[
+    g^t_{S^t\mid A^t}(g_{A^t})
+    :=
+    \mathbb E\!\left[
+        G^t_{S^t}
+        \,\middle|\,
+        G^t_{A^t}=g_{A^t},
+        F_D^{t-1}
+    \right],
+    \quad
+    g^t_{\mathrm{obs}}(g_{A^t})
+    :=
+    \mathbb E\!\left[
+        G^t_{S^t}
+        \,\middle|\,
+        G^t_{A^t}=g_{A^t},
+        F_{\mathrm{obs}}^{t-1}
+    \right],
+\]
+Let $g^t_{\mathrm{model}}(g_{A^t})$ denote the pseudo-true model-class conditional gradient defined in Assumption~\ref{assump:asymptotic_linearity}.
+The analytic fitted conditional gradient is then
+\begin{equation}
+\label{eq:fitted_conditional_gradient}
+    \widehat g^t_{S^t\mid A^t}(g_{A^t})
+    :=
+    \mathbb E_{\widehat P_t}\!\left[
+        G^t_{S^t}
+        \,\middle|\,
+        G^t_{A^t}=g_{A^t}
+    \right].
+\end{equation}
+The unconditional reconstruction MSE decomposes into the following error terms:
+\begin{equation}
+\label{eq:error_decomp_main}
+    \mathbb E\!\left[\operatorname{MSE}_{\mathrm{rec}}^t\right]
+    \le{}
+    \varepsilon_{\mathrm{cond}}(A^t)
+    +
+    \varepsilon_{\mathrm{obs}}(A^t,S^t)
+    +
+    \varepsilon_{\mathrm{mspec}}(t,A^t,S^t)
+    +
+    \varepsilon_{\mathrm{est}}(t,A^t,S^t)
+    +
+    2
+    \sqrt{
+        \varepsilon_{\mathrm{mspec}}(t,A^t,S^t)
+        \varepsilon_{\mathrm{est}}(t,A^t,S^t)
+    }
+    +
+    \varepsilon_{\mathrm{noise}}(t,A^t,S^t,n_t).
+\end{equation}
+where
+\begin{equation}
+\label{eq:general_epsilon_cond_definition}
+    \varepsilon_{\mathrm{cond}}(A^t)
+    :=
+    \mathbb E\!\left[
+        \left\|
+            G^t_{S^t}
+            -
+            g^t_{S^t\mid A^t}(G^t_{A^t})
+        \right\|_2^2
+    \right]
+\end{equation}
+
+\begin{equation}
+\label{eqn:observation_error}
+    \varepsilon_{\mathrm{obs}}(A^t,S^t)
+    :=
+    \mathbb E\!\left[
+        \left\|
+            g^t_{S^t\mid A^t}(G^t_{A^t})
+            -
+            g^t_{\mathrm{obs}}(G^t_{A^t})
+        \right\|_2^2
+    \right],
+\end{equation}
+
+\begin{equation}
+\label{eq:define_eps_mspec}
+    \varepsilon_{\mathrm{mspec}}(t,A^t,S^t)
+    :=
+    \mathbb E\!\left[
+        \left\|
+            g^t_{\mathrm{model}}(G^t_{A^t})
+            -
+            g^t_{\mathrm{obs}}(G^t_{A^t})
+        \right\|_2^2
+    \right],
+\end{equation}
+
+\begin{equation}
+\label{eq:cov_estimation}
+    \varepsilon_{\mathrm{est}}(t,A^t,S^t)
+    :=
+    \mathbb E\!\left[
+        \left\|
+            \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+            -
+            g^t_{\mathrm{model}}(G^t_{A^t})
+        \right\|_2^2
+    \right],
+\end{equation}
+Analytic estimators, whose conditional formula uses explicit modelled expressions, include the plug-in error inside $\varepsilon_{\mathrm{est}}$, and may be further decomposed as $\varepsilon_{\mathrm{plugin}}$.
+\begin{equation}
+\label{eq:define_eps_noise}
+\begin{split}
+    \varepsilon_{\mathrm{noise}}(t,A^t,S^t,n_t)
+    &:=
+    \mathbb E\!\left[
+        \left\|
+            \widehat g^t_{S^t}
+            -
+            \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+        \right\|_2^2
+    \right].
+\end{split}
+\end{equation}
+The arguments $(t,A^t,S^t,n_t)$ are suppressed where their dependence is clear from context.
+The proposition controls reconstruction of the current stochastic-gradient draw rather than optimisation convergence.
+Proven in Appendix~\ref{proof:general_error_decomp}.
+\end{proposition}
+Equation~\ref{eq:error_decomp_main} is the central reconstruction-error budget.
+
+\paragraph{Error-term dynamics.}
+We now investigate each term in sequence, applying reasonable limiting cases.
+
+With an analytic conditional estimation expression,
+\[
+    \varepsilon_{\mathrm{noise}}(t,A^t,S^t,n_t)
+    =
+    0.
+\]
+When $\widehat g^t_{S^t}$ is the average of $n_t$ conditional draws from $\widehat P_t$, Assumption~\ref{assump:monte_carlo_iid} gives
+\begin{equation}
+\label{eq:define_eps_noise_mc}
+\begin{split}
+    \varepsilon_{\mathrm{noise}}(t,A^t,S^t,n_t)
+    =
+    \frac{1}{n_t}
+    \mathbb E\!\left[
+        \operatorname{tr}\!\left(
+            \operatorname{Var}_{\widehat P_t}\!\left(
+                G^t_{S^t}
+                \,\middle|\,
+                G^t_{A^t}
+            \right)
+        \right)
+    \right].
+\end{split}
+\end{equation}
+Term $\varepsilon_{\mathrm{est}}(t,A^t,S^t)$ remains estimator specific, and is investigated in the Estimator Section \ref{sec:estimator}
+If $F_{\mathrm{obs}}^{t-1}=F_D^{t-1}$, the model class is well specified, the fitted analytic conditional gradient equals its model-class target, and no Monte Carlo evaluation is used, then
+\begin{equation}
+\label{eq:underived_cond_error}
+    \mathbb E\!\left[\operatorname{MSE}_{\mathrm{rec}}^t\right]
+    =
+    \varepsilon_{\mathrm{cond}}(A^t).
+\end{equation}
+
+
+\subsubsection{Population Bridge}
+Now, a link between the population and reconstruction analyses is investigated, and Equation \ref{eq:population_error_bias_variance} and Theorem \ref{theorem:cat_rao_blackwell} are rederived in this perspective.
+The random-vector bridge is
+\begin{equation}
+\label{eq:population_reconstruction_identity}
+    \widetilde G_D^t-\nabla_D\mathcal L(\theta^t)
+    =
+    \left(\widetilde G_D^t-G_D^t\right)
+    +
+    \left(G_D^t-\nabla_D\mathcal L(\theta^t)\right).
+\end{equation}
+The realised bridge is
+\begin{equation}
+\label{eq:population_reconstruction_realised_identity}
+    e_{\mathrm{pop}}^t
+    =
+    e_{\mathrm{rec}}^t
+    +
+    \left(g_D^t-\nabla_D\mathcal L(\theta^t)\right).
+\end{equation}
+By connecting reconstruction error to population error, the interaction of reconstruction and population error is made clear in the cross term of Equation \ref{eq:population_error_bias_variance}, meaning that a low reconstruction error is not enough for convergence.
+
+\begin{proposition}[Reconstruction-to-population error bridge]
+\label{prop:reconstruction_population_bridge}
+Under Assumption~\ref{assump:filter} and finite conditional second moments,
+\begin{equation}
+    \label{eq:population_reconstruction_mse_identity}
+    \operatorname{MSE}_{\mathrm{pop}}^t
+    ={}
+    \operatorname{MSE}_{\mathrm{rec}}^t
+    +\mathbb E\!\left[\|G_D^t-\nabla_D\mathcal L(\theta^t)\|_2^2\,\middle|\,F_{\mathrm{obs}}^{t-1}\right]
+    +
+    2\mathbb E\left[
+        \left\langle
+            \widetilde G_D^t-G_D^t,
+            G_D^t-\nabla_D\mathcal L(\theta^t)
+        \right\rangle
+        \middle|
+        F_{\mathrm{obs}}^{t-1}
+    \right].
+\end{equation}
+Consequently,
+\begin{equation}
+    \label{eq:population_reconstruction_upper_bound}
+    \operatorname{MSE}_{\mathrm{pop}}^t
+    \le
+    2\operatorname{MSE}_{\mathrm{rec}}^t
+    +2\mathbb E\!\left[\|G_D^t-\nabla_D\mathcal L(\theta^t)\|_2^2\,\middle|\,F_{\mathrm{obs}}^{t-1}\right].
+\end{equation}
+Equation~\ref{eq:population_error_bias_variance} gives the same conditional bias--variance decomposition.
+Proven in Appendix~\ref{proof:reconstruction_population_bridge}.
+\end{proposition}
+
+\begin{corollary}[Conservative reconstruction expansion of the population term]
+\label{cor:population_error_reconstruction_expansion}
+Under the assumptions of Proposition~\ref{theorem:general_error_decomp}, Proposition~\ref{prop:reconstruction_population_bridge} gives
+\begin{equation}
+    \label{eq:population_error_reconstruction_expansion}
+    \mathbb E\!\left[\operatorname{MSE}_{\mathrm{pop}}^t\right]
+    \le
+    2\mathbb E\!\left[\|G_D^t-\nabla_D\mathcal L(\theta^t)\|_2^2\right]
+    +
+    2\mathbb E\!\left[\operatorname{MSE}_{\mathrm{rec}}^t\right].
+\end{equation}
+This expansion is deliberately conservative because it discards the cross term in Equation~\ref{eq:population_reconstruction_mse_identity}.
+Exact conditional-mean CAT uses the sharper Rao--Blackwell identity in Theorem~\ref{theorem:cat_rao_blackwell}.
+Proven in Appendix~\ref{proof:population_error_reconstruction_expansion}.
+\end{corollary}
+
+
+\subsubsection{Conditional Variance}
+To compare CAT to SGD in this lens, compare inactive-block reconstruction variance before and after conditioning on the active block, showing that conditioning cannot increase the inactive residual variance trace. 
+\begin{proposition}[Inactive-block conditional-variance comparison]
+\label{thm:ball_radius}
+Assume Assumption~\ref{assump:best_linear_predictor}.
+Let $G^t\in\mathbb{R}^d$ be a random gradient vector with finite second moments and a partition $G^t=(G^t_A,G^t_S)$.
+Define the CAT predictor $m(G^t_A):=\mathbb{E}\!\left[G^t_S\mid G^t_A\right]$ and the residual $R^t:=G^t_S-m(G^t_A)$.
+Define the variance traces (equivalently, squared-radius quantities)
+\[
+    \mathcal{R}_{CAT}:=\operatorname{tr}\Bigl(\mathbb{E}\bigl[\operatorname{Var}(G^t_S\mid G^t_A)\bigr]\Bigr)
+    =
+    \operatorname{tr}\bigl(\operatorname{Var}(R^t)\bigr),
+    \qquad
+    \mathcal{R}_{SGD}:=\operatorname{tr}\bigl(\operatorname{Var}(G^t_S)\bigr).
+\]
+Then
+\[
+    \mathcal{R}_{CAT}\le \mathcal{R}_{SGD}.
+\]
+Moreover, the inequality is strict whenever $\operatorname{Var}\bigl(\mathbb{E}[G^t_S \mid G^t_A]\bigr)$ is non-zero.
+Proven in Appendix~\ref{proof:ball_radius}.
+\end{proposition}
+
+\begin{proposition}[Reconstruction and Rao--Blackwell quantities under exact CAT]
+\label{lemma:epsilon_cond_equals_vrb}
+Let
+\[
+    \widehat G^t_{\mathrm{RB}}
+    =
+    \mathbb E[G^t\mid F_{\mathrm{obs}}^{t-1},G^t_{A^t}].
+\]
+Then the reconstruction residual satisfies
+\[
+    \mathbb E\!\left[
+        \left\|\widehat G^t_{\mathrm{RB}}-G^t\right\|_2^2
+        \middle|
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    =
+    \mathcal V_{\mathrm{res}}^t(A^t)
+\]
+almost surely, and hence, after total expectation,
+\begin{equation}
+\label{eq:observed_conditional_residual}
+    \mathbb E\!\left[
+        \left\|\widehat G^t_{\mathrm{RB}}-G^t\right\|_2^2
+    \right]
+    =
+    \varepsilon_{\mathrm{cond,obs}}(A^t)
+    =
+    \varepsilon_{\mathrm{cond}}(A^t)
+    +
+    \varepsilon_{\mathrm{obs}}(A^t,S^t).
+\end{equation}
+The matched conditional variance identity is
+\[
+    \operatorname{tr}\operatorname{Var}
+    \left(G^t\mid F_{\mathrm{obs}}^{t-1}\right)
+    -
+    \operatorname{tr}\operatorname{Var}
+    \left(\widehat G^t_{\mathrm{RB}}\mid F_{\mathrm{obs}}^{t-1}\right)
+    =
+    \mathcal V_{\mathrm{res}}^t(A^t).
+\]
+If $F_{\mathrm{obs}}^{t-1}=F_D^{t-1}$, then $\varepsilon_{\mathrm{obs}}=0$ and the observed-information residual reduces to $\varepsilon_{\mathrm{cond}}(A^t)$.
+Proven in Appendix~\ref{proof:reconstruction_rao_blackwell}.
+\end{proposition}
+
+\begin{table}[H]
+    \centering
+    \caption{Two roles of the conditional residual.
+    The quantities coincide under exact conditional completion and matched conditioning conventions, but they answer different questions.}
+    \label{tab:error-vs-rb}
+    \begin{tabularx}{\linewidth}{lYYY}
+        \toprule
+        \textbf{Symbol}
+        & \textbf{Meaning}
+        & \textbf{Comparison target}
+        & \textbf{Sign in its result}\\
+        \midrule
+        $\varepsilon_{\mathrm{cond,obs}}(A^t)$
+        & Observed-information reconstruction residual
+        & Realised stochastic gradient $G_D^t$
+        & Positive reconstruction MSE\\
+        \addlinespace
+        $\mathcal V_{\mathrm{res}}^t(A^t)$
+        & Conditional residual removed from the sampled update
+        & Population gradient $\nabla_D\mathcal L(\theta^t)$
+        & Negative matched-SGD variance term\\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+
+\subsection{Master Equation}
+Equation~\ref{eq:cat_master_equation} is the single optimisation interface for CAT.
+Selectors control the information observed for conditioning, estimators change the conditional mean, bias, and variance of the completed direction and distributions bound these quantities.
+Applications inherit the convergence results by substituting their verified quantities into this master theorem.
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{0.22\linewidth}p{0.25\linewidth}p{0.37\linewidth}}
+\toprule
+Module & Canonical interface & What it supplies \\
+\midrule
+Selector & Equation~\ref{eq:cat_master_equation} & Active information, alignment, and residual variance. \\
+Estimator & Equation~\ref{eq:cat_conditional_bias_variance} & Bias, conditional variance, and practical fitting error. \\
+Exact CAT & Theorem~\ref{theorem:cat_rao_blackwell} & Same mean as matched SGD and reduced variance. \\
+Reconstruction & Equation~\ref{eq:error_decomp_main} & Diagnostic reconstruction components. \\
+Population bridge & Equation~\ref{eq:population_reconstruction_identity} & How reconstruction and stochastic-gradient noise combine. \\
+\bottomrule
+\end{tabular}
+\caption{How CAT modules enter the Master Equation.}
+\label{tab:master_equation_interfaces}
+\end{table}
+
+
+\section{Implementation}
+\label{sec:implementation}
+\subsection{Cost of CAT}
+\label{sec:cost_of_cat}
+Up until now, focus has lay on the convergence properties of the CAT method, however this is only one side of the story, the other being cost.
+Section \ref{sec:implementation} discusses the cost of CAT through different perspectives, however first we must discuss why this is important and how this cost will be used.
+A balancing method is provided, showing how the cost reduction of sparsity is combined with the convergence properties, resulting in a user friendly expression for practitioners. 
+
+Let $\mathcal A_t\subseteq 2^D$ be the feasible active sets and, for $A\in\mathcal A_t$, write $\gamma^t(A)$ and $e_{\mathrm{pop}}^t(A)$ for the resulting alignment and population-gradient error.
+Up to terms independent of $A$, define the following oracle diagnostic for the optimisation value of choosing $A$
+\begin{equation}
+\label{eq:cat_active_set_value}
+    \operatorname{Val}^t(A)
+    :={}
+    \eta_t(1-L\eta_t)
+    \mathbb E\!\left[
+        \gamma^t(A)
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    -
+    \frac{\eta_t}{2}
+    \mathbb E\!\left[
+        \|e_{\mathrm{pop}}^t(A)\|_2^2
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right].
+\end{equation}
+The population-gradient term is exactly $\|b_{\mathrm{CAT}}^t(A)\|_2^2+V_{\mathrm{CAT}}^t(A)$ conditionally on $F_{\mathrm{obs}}^{t-1}$.
+Because Equation~\ref{eq:cat_active_set_value} depends on the current population gradient and current population-gradient error, it is an oracle diagnostic rather than an online selector score. 
+Generally, this oracle expresses the convergence value of choosing active subset $A^t$.  
+The stochastic one-step theorem gives an equivalent candidate score directly in conditional mean and variance units:
+\begin{equation}
+\label{eq:cat_stochastic_value}
+    Q^t(A)
+    :={}
+    \eta_t
+    \left\langle
+        \nabla_D\mathcal L(\theta^t),
+        \overline g_{\mathrm{CAT},D}^t(A)
+    \right\rangle
+    -
+    \frac{L\eta_t^2}{2}
+    \left(
+        \|\overline g_{\mathrm{CAT},D}^t(A)\|_2^2
+        +V_{\mathrm{CAT}}^t(A)
+    \right).
+\end{equation}
+By Theorem~\ref{theorem:stochastic_cat_one_step}, $Q^t(A)$ is a lower bound on the conditional expected one-step loss decrease. 
+It is still oracle because it contains the population gradient.  
+A production selector may replace it by an $F_{\mathrm{obs}}^{t-1}$-measurable proxy $\widehat Q^t(A)$.
+
+Let the acquisition cost $C^t(A)\ge0$ and exchange coefficient $\lambda_t\ge0$ be $F_{\mathrm{obs}}^{t-1}$-measurable.  
+The cost may represent FLOPs, wall-clock time, communication bytes, memory traffic, energy, quantum shots, or a declared weighted combination.
+No assumption such as $C^t(A)\propto|A|$ is required.
+
+\begin{proposition}[Robustness of a proxy value selector]
+\label{prop:proxy_value_selector}
+Suppose the feasible family $\mathcal A_t$ is finite and
+\begin{equation}
+\label{eq:proxy_value_uniform_error}
+    \sup_{A\in\mathcal A_t}
+    |\widehat Q^t(A)-Q^t(A)|
+    \le
+    \delta_{\mathrm{proxy}}^t.
+\end{equation}
+Let
+\[
+    \widehat A^t
+    \in
+    \operatorname*{arg\,max}_{A\in\mathcal A_t}
+    \{\widehat Q^t(A)-\lambda_t C^t(A)\}.
+\]
+Then
+\begin{equation}
+\label{eq:proxy_value_regret}
+\begin{split}
+    Q^t(\widehat A^t)-\lambda_t C^t(\widehat A^t)
+    \ge{}&
+    \max_{A\in\mathcal A_t}
+    \{Q^t(A)-\lambda_t C^t(A)\}
+    -2\delta_{\mathrm{proxy}}^t.
+\end{split}
+\end{equation}
+Proven in Appendix~\ref{proof:proxy_value_selector}.
+\end{proposition}
+Implementations use a separately supplied, $F_{\mathrm{obs}}^{t-1}$-measurable proxy $\widehat{\operatorname{Val}}^t(A)$. 
+No particular proxy is implied by the oracle formula.
+Given a resource budget $B^t$, practitioners choose $A^t$ according to budget selection or penalisation terms
+\begin{equation}
+\label{eq:cat_budget_selection}
+    A^t
+    \in
+    \operatorname*{arg\,max}_{\substack{A\in\mathcal A_t\\C^t(A)\le B^t}}
+    \widehat{\operatorname{Val}}^t(A),
+    \quad
+    \text{ and }
+    A^t
+    \in
+    \operatorname*{arg\,max}_{A\in\mathcal A_t}
+    \left\{
+        \widehat{\operatorname{Val}}^t(A)
+        -
+        \lambda_t C^t(A)
+    \right\},
+\end{equation}
+where $\lambda_t\ge0$ sets the exchange rate between optimisation value and resource use.
+
+
+\subsection{Implementation Introduction}
+The CAT method requires careful implementation details to answer key questions
+\begin{itemize}
+    \item \textbf{Selector.} Which active set $A^t$ is best to choose?
+    \item \textbf{Distribution.} What distribution is the gradient update following?
+    \item \textbf{Estimator.} How do we conduct conditional estimation efficiently?
+\end{itemize}
+
+\subsection{Selection}
+\label{sec:active-selection}
+We investigate oracle and online selector methods, which are $F^{t-1}$ -measurable and $F_{\mathrm{obs}}^{t-1}$-measurable respectively. 
+A selector outputs the partition
+\[
+    D
+    =
+    A^t
+    \cup
+    S^t,
+    \qquad
+    S^t
+    =
+    D\setminus A^t
+\]
+which determines the CAT update, and its error through the reconstruction-error decomposition in Proposition~\ref{theorem:general_error_decomp}.
+Therefore, selection is evaluated using an oracle alignment gain that decomposes because the active and inactive blocks have disjoint support, and the active block is exact,
+\begin{equation}
+\label{eq:cat_alignment_gain}
+%\label{eq:selection_alignment_decomposition}
+    \gamma^t
+    =
+    \frac{
+        \left\langle
+            \nabla_D\mathcal L(\theta^t),
+            \widetilde \nabla_D\mathcal L(\theta^t)
+        \right\rangle
+    }{
+        \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    }
+     ={}
+    \frac{
+        \|\nabla_{A^t}\mathcal L(\theta^t)\|_2^2
+    }{
+        \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    }
+    +
+    \frac{
+        \left\langle
+            \nabla_{S^t}\mathcal L(\theta^t),
+            \widehat g^t_{S^t}
+        \right\rangle
+    }{
+        \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    }.
+\end{equation}
+The first term in Equation~\ref{eq:cat_alignment_gain} is the exact active-gradient contribution.
+The second term is the alignment contribution of the estimated inactive update.
+Some gamma dynamics follow:
+\begin{itemize}
+    \item $\gamma^t<0$: update is oppositely aligned with the true gradient,
+    \item $\gamma^t=0$: no first-order descent,
+    \item $\gamma^t=1$: same first-order alignment as the dense gradient,
+    \item $\gamma^t>1$: it is more strongly aligned or over-scaled.
+\end{itemize}
+When $\widehat g^t_{S^t}=0$, Equation~\ref{eq:cat_alignment_gain} reduces to an active-only selection metric:
+\[
+    \gamma^t
+    =
+    \frac{
+        \|\nabla_{A^t}\mathcal L(\theta^t)\|_2^2
+    }{
+        \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    }.
+\]
+For example, Coordinate descent and ZeroEstimator are active-only special cases of the complete CAT metric with no second term.
+
+\begin{corollary}[Selection-dependent CAT one-step bound]
+\label{theorem:selection-one-step}
+
+Assume the conditions of Proposition~\ref{theorem:master_equation}.
+Suppose that, for some $F_{\mathrm{obs}}^{t-1}$-measurable lower bound $\underline\gamma^t$,
+\begin{equation}
+\label{eq:selection_alignment_lower_bound}
+    \mathbb E\!\left[
+        \gamma^t
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \ge
+    \underline\gamma^t.
+\end{equation}
+Assume a smoothness coefficient Equation \ref{eq:smooth_positive_coefficient}, then
+\begin{equation}
+\label{eq:selection-one-step}
+    \mathbb E\!\left[
+        \mathcal L(\theta^{t+1})
+        -
+        \mathcal L_\star
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \le
+    \left\{
+        1
+        -
+        2\mu\eta_t
+        \left[
+            (1-L\eta_t)\underline\gamma^t
+            +
+            \frac{L\eta_t}{2}
+        \right]
+    \right\}
+    \left(
+        \mathcal L(\theta^t)
+        -
+        \mathcal L_\star
+    \right)
+    +
+    \frac{\eta_t}{2}
+    \mathbb E\!\left[
+        \|e_{\mathrm{pop}}^t\|_2^2
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right].
+\end{equation}
+Selection controls the multiplicative contraction through complete-update alignment, while the selected partition also controls the additive population-gradient error.
+Corollary~\ref{cor:population_error_reconstruction_expansion} may be used when a conservative reconstruction-based attribution is required.
+Proven in Appendix~\ref{proof:selection-one-step}.
+\end{corollary}
+
+
+\begin{figure}[H]
+    \centering
+    \resizebox{\linewidth}{!}{%
+        \input{figures/JMLR_diagram/fig1b_architecture_selection_body_safe.tex}
+    }
+    \caption{
+    Schematic of green active selection in expert-wise, layer-wise, and convolutional architectures.}
+    \label{fig:architecture-selection}
+\end{figure}
+
+
+\subsubsection{Random selection (RBCD)}
+For Random Block Coordinate Descent style selection, the selector draws $A^t$ uniformly from all subsets of $D$ with cardinality $|A^t|=a_t$ so coordinates are active with probability $a_t/d$.  
+The active contribution to Equation~\ref{eq:cat_alignment_gain} has expectation $a_t/d$.
+The complete CAT alignment additionally contains the expected alignment of the estimated inactive update.
+
+\begin{theorem}[RBCD-CAT rate under assumed inactive alignment]
+\label{thm:rbcd-cat}
+
+Let $A^t$ be sampled uniformly from all subsets of $D$ with size $a_t$.
+Let $\mathbb E_{A^t}$ denote expectation over this selector draw, conditional on filtration.
+Then
+\begin{equation}
+\label{eq:rbcd_complete_alignment}
+    \mathbb E_{A^t}[\gamma^t]
+    ={}
+    \frac{a_t}{d}
+    +
+    \mathbb E_{A^t}\!\left[
+        \frac{
+            \left\langle
+                \nabla_{S^t}\mathcal L(\theta^t),
+                \widehat g^t_{S^t}
+            \right\rangle
+        }{
+            \|\nabla_D\mathcal L(\theta^t)\|_2^2
+        }
+    \right].
+\end{equation}
+Under Assumption~\ref{assump:nonnegative_inactive_alignment},
+\begin{equation}
+\label{eq:rbcd_nonnegative_inactive_alignment}
+    \mathbb E_{A^t}\!\left[
+        \frac{
+            \left\langle
+                \nabla_{S^t}\mathcal L(\theta^t),
+                \widehat g^t_{S^t}
+            \right\rangle
+        }{
+            \|\nabla_D\mathcal L(\theta^t)\|_2^2
+        }
+    \right]
+    \ge
+    0,
+    \quad
+    \mathbb E_{A^t}[\gamma^t]
+    \ge
+    \frac{a_t}{d}.
+\end{equation}
+Under the conditions of Corollary~\ref{theorem:selection-one-step}, this gives
+\begin{equation}
+\label{eq:rbcd_cat_one_step}
+    \mathbb E\!\left[
+        \mathcal L(\theta^{t+1})
+        -
+        \mathcal L_\star
+    \right]
+    \le{}
+    \left\{
+        1
+        -
+        2\mu\eta_t
+        \left[
+            (1-L\eta_t)\frac{a_t}{d}
+            +
+            \frac{L\eta_t}{2}
+        \right]
+    \right\}
+    \left(
+        \mathcal L(\theta^t)
+        -
+        \mathcal L_\star
+    \right)
+    +
+    \frac{\eta_t}{2}
+    \mathbb E[\|e_{\mathrm{pop}}^t\|_2^2].
+\end{equation}
+Proven in Appendix~\ref{proof:rbcd-cat}.
+\end{theorem}
+For ZeroEstimator, Equation~\ref{eq:rbcd_nonnegative_inactive_alignment} simplifies to $\mathbb E_{A^t}[\gamma^t]=\frac{a_t}{d}$.
+Random selection contributes $a_t/d$ through exact active coordinates, while the conditional estimator impacts alignment through the inactive term.
+
+\subsubsection{Greedy Gauss--Southwell selection}
+\label{subsec:selection-gs}
+
+Gauss--Southwell selection chooses a coordinate with the largest absolute gradient.
+It is an oracle benchmark when the current full gradient is unavailable, but it provides a useful theoretical upper baseline for coordinate selection methods.
+
+\begin{theorem}[GS-CAT complete alignment and rate]
+\label{theorem:gs-cat}
+Let$A^t=\{i_t\}$, $i_t\in\arg\max_{1\le i\le d}\left|\nabla_i\mathcal L(\theta^t)\right|$.
+Then
+\begin{equation}
+\label{eq:gs_complete_alignment}
+    \gamma^t
+    \ge
+    \frac{1}{d}
+    +
+    \frac{
+        \left\langle
+            \nabla_{S^t}\mathcal L(\theta^t),
+            \widehat g^t_{S^t}
+        \right\rangle
+    }{
+        \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    }.
+\end{equation}
+Then, under Assumption~\ref{assump:nonnegative_inactive_alignment}, $\gamma^t\ge\frac{1}{d}$.
+Under the conditions of Corollary~\ref{theorem:selection-one-step},
+\begin{equation}
+\label{eq:gs_cat_one_step}
+    \mathbb E\!\left[
+        \mathcal L(\theta^{t+1})
+        -
+        \mathcal L_\star
+    \right]
+    \le{}
+    \left\{
+        1
+        -
+        2\mu\eta_t
+        \left[
+            \frac{(1-L\eta_t)}{d}
+            +
+            \frac{L\eta_t}{2}
+        \right]
+    \right\}
+    \left(
+        \mathcal L(\theta^t)
+        -
+        \mathcal L_\star
+    \right)
+    +
+    \frac{\eta_t}{2}
+    \mathbb E[\|e_{\mathrm{pop}}^t\|_2^2].
+\end{equation}
+For $s$-sparse gradients, replace $d$ by $s$ in Equation~\ref{eq:gs_cat_one_step}.
+Proven in Appendix~\ref{proof:gs-cat}.
+\end{theorem}
+
+
+\subsubsection{Architectural selection methods}
+Fix a partition of the parameters into disjoint architectural blocks,
+$\theta=\left(\theta^{(1)},\ldots,\theta^{(K)}\right)$ and let $g_t^{(k)}:=\nabla_{\theta^{(k)}}\mathcal L(\theta^t)$.
+Let a selector choose active block indices $I_t\subseteq\{1,\ldots,K\}$,
+and define $A^t:=\bigcup_{k\in I_t}\operatorname{supp}\!\left(\theta^{(k)}\right)$.
+For some $\alpha\in(0,1]$, say that the selector satisfies an oracle block-energy condition when
+\begin{equation}
+\label{eq:block_energy_condition}
+    \sum_{k\in I_t}
+    \|g_t^{(k)}\|_2^2
+    \ge
+    \alpha
+    \sum_{k=1}^{K}
+    \|g_t^{(k)}\|_2^2.
+\end{equation}
+This describes what amount of the full dense gradient update energy is captured by the selection.
+
+\begin{theorem}[Architectural control of complete-update alignment]
+\label{theorem:architectural_selection_gain}
+Suppose the architectural blocks have disjoint supports whose union is the full coordinate set $D$. 
+Assume Equation~\ref{eq:block_energy_condition} holds, then
+\begin{equation}
+\label{eq:architectural_complete_alignment}
+    \gamma^t
+    \ge
+    \alpha
+    +
+    \frac{
+        \left\langle
+            \nabla_{S^t}\mathcal L(\theta^t),
+            \widehat g^t_{S^t}
+        \right\rangle
+    }{
+        \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    }.
+\end{equation}
+Under Assumption~\ref{assump:nonnegative_inactive_alignment}, $\gamma^t\ge\alpha$, and, under the conditions of Corollary~\ref{theorem:selection-one-step},
+\begin{equation}
+\label{eq:architectural_cat_one_step}
+    \mathbb E\!\left[
+        \mathcal L(\theta^{t+1})
+        -
+        \mathcal L_\star
+    \right]
+    \le{}
+    \left\{
+        1
+        -
+        2\mu\eta_t
+        \left[
+            (1-L\eta_t)\alpha
+            +
+            \frac{L\eta_t}{2}
+        \right]
+    \right\}
+    \left(
+        \mathcal L(\theta^t)
+        -
+        \mathcal L_\star
+    \right)
+    +
+    \frac{\eta_t}{2}
+    \mathbb E[\|e_{\mathrm{pop}}^t\|_2^2].
+\end{equation}
+Proven in Appendix~\ref{proof:architectural_selection_gain}.
+\end{theorem}
+
+Equation~\ref{eq:architectural_complete_alignment} separates convergence provided by architecture and estimator.
+
+
+\subsubsection{Diversity as a conditioning constraint}
+\label{subsec:selection-diversity}
+Diversity is useful to guarantee selection does not ignore some subset, and that the filtration covers as much of the coordinate set as possible.
+
+\begin{theorem}[Diversity controls active-block conditioning]
+\label{theorem:diversity}
+Let $\Sigma\succ0$ be a covariance matrix, let $A\subset[d]$, $|A|=a$, $=[d]\setminus A$ and write selected coveriance blocks as $\Sigma_{AA}=D_A^{1/2}C_{AA}D_A^{1/2},$ where $D_A:=\operatorname{diag}(\Sigma_{AA})$.
+Assume the mutual coherence satisfies
+\[
+    \max_{i\ne j,\;i,j\in A}
+    |(C_{AA})_{ij}|
+    \le
+    \rho
+    <
+    \frac{1}{a-1},
+\]
+and define
+\begin{equation}
+\label{eq:diversity_lambda}
+    \underline\lambda
+    :=
+    \lambda_{\min}(D_A)
+    \left(
+        1-(a-1)\rho
+    \right).
+\end{equation}
+So that 
+\begin{equation}
+\label{eq:diversity_inverse_bound}
+    \lambda_{\min}(\Sigma_{AA})
+    \ge
+    \underline\lambda,
+    \qquad
+    \|\Sigma_{AA}^{-1}\|_{\mathrm{op}}
+    \le
+    \frac{1}{\underline\lambda}.
+\end{equation}
+Then, for the Gaussian conditional-gradient map: $g_{S\mid A}(x_A):=m_S+\Sigma_{SA}\Sigma_{AA}^{-1}(x_A-m_A)$, we have
+\begin{equation}
+\label{eq:diversity_conditional_mean_stability}
+    \|g_{S\mid A}(x_A)-g_{S\mid A}(y_A)\|_2
+    \le
+    \frac{
+        \|\Sigma_{SA}\|_{\mathrm{op}}
+    }{
+        \underline\lambda
+    }
+    \|x_A-y_A\|_2.
+\end{equation}
+Fixing $D_A$ and $\Sigma_{SA}$, a decreasing $\rho$ improves the conditioning and perturbation-sensitivity bounds.
+The theorem does not show improvement of$\varepsilon_{\mathrm{cond}}(A)=\operatorname{tr}(\Sigma_{S\mid A})$, which must be evaluated alongside cross-covariance and selection alignment.
+Proven in Appendix~\ref{proof:diversity}.
+\end{theorem}
+
+
+\subsubsection{Closure in compute-saving applications}
+\label{subsec:closure}
+When a systems claim depends on sparse execution, such as compute savings, the selector operates on a closed-feasible family $\mathcal A_t$ and not an arbitrary subset of $D$. 
+In other words, $A^t$ is already closed when selected, simplifying the selector analyses.
+
+We distinguish several related execution levels.
+\begin{enumerate}
+    \item \textbf{Graph closure} ensures that the selected computation contains the dependencies required for valid execution.
+    This is required for compute-saving claims, but is irrelevant in non-compute saving cases.
+
+    \item \textbf{Compute closure} describes the executed work considering graph structure.
+    For backward computation, we distinguish two components.
+    \begin{enumerate}
+        \item \textbf{Parameter-gradient closure} identifies parameters whose own gradients are explicitly computed.
+        Parameter-gradient work may therefore be sparse even when the full forward pass and the required adjoint propagation are retained.
+
+        \item \textbf{Adjoint closure} identifies the activations through which reverse-mode adjoints must propagate.
+        This produces the strongest compute savings, but imposes strict directional constraints on the graph structure.
+    \end{enumerate}
+\end{enumerate}
+For a layer or block $\ell$, let $a_\ell^t$ be the realised parameter-gradient work fraction, $p_\ell^t$ the realised activation-adjoint propagation fraction, and $q_\ell^t$ the realised forward-graph fraction.
+
+
+\subsubsection{Linear Measurement Selector}
+\label{subsec:linear-measurement-selector}
+Let $\mathcal M_t$ be a pre-step measurable family of feasible measurement operators $\Psi\in\mathbb R^{k_\Psi\times d}$.
+For a candidate $\Psi$, CAT observes $Y_\Psi^t=\Psi G_D^t+\nu_\Psi^t$, where $\nu_\Psi^t$ is conditionally centred, has covariance $\Gamma_\Psi^t$, and is conditionally independent of $G_D^t$.
+Under the fitted MVN model, let $\widehat\Sigma_{\Psi\Psi}^t:=\Psi\widehat\Sigma^t\Psi^\top+\Gamma_\Psi^t\succ0$.
+The fitted residual covariance is therefore $\widehat\Sigma_{D\mid\Psi}^t:=\widehat\Sigma^t-\widehat\Sigma^t\Psi^\top\left(\widehat\Sigma_{\Psi\Psi}^t\right)^{-1}\Psi\widehat\Sigma^t$.
+The selector uses
+\[
+    \Psi^t
+    \in
+    \arg\min_{\Psi\in\mathcal M_t}
+    \left\{
+        \operatorname{tr}\!\left(
+            \widehat\Sigma_{D\mid\Psi}^t
+        \right)
+        +
+        \lambda_t C^t(\Psi)
+    \right\}.
+\]
+Coordinate CAT is recovered with $\Psi=E_A$ and $\Gamma_\Psi^t=0$. 
+
+\subsection{Dependence Tracking}
+\label{sec:general_stationary-copula}
+The current dependence target must drift slowly enough for an online estimator to track it.
+Define $\Delta_\theta^t := \|\theta^t-\theta^{t-1}\|_2$.
+The CAT update and $\widetilde g_D^{t-1}=g^{t-1}+e_{\mathrm{pop}}^{t-1}$ then give
+\begin{equation}
+\label{eq:iterate_drift}
+    \Delta_\theta^t
+    =
+    \eta^{t-1}\|\widetilde g_D^{t-1}\|_2
+    \le
+    \eta^{t-1}
+    \left(
+        \|g^{t-1}\|_2
+        +
+        \|e_{\mathrm{pop}}^{t-1}\|_2
+    \right).
+\end{equation}
+Control local covariance-target drift to show that the covariance target is locally stable when parameter motion, step size, and population-gradient error are controlled.
+\begin{proposition}[Stationary location--scale covariance drift]\label{thm:general_stationary-copula}
+Assume Assumptions~\ref{assump:Lipschitz}, \ref{assump:best_linear_predictor}, and \ref{assump:margins_stationary_copula}.
+Let $\sigma^t:=\mathrm{diag}(\sigma_1(\theta^t), \ldots, \sigma_d(\theta^t))$ and let $r=\operatorname{Corr}(Z^t\mid F_D^{t-1})$ be the fixed correlation matrix of the stationary standardised law in \ref{assump:margins_stationary_copula}.
+Then the covariance of $G^t$ is
+\[
+    \Sigma^t  =  \sigma^t   r   \sigma^t,
+\]
+with $\|\sigma^t\|_{\mathrm{op}}\leq\sigma_{\max}$.
+In the spectral/operator norm $\|\cdot\|_{\mathrm{op}}$, the covariance drift satisfies
+\begin{equation}\label{eq:cov-drift-general}
+    \|\Sigma^t - \Sigma^{t-1}\|_{\mathrm{op}}
+     \le
+    \|r\|_{\mathrm{op}}\big(\|\sigma^t\|_{\mathrm{op}}+\|\sigma^{t-1}\|_{\mathrm{op}}\big)\|\sigma^t-\sigma^{t-1}\|_{\mathrm{op}}
+     \le
+    2\sigma_{\max}L_{\sigma}\|r\|_{\mathrm{op}}\Delta_\theta^t.
+\end{equation}
+Consequently, combining Equation \ref{eq:cov-drift-general} with Equation \ref{eq:iterate_drift} gives
+\begin{equation}\label{eq:cov-drift-update-general}
+    \|\Sigma^t - \Sigma^{t-1}\|_{\mathrm{op}}
+     \le
+    2\sigma_{\max}L_{\sigma}\|r\|_{\mathrm{op}}\eta^{t-1}\Big(\|\nabla \mathcal{L}(\theta^{t-1})\|_2 + \|e_{\mathrm{pop}}^{t-1}\|_2\Big),
+\end{equation}
+i.e., the covariance process is \emph{slowly varying} whenever the step sizes and inexactness are controlled.
+Proven in Appendix~\ref{proof:general_stationary-copula}.
+\end{proposition}
+
+\subsection{Distribution: Multivariate Gaussian}
+\label{sec:gaussian_implementation}
+This section uses the multivariate-normal (MVN) regime of Assumption~\ref{assump:gaussian_copula}. If the marginals are Gaussian and their copula is Gaussian, the resulting joint law is MVN and the usual block-conditioning formulas are exact in the original gradient coordinates. A Gaussian copula with arbitrary marginals is a distinct model: Gaussian conditioning is exact only in the latent Gaussian scale and original-scale conditional means require inverse marginal transforms and integration or Monte Carlo evaluation. Under general finite second moments, the same covariance expression denotes the best linear predictor rather than the exact conditional mean.
+
+When the MVN regime is invoked, write
+\[
+    G_D^t\mid F_D^{t-1}
+    \sim
+    \mathcal N(\mu_D^t,\Sigma^t),
+\]
+where $\mu_D^t=\nabla_D\mathcal L(\theta^t)$ under the stochastic-gradient unbiasedness assumption and $\Sigma^t$ is the conditional covariance.
+
+\paragraph{Gaussian gradient-law local stability.}
+\label{subsec:gaussian_stationary-copula}
+\begin{corollary}[Gaussian specialisation of the covariance-drift bound]
+\label{theorem:gaussian_stationary-copula}
+Under Assumptions~\ref{assump:Lipschitz}, \ref{assump:best_linear_predictor}, and \ref{assump:margins_stationary_copula}, let $\sigma^t=\operatorname{diag}(\sigma_1(\theta^t),\ldots,\sigma_d(\theta^t))$ and let $r$ be the fixed correlation matrix of the stationary standardised law. Then $\Sigma^t=\sigma^t r\sigma^t$ and
+\begin{equation}
+    \label{eq:cov-drift-gaussian}
+    \|\Sigma^t-\Sigma^{t-1}\|_{\mathrm{op}}
+    \le
+    2\sigma_{\max}L_\sigma\|r\|_{\mathrm{op}}\eta^{t-1}
+    \Bigl(\|\nabla\mathcal L(\theta^{t-1})\|_2+\|e_{\mathrm{pop}}^{t-1}\|_2\Bigr).
+\end{equation}
+This is the Gaussian special case of Theorem~\ref{thm:general_stationary-copula}; it is a one-step target-stability bound and not an estimator-consistency result. See Appendix~\ref{proof:gaussian_stationary-copula}.
+\end{corollary}
+
+\paragraph{Gaussian error decomposition.}
+\begin{corollary}[MVN specialisation of the general error decomposition]
+\label{theorem:gaussian_error_decomp}
+Under the MVN regime, the irreducible inactive-block reconstruction term in Proposition~\ref{theorem:general_error_decomp} is
+\begin{equation}
+    \label{eq:gaussian_epsilon_cond_definition}
+    \varepsilon_{\mathrm{cond}}(A^t)
+    =
+    \operatorname{tr}(\Sigma^t_{S^t\mid A^t})
+    =
+    \operatorname{tr}\!\left(
+        \Sigma^t_{S^tS^t}
+        -\Sigma^t_{S^tA^t}(\Sigma^t_{A^tA^t})^{-1}\Sigma^t_{A^tS^t}
+    \right).
+\end{equation}
+All remaining observation, misspecification, finite-fit or plug-in, and Monte Carlo terms are exactly those in Equation~\ref{eq:error_decomp_main}.
+Only when $F_{\mathrm{obs}}^{t-1}=F_D^{t-1}$, the MVN model and its parameters are exact, and the conditional mean is evaluated analytically do those additional terms vanish, leaving $\mathbb E\|e_{\mathrm{rec},S^t}^t\|_2^2=\varepsilon_{\mathrm{cond}}(A^t)$.
+See Appendix~\ref{proof:gaussian_error_convergence}.
+\end{corollary}
+
+\paragraph{Gaussian stochastic-optimisation specialisation.}
+\statusproved
+\begin{corollary}[Exact MVN-CAT as a matched-SGD variance reduction]
+\label{cor:mvn_stochastic_cat}
+Assume the conditions of Theorem~\ref{theorem:stochastic_cat_one_step}, that $A^t$ is selected before the current gradient draw, and that the operational conditional law is
+\[
+    G_D^t\mid F_{\mathrm{obs}}^{t-1}
+    \sim
+    \mathcal N\!\left(
+        \nabla_D\mathcal L(\theta^t),
+        \Sigma^t
+    \right),
+    \qquad
+    \Sigma^t_{A^tA^t}\succ0.
+\]
+Define the exact MVN-CAT direction
+\begin{equation}
+\label{eq:mvn_exact_cat_direction}
+    \widetilde G_{D,\mathrm{MVN}}^t
+    :=
+    \mathcal I_{A^t,S^t}
+    \left(
+        G_{A^t}^t,
+        \nabla_{S^t}\mathcal L(\theta^t)
+        +\Sigma^t_{S^tA^t}(\Sigma^t_{A^tA^t})^{-1}
+        \bigl(G_{A^t}^t-\nabla_{A^t}\mathcal L(\theta^t)\bigr)
+    \right).
+\end{equation}
+Then
+\begin{equation}
+\label{eq:mvn_stochastic_controls}
+    b_{\mathrm{CAT}}^t=0,
+    \qquad
+    V_{\mathrm{CAT}}^t
+    =
+    V_{\mathrm{SGD}}^t
+    -
+    \operatorname{tr}(\Sigma^t_{S^t\mid A^t}).
+\end{equation}
+Consequently, its one-step smoothness bound is tighter than the matched-SGD bound by
+\begin{equation}
+\label{eq:mvn_sgd_improvement}
+    \frac{L\eta_t^2}{2}
+    \operatorname{tr}(\Sigma^t_{S^t\mid A^t}).
+\end{equation}
+The global smooth and PL results in Theorems~\ref{theorem:stochastic_cat_global_smooth} and~\ref{theorem:stochastic_cat_global_pl} apply with $c_{\mathrm{align}}=c_{\mathrm{size}}=1$ and $s_t^2=V_{\mathrm{CAT}}^t$.  With fitted means or covariances, the same stochastic theorems apply after replacing Equation~\ref{eq:mvn_stochastic_controls} by the actual conditional bias and variance of the plug-in direction.
+See Appendix~\ref{proof:mvn_stochastic_cat}.
+\end{corollary}
+
+The Schur complement is positive semidefinite. It is zero when $S^t=\varnothing$; for a nonempty inactive block it is nonnegative and is strictly positive only under the corresponding positive-definiteness/non-degeneracy conditions. For a fixed active-set cardinality, minimising its trace is analogous to A-optimal observation design under this specified Gaussian block-observation model; the analogy is not asserted for arbitrary CAT selectors or arbitrary non-Gaussian laws.
+
+
+\subsubsection{Worked 3D example (Gaussian-CAT).}\label{sec:worked_example}
+Let $d=3$ and at iteration $t$ we compute two coordinates exactly and estimate the remaining one.
+Write the gradient as $\nabla_D\mathcal L(\theta^t)=(g^t_{1},g^t_{2},g^t_{3})^\top$.
+Choose the active/observed set $A^t=\{1,3\}$ and the inactive/unobserved set $S^t=\{2\}$.
+Assume an empirical mean $\mu\in\mathbb{R}^3$ and covariance $\Sigma\in\mathbb{R}^{3\times 3}$ from past gradients.
+
+\smallskip
+\noindent
+Partition $\mu$ and $\Sigma$ according to $(A^t,S^t)$:
+\[
+    \mu=\begin{bmatrix}\mu_{A}\\ \mu_{S}\end{bmatrix}
+    =\begin{bmatrix}(\mu_1,\mu_3)^\top\\ \mu_2\end{bmatrix},\qquad
+    \Sigma=\begin{bmatrix}
+    \Sigma_{AA} & \Sigma_{AS}\\
+    \Sigma_{SA} & \Sigma_{SS}
+    \end{bmatrix}
+    =\begin{bmatrix}
+    \begin{matrix}\sigma_{11}&\sigma_{13}\\ \sigma_{31}&\sigma_{33}\end{matrix} &
+    \begin{matrix}\sigma_{12}\\ \sigma_{32}\end{matrix}\\[4pt]
+    \begin{matrix}\sigma_{21}&\sigma_{23}\end{matrix} &
+    \sigma_{22}
+    \end{bmatrix}.
+\]
+Given the exact $G^t_{A}=(g^t_{1},g^t_{3})^\top$, the Gaussian conditional estimator for the missing coordinate is
+\begin{equation}
+    \widehat{g}^t_{2}
+    =\mu_2+\Sigma_{2A}  \Sigma_{AA}^{-1}  (G^t_{A}-\mu_A)
+    =\mu_2+\begin{bmatrix}\sigma_{21}&\sigma_{23}\end{bmatrix}
+    \Sigma_{AA}^{-1}  \begin{bmatrix}g^t_{1}-\mu_1\\ g^t_{3}-\mu_3\end{bmatrix},
+    \label{eq:3d_conditional_mean}
+\end{equation}
+with (estimated) conditional variance
+\begin{equation}
+    \Var(g^t_{2} \mid g^t_{1},g^t_{3})
+    =\sigma_{22}-\Sigma_{2A}  \Sigma_{AA}^{-1}  \Sigma_{A2}
+    =\sigma_{22}-\begin{bmatrix}\sigma_{21}&\sigma_{23}\end{bmatrix}
+    \Sigma_{AA}^{-1}  \begin{bmatrix}\sigma_{12}\\ \sigma_{32}\end{bmatrix}.
+    \label{eq:3d_conditional_var}
+\end{equation}
+To avoid forming $\Sigma_{AA}^{-1}$ explicitly, use a Cholesky solve: let $\Sigma_{AA}=LL^\top$.
+Solve $Ly=G^t_{A}-\mu_A$ (forward substitution), then $L^\top z=y$ (back substitution). For the conditional variance, separately solve $Lw=\Sigma_{A2}$ and $L^\top v=w$. Then
+\begin{equation}
+    \widehat{g}^t_{2}=\mu_2+\Sigma_{2A}z,\qquad
+    \Var(g^t_{2}\mid g^t_{1},g^t_{3})=\sigma_{22}-\Sigma_{2A}v.
+\end{equation}
+Finally, interleave the observed and estimated pieces to form the CAT-imputed gradient
+\begin{equation}
+    \widetilde{g}^t=\big(g^t_{1},\widehat{g}^t_{2},g^t_{3}\big)^\top,
+    \qquad
+    \theta^{t+1}=\theta^t-\eta^t  \widetilde{g}^t.
+\end{equation}
+
+\smallskip
+\noindent
+\emph{Remark (other splitting).}
+If instead $A^t=\{2\}$ and $S^t=\{1,3\}$, then
+\[
+\widehat{g}^t_{\{1,3\}}
+=\mu_{\{1,3\}}+\Sigma_{\{1,3\},2}  \sigma_{22}^{-1}  (g^t_{2}-\mu_2),
+\]
+which estimates a 2D block at once using the same recipe.
+
+
+
+\subsection{Distribution: Student-\(t\)}
+\label{subsec:student-t-cat}
+The Gaussian-CAT estimator assumes an elliptical dependence structure with light-tailed gradient noise. To accommodate heavy-tailed gradient updates while retaining a closed-form conditional mean, we instead consider a multivariate Student-\(t\) gradient law.
+
+At iteration \(t\), assume locally that
+\[
+    G_D^t\mid F_D^{t-1}
+    \sim
+    t_{\nu_t}
+    \left(
+        \mu_D^t,
+        \Omega^t
+    \right),
+    \qquad
+    \nu_t>2,
+\]
+where \(\mu_D^t=\nabla_D\mathcal L(\theta^t)\), \(\nu_t\) is the degrees-of-freedom parameter, and \(\Omega^t\succ0\) is the Student-\(t\) scatter matrix. The covariance matrix used elsewhere in the CAT analysis is
+\[
+    \Sigma^t
+    :=
+    \operatorname{Var}
+    \left(
+        G_D^t\mid F_D^{t-1}
+    \right)
+    =
+    \frac{\nu_t}{\nu_t-2}\Omega^t.
+\]
+
+The displays in this subsection define the full-information target conditional on $F_D^{t-1}$.  Operational CAT uses the corresponding $F_{\mathrm{obs}}^{t-1}$-conditioned target; their gap is recorded by $\varepsilon_{\mathrm{obs}}$ in the general error decomposition.
+
+Partition \(\mu_D^t\), \(\Omega^t\), and \(\Sigma^t\) according to \(D=A^t\cup S^t\). Define the Student-\(t\) regression matrix
+\[
+    B_{S^t\mid A^t}^{t,\mathrm{St}}
+    :=
+    \Omega_{S^tA^t}^t
+    \left(
+        \Omega_{A^tA^t}^t
+    \right)^{-1}
+    =
+    \Sigma_{S^tA^t}^t
+    \left(
+        \Sigma_{A^tA^t}^t
+    \right)^{-1}.
+\]
+The equality holds because \(\Sigma^t\) is a scalar multiple of \(\Omega^t\). Hence, under the exact Student-\(t\) law, the CAT conditional mean is
+\[
+    m_{S^t\mid A^t}^{t,\mathrm{St}}
+    \left(
+        g_{A^t}^t
+    \right)
+    :=
+    \mathbb{E}
+    \left[
+        G_{S^t}^t
+        \mid
+        G_{A^t}^t=g_{A^t}^t,
+        F_D^{t-1}
+    \right]
+    =
+    \mu_{S^t}^t
+    +
+    B_{S^t\mid A^t}^{t,\mathrm{St}}
+    \left(
+        g_{A^t}^t-\mu_{A^t}^t
+    \right).
+\]
+The exact Student-\(t\) CAT update is therefore
+\[
+    \widehat g_{A^t}^{\star,t,\mathrm{St}}
+    =
+    g_{A^t}^t,
+    \qquad
+    \widehat g_{S^t}^{\star,t,\mathrm{St}}
+    =
+    m_{S^t\mid A^t}^{t,\mathrm{St}}
+    \left(
+        g_{A^t}^t
+    \right),
+\]
+and
+\[
+    \widetilde g_D^{\star,t,\mathrm{St}}
+    =
+    \mathcal I_{A^t,S^t}
+    \left(
+        g_{A^t}^t,
+        \widehat g_{S^t}^{\star,t,\mathrm{St}}
+    \right).
+\]
+
+Thus Student-\(t\)-CAT has the same conditional-mean estimator as Gaussian-CAT, but a different conditional uncertainty model. In particular, with
+\[
+    \delta_{A^t}^{t,\Omega}
+    :=
+    \left(
+        g_{A^t}^t-\mu_{A^t}^t
+    \right)^\top
+    \left(
+        \Omega_{A^tA^t}^t
+    \right)^{-1}
+    \left(
+        g_{A^t}^t-\mu_{A^t}^t
+    \right),
+\]
+the conditional law satisfies
+\[
+    G_{S^t}^t
+    \mid
+    G_{A^t}^t=g_{A^t}^t,
+    F_D^{t-1}
+    \sim
+    t_{\nu_t+|A^t|}
+    \left(
+        m_{S^t\mid A^t}^{t,\mathrm{St}}
+        \left(
+            g_{A^t}^t
+        \right),
+        \frac{\nu_t+\delta_{A^t}^{t,\Omega}}
+             {\nu_t+|A^t|}
+        \Omega_{S^t\mid A^t}^t
+    \right),
+\]
+where
+\[
+    \Omega_{S^t\mid A^t}^t
+    :=
+    \Omega_{S^tS^t}^t
+    -
+    \Omega_{S^tA^t}^t
+    \left(
+        \Omega_{A^tA^t}^t
+    \right)^{-1}
+    \Omega_{A^tS^t}^t.
+\]
+The pointwise conditional covariance contains the active-realisation-dependent scale factor in the displayed Student-$t$ law.  The residual covariance $\Sigma_{S^t\mid A^t}^t$ below is the expectation of that pointwise conditional covariance over $G_{A^t}^t$ (equivalently, the covariance of the linear-regression residual).
+
+\subsubsection{Student-\(t\) error and convergence guarantee}
+\label{subsec:student-t-convergence}
+
+Define the covariance Schur complement
+\[
+    \Sigma_{S^t\mid A^t}^t
+    :=
+    \Sigma_{S^tS^t}^t
+    -
+    \Sigma_{S^tA^t}^t
+    \left(
+        \Sigma_{A^tA^t}^t
+    \right)^{-1}
+    \Sigma_{A^tS^t}^t.
+\]
+The Student-\(t\) conditional reconstruction floor is
+\[
+    \epsilon_{\mathrm{cond}}^{t,\mathrm{St}}
+    \left(
+        A^t
+    \right)
+    :=
+    \mathbb{E}
+    \left[
+        \left\|
+            G_{S^t}^t
+            -
+            m_{S^t\mid A^t}^{t,\mathrm{St}}
+            \left(
+                G_{A^t}^t
+            \right)
+        \right\|_2^2
+        \mid
+        F_D^{t-1}
+    \right]
+    =
+    \operatorname{tr}
+    \left(
+        \Sigma_{S^t\mid A^t}^t
+    \right).
+\]
+Equivalently, exact Student-\(t\)-CAT removes the conditional residual variance
+\[
+    \mathcal V_{\mathrm{res}}^{t,\mathrm{St}}
+    \left(
+        A^t
+    \right)
+    :=
+    \epsilon_{\mathrm{cond}}^{t,\mathrm{St}}
+    \left(
+        A^t
+    \right)
+\]
+from the realised stochastic gradient. The variance of the exact Student-\(t\)-CAT update is therefore
+\[
+    V_{\mathrm{CAT}}^{t,\mathrm{St}}
+    \left(
+        A^t
+    \right)
+    :=
+    \operatorname{tr}
+    \operatorname{Var}
+    \left(
+        \widetilde G_D^{\star,t,\mathrm{St}}
+        \mid
+        F_D^{t-1}
+    \right)
+    =
+    \operatorname{tr}
+    \left(
+        \Sigma^t
+    \right)
+    -
+    \operatorname{tr}
+    \left(
+        \Sigma_{S^t\mid A^t}^t
+    \right).
+\]
+Thus, in the exact Rao--Blackwell view, the convergence bound from Corollary~\ref{theorem:global_convergence_rao_blackwell} becomes
+\[
+    \frac1T
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        \left\|
+            \nabla_D\mathcal L(\theta^t)
+        \right\|_2^2
+    \right]
+    \le
+    \frac{
+        2
+        \left(
+            \mathcal L(\theta^0)-\mathcal L_\star
+        \right)
+    }{
+        \eta T
+    }
+    +
+    \frac{
+        L\eta
+    }{
+        T
+    }
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        V_{\mathrm{CAT}}^{t,\mathrm{St}}
+        \left(
+            A^t
+        \right)
+    \right],
+\]
+for fixed \(0<\eta\le 1/L\).
+
+This formula should be interpreted carefully. In the reconstruction view, selecting \(A^t\) to minimise
+\[
+    \epsilon_{\mathrm{cond}}^{t,\mathrm{St}}(A^t)
+    =
+    \operatorname{tr}
+    \left(
+        \Sigma_{S^t\mid A^t}^t
+    \right)
+\]
+makes the imputed gradient closer to the realised full stochastic gradient. In the Rao--Blackwell view, the same quantity is the variance removed by conditioning. Practical selection therefore balances reconstruction accuracy, conditional-estimator error, graph-closed acquisition cost, and the variance term entering the optimisation bound.
+
+\subsubsection{Approximate Student-\(t\) estimator}
+\label{subsec:student-t-estimator}
+
+The exact Student-\(t\) estimator depends on \(\mu_D^t\) and \(\Omega^t\), which are unknown. Let
+\[
+    \widehat\mu_D^t
+    \quad\text{and}\quad
+    \widehat\Omega^t
+\]
+be estimates fitted from the observed historical gradient sequence available in \(F_{\mathrm{obs}}^{t-1}\). Let \(\lambda_{\mathrm{ridge}}\ge0\) denote a ridge parameter used to stabilise the active block inverse. Define
+\[
+    \widehat B_{S^t\mid A^t}^{t,\mathrm{St}}
+    :=
+    \widehat\Omega_{S^tA^t}^t
+    \left(
+        \widehat\Omega_{A^tA^t}^t
+        +
+        \lambda_{\mathrm{ridge}} I_{|A^t|}
+    \right)^{-1}.
+\]
+The implemented Student-\(t\)-CAT estimator is
+\[
+    \widehat g_{A^t}^{t,\mathrm{St}}
+    =
+    g_{A^t}^t,
+    \qquad
+    \widehat g_{S^t}^{t,\mathrm{St}}
+    =
+    \widehat\mu_{S^t}^t
+    +
+    \widehat B_{S^t\mid A^t}^{t,\mathrm{St}}
+    \left(
+        g_{A^t}^t-\widehat\mu_{A^t}^t
+    \right).
+\]
+
+Let the implemented-estimator error relative to exact Student-\(t\)-CAT be
+\[
+    \delta_{S^t}^{t,\mathrm{St}}
+    :=
+    \widehat g_{S^t}^{t,\mathrm{St}}
+    -
+    \widehat g_{S^t}^{\star,t,\mathrm{St}}.
+\]
+Then the document's realised reconstruction residual satisfies the decomposition
+\[
+    e_{\mathrm{rec}}^t
+    =
+    \mathcal I_{A^t,S^t}
+    \left(
+        0_{A^t},
+        \widehat g_{S^t}^{\star,t,\mathrm{St}}
+        -
+        g_{S^t}^t
+    \right)
+    +
+    \mathcal I_{A^t,S^t}
+    \left(
+        0_{A^t},
+        \delta_{S^t}^{t,\mathrm{St}}
+    \right).
+\]
+The first term is the irreducible conditional residual. The second term is the practical estimation error caused by finite warm-up, covariance estimation, shrinkage, misspecification, or drift and is measurable from the fitted observed-information model.
+
+The approximation quality is governed by the following estimation and conditioning quantities.  Appendix~\ref{app:proof-student-t-perturbation} gives the corresponding local perturbation control under these conditions.  Assume
+\[
+    \left\|
+        \widehat\mu_D^t-\mu_D^t
+    \right\|_2
+    \le
+    \varepsilon_\mu^t,
+    \qquad
+    \left\|
+        \widehat\Omega^t-\Omega^t
+    \right\|_{\mathrm{op}}
+    \le
+    \varepsilon_\Omega^t,
+\]
+and
+\[
+    \lambda_{\min}
+    \left(
+        \Omega_{A^tA^t}^t
+    \right)
+    \ge
+    \kappa_A^t>0.
+\]
+Then the size of \(\|\delta_{S^t}^{t,\mathrm{St}}\|_2^2\) depends on the mean-estimation error, the scatter-estimation error, the conditioning of \(\Omega_{A^tA^t}^t\), and the active-gradient energy
+\[
+    \left\|
+        g_{A^t}^t-\mu_{A^t}^t
+    \right\|_2^2.
+\]
+Consequently, approximate Student-\(t\)-CAT inherits the approximate-CAT convergence theorem with the additional estimator term
+\[
+    \mathbb{E}
+    \left[
+        \left\|
+            \delta_{S^t}^{t,\mathrm{St}}
+        \right\|_2^2
+        \mid
+        F_D^{t-1}
+    \right].
+\]
+\subsubsection{Student-\(t\) copula variant}
+\label{subsec:student-t-copula}
+
+The preceding subsection assumes a full multivariate Student-\(t\) gradient law. A distinct but related model is the Student-\(t\) copula with arbitrary marginal gradient laws. For each coordinate \(i\in D\), let \(F_i^t\) denote the marginal CDF of \(G_i^t\), and define the probability-scale variable
+\[
+    U_i^t
+    :=
+    F_i^t(G_i^t).
+\]
+Let \(T_{\nu_t}\) be the univariate Student-\(t\) CDF with \(\nu_t\) degrees of freedom, and define
+\[
+    Z_i^t
+    :=
+    T_{\nu_t}^{-1}(U_i^t).
+\]
+The Student-\(t\) copula assumption is
+\[
+    Z_D^t
+    :=
+    \left(
+        Z_1^t,\ldots,Z_d^t
+    \right)
+    \sim
+    t_{\nu_t}
+    \left(
+        0,
+        R^t
+    \right),
+\]
+where \(R^t\) is a correlation scatter matrix.
+
+For an observed active gradient \(g_{A^t}^t\), set
+\[
+    u_{A^t}^t
+    :=
+    F_{A^t}^t(g_{A^t}^t),
+    \qquad
+    z_{A^t}^t
+    :=
+    T_{\nu_t}^{-1}(u_{A^t}^t).
+\]
+The latent conditional law is again Student-\(t\):
+\[
+    Z_{S^t}^t
+    \mid
+    Z_{A^t}^t=z_{A^t}^t
+    \sim
+    t_{\nu_t+|A^t|}
+    \left(
+        R_{S^tA^t}^t
+        \left(
+            R_{A^tA^t}^t
+        \right)^{-1}
+        z_{A^t}^t,
+        \frac{
+            \nu_t+
+            (z_{A^t}^t)^\top
+            (R_{A^tA^t}^t)^{-1}
+            z_{A^t}^t
+        }{
+            \nu_t+|A^t|
+        }
+        R_{S^t\mid A^t}^t
+    \right),
+\]
+where
+\[
+    R_{S^t\mid A^t}^t
+    :=
+    R_{S^tS^t}^t
+    -
+    R_{S^tA^t}^t
+    \left(
+        R_{A^tA^t}^t
+    \right)^{-1}
+    R_{A^tS^t}^t.
+\]
+Assume the inverse marginal transforms are integrable under the displayed latent conditional law.  The exact Student-\(t\)-copula CAT conditional mean is
+\[
+    m_{S^t\mid A^t}^{t,\mathrm{tcop}}
+    \left(
+        g_{A^t}^t
+    \right)
+    =
+    \mathbb{E}
+    \left[
+        (F_{S^t}^t)^{-1}
+        \left(
+            T_{\nu_t}
+            \left(
+                Z_{S^t}^t
+            \right)
+        \right)
+        \mid
+        Z_{A^t}^t=z_{A^t}^t
+    \right].
+\]
+Equivalently,
+\[
+    m_{S^t\mid A^t}^{t,\mathrm{tcop}}
+    \left(
+        g_{A^t}^t
+    \right)
+    =
+    \int_{\mathbb{R}^{|S^t|}}
+    (F_{S^t}^t)^{-1}
+    \left(
+        T_{\nu_t}(z_{S^t})
+    \right)
+    f_{Z_{S^t}\mid Z_{A^t}}^t
+    \left(
+        z_{S^t}
+        \mid
+        z_{A^t}^t
+    \right)
+    dz_{S^t}.
+\]
+Unlike the full multivariate Student-\(t\) gradient law, this expression is generally not linear in \(g_{A^t}^t\). It is therefore estimated by conditional Monte Carlo unless the margins are themselves chosen so that the inverse transform preserves the Student-\(t\) linear conditional mean.
+
+
+\subsection{Distribution: Vine Copula}
+\label{subsec:vine-cat}
+\statusconditional
+This subsection is the authoritative current workbook specification of vine-CAT.  It is a provisional conditional construction rather than a claim that every fitting, truncation, partial-observation, and rate assumption has been discharged.  The foundations discussion in Section~\ref{sec:foundations} is an overview and defers to the definitions here.
+
+The general copula construction is too unconstrained for direct implementation, while Gaussian and Student-\(t\) CAT impose a single elliptical dependence structure. Vine-CAT gives an intermediate model: it represents the high-dimensional gradient copula by a product of bivariate conditional copulas.
+The exact formulas in this subsection are full-information targets conditional on $F_D^{t-1}$.  Their operational $F_{\mathrm{obs}}^{t-1}$ counterparts and any observation gap are handled by the general CAT error decomposition.
+
+For each coordinate \(i\in D\), let \(F_i^t\) be the marginal CDF of \(G_i^t\), and define
+\[
+    U_i^t
+    :=
+    F_i^t(G_i^t).
+\]
+Let
+\[
+    U_D^t
+    :=
+    (U_1^t,\ldots,U_d^t).
+\]
+A regular vine structure at time \(t\) is denoted by
+\[
+    \mathcal V^t
+    :=
+    \left(
+        T_1^t,\ldots,T_{d-1}^t
+    \right),
+\]
+where \(T_m^t\) is the \(m\)-th vine tree and \(E_m^t\) is its edge set. For each edge \(e\in E_m^t\), write
+\[
+    e=(j_e,k_e\mid Q_e),
+\]
+where \(j_e,k_e\in D\) are the conditioned coordinates and \(Q_e\subseteq D\) is the vine conditioning set. We use \(Q_e\), rather than \(D_e\), to avoid conflict with the document's full index set \(D\).
+
+Let
+\[
+    C_e^t(\cdot,\cdot;\vartheta_e^t)
+\]
+be the bivariate pair-copula associated with edge \(e\), with density
+\[
+    c_e^t(\cdot,\cdot;\vartheta_e^t).
+\]
+The vector \(\vartheta_e^t\) denotes vine-copula parameters and is distinct from the model parameter vector \(\theta^t\).
+
+Under the simplified vine-copula assumption, the copula density of \(U_D^t\) is
+\[
+    c_{\mathcal V^t}
+    \left(
+        u_D
+    \right)
+    =
+    \prod_{m=1}^{d-1}
+    \prod_{e\in E_m^t}
+    c_e^t
+    \left(
+        u_{j_e\mid Q_e},
+        u_{k_e\mid Q_e};
+        \vartheta_e^t
+    \right),
+\]
+where
+\[
+    u_{j_e\mid Q_e}
+    :=
+    F_{j_e\mid Q_e}^t
+    \left(
+        g_{j_e}
+        \mid
+        g_{Q_e}
+    \right)
+\]
+is computed recursively by pair-copula \(h\)-functions.
+
+The full gradient density under the vine model is
+\[
+    f_G^t(g_D)
+    =
+    \left[
+        \prod_{i=1}^d
+        f_i^t(g_i)
+    \right]
+    c_{\mathcal V^t}
+    \left(
+        F_1^t(g_1),\ldots,F_d^t(g_d)
+    \right).
+\]
+Given the observed active gradient \(g_{A^t}^t\), define
+\[
+    u_{A^t}^t
+    :=
+    F_{A^t}^t(g_{A^t}^t).
+\]
+The exact vine-CAT inactive conditional mean is
+\[
+    m_{S^t\mid A^t}^{t,\mathcal V}
+    \left(
+        g_{A^t}^t
+    \right)
+    :=
+    \int_{[0,1]^{|S^t|}}
+    (F_{S^t}^t)^{-1}(u_{S^t})
+    c_{\mathcal V^t}
+    \left(
+        u_{S^t}
+        \mid
+        u_{A^t}^t
+    \right)
+    du_{S^t}.
+\]
+Thus the exact vine-CAT update is
+\[
+    \widehat g_{A^t}^{\star,t,\mathcal V}
+    =
+    g_{A^t}^t,
+    \qquad
+    \widehat g_{S^t}^{\star,t,\mathcal V}
+    =
+    m_{S^t\mid A^t}^{t,\mathcal V}
+    \left(
+        g_{A^t}^t
+    \right).
+\]
+\subsubsection{Approximate vine-CAT error decomposition}
+\label{subsec:vine-error}
+\statusconditional
+
+Let
+\[
+    m_{S^t\mid A^t}^{t,\star}
+    \left(
+        g_{A^t}^t
+    \right)
+    :=
+    \mathbb{E}
+    \left[
+        G_{S^t}^t
+        \mid
+        G_{A^t}^t=g_{A^t}^t,
+        F_D^{t-1}
+    \right]
+\]
+be the true conditional mean. Let
+\[
+    m_{S^t\mid A^t}^{t,\mathcal V}
+\]
+be the best vine-copula conditional mean within the chosen vine model class, and let
+\[
+    m_{S^t\mid A^t}^{t,\widehat{\mathcal V}}
+\]
+be the conditional mean under the fitted vine model. Finally, let
+\[
+    \widehat m_{S^t\mid A^t}^{t,\widehat{\mathcal V},M_t}
+\]
+be the Monte Carlo approximation using \(M_t\) conditional samples.
+
+The implemented vine-CAT estimator is
+\[
+    \widehat g_{S^t}^{t,\mathcal V}
+    :=
+    \widehat m_{S^t\mid A^t}^{t,\widehat{\mathcal V},M_t}
+    \left(
+        g_{A^t}^t
+    \right).
+\]
+Its error relative to the true conditional mean decomposes as
+\[
+\begin{split}
+    \widehat g_{S^t}^{t,\mathcal V}
+    -
+    m_{S^t\mid A^t}^{t,\star}
+    \left(
+        g_{A^t}^t
+    \right)
+    &=
+    \underbrace{
+    m_{S^t\mid A^t}^{t,\mathcal V}
+    \left(
+        g_{A^t}^t
+    \right)
+    -
+    m_{S^t\mid A^t}^{t,\star}
+    \left(
+        g_{A^t}^t
+    \right)
+    }_{\text{vine model error}}
+    \\
+    &\quad+
+    \underbrace{
+    m_{S^t\mid A^t}^{t,\widehat{\mathcal V}}
+    \left(
+        g_{A^t}^t
+    \right)
+    -
+    m_{S^t\mid A^t}^{t,\mathcal V}
+    \left(
+        g_{A^t}^t
+    \right)
+    }_{\text{vine estimation error}}
+    \\
+    &\quad+
+    \underbrace{
+    \widehat m_{S^t\mid A^t}^{t,\widehat{\mathcal V},M_t}
+    \left(
+        g_{A^t}^t
+    \right)
+    -
+    m_{S^t\mid A^t}^{t,\widehat{\mathcal V}}
+    \left(
+        g_{A^t}^t
+    \right)
+    }_{\text{conditional Monte Carlo error}}.
+\end{split}
+\]
+The vine model error includes structure error, pair-family misspecification, simplifying-assumption error, truncation error, and marginal-estimation error.  We use the named upper-bound budget
+\[
+    \overline\varepsilon_{\mathrm{model}}^{t,\mathcal V}
+    :=
+    \varepsilon_{\mathrm{structure}}^{t,\mathcal V}
+    +
+    \varepsilon_{\mathrm{family}}^{t,\mathcal V}
+    +
+    \varepsilon_{\mathrm{simp}}^{t,\mathcal V}
+    +
+    \varepsilon_{\mathrm{trunc}}^{t,\mathcal V}
+    +
+    \varepsilon_{\mathrm{margin}}^{t,\mathcal V},
+\]
+rather than asserting that the corresponding error vectors or squared errors are exactly additive.
+The total approximate vine-CAT error satisfies
+\[
+    \mathbb{E}
+    \left[
+        \left\|
+            \widehat g_{S^t}^{t,\mathcal V}
+            -
+            m_{S^t\mid A^t}^{t,\star}
+            \left(
+                G_{A^t}^t
+            \right)
+        \right\|_2^2
+        \mid
+        F_D^{t-1}
+    \right]
+    \le
+    C_{\mathcal V}(d,a_t,K_{\mathrm{vine}},M_t)
+    \left(
+        \overline\varepsilon_{\mathrm{model}}^{t,\mathcal V}
+        +
+        \epsilon_{\mathrm{est}}^{t,\mathcal V}
+        +
+        \epsilon_{\mathrm{MC}}^{t,\mathcal V}
+    \right),
+\]
+where $C_{\mathcal V}(d,a_t,K_{\mathrm{vine}},M_t)$ is a finite, dimension- and implementation-dependent constant under the stated vine stability conditions, and
+\[
+    \epsilon_{\mathrm{MC}}^{t,\mathcal V}
+    =
+    \frac1{M_t}
+    \mathbb{E}
+    \left[
+        \operatorname{tr}
+        \operatorname{Var}_{\widehat{\mathcal V}}
+        \left(
+            G_{S^t}^t
+            \mid
+            G_{A^t}^t
+        \right)
+        \mid
+        F_D^{t-1}
+    \right].
+\]
+This block supplies only the vine model, fitting, and Monte Carlo contributions.  The full CAT reconstruction error is obtained by inserting these terms into Equation~\ref{eq:error_decomp_main}, which also retains the intrinsic conditional residual and any observation error.
+
+\subsubsection{Vine estimator methods}
+\label{subsec:vine-estimator}
+
+A fitted vine-CAT estimator consists of four objects:
+\[
+    \left(
+        \widehat F_i^t
+    \right)_{i\in D},
+    \qquad
+    \widehat{\mathcal V}^t,
+    \qquad
+    \left(
+        \widehat C_e^t
+    \right)_{e\in E(\widehat{\mathcal V}^t)},
+    \qquad
+    \left(
+        \widehat\vartheta_e^t
+    \right)_{e\in E(\widehat{\mathcal V}^t)}.
+\]
+First, each margin is estimated from the historical iterations at which that coordinate was observed.  Let $\mathcal O_{i,t}=\{r<t:i\in A^r\}$ and $n_{i,t}=|\mathcal O_{i,t}|$. A rank-based pseudo-observation is
+\[
+    \widehat u_i^{r,t}
+    :=
+    \frac{
+        \operatorname{rank}
+        \left(
+            g_i^{r}
+        \right)
+    }{
+        n_{i,t}+1
+    },
+    \qquad
+    r\in\mathcal O_{i,t},
+\]
+where the rank is taken within the observed history for coordinate $i$. Second, the vine structure \(\widehat{\mathcal V}^t\) is selected by a dependence score, for example absolute Kendall correlation. In the first tree this gives
+\[
+    \widehat T_1^t
+    \in
+    \arg\max_{T}
+    \sum_{(i,j)\in E(T)}
+    \left|
+        \widehat\tau_{ij}^t
+    \right|.
+\]
+Higher trees are built recursively from conditional pseudo-observations and must satisfy the vine proximity condition.
+
+Third, for each edge $e=(j_e,k_e\mid Q_e)$, let $\mathcal O_{e,t}$ be the historical iterations at which both endpoints and all required conditioning coordinates were observed. Choose a pair-copula family and parameter by pseudo-likelihood over this admissible set:
+\[
+    \widehat\vartheta_e^t
+    \in
+    \arg\max_{\vartheta_e}
+    \sum_{r\in\mathcal O_{e,t}}
+    \log
+    c_e
+    \left(
+        \widehat u_{j_e\mid Q_e}^{r,t},
+        \widehat u_{k_e\mid Q_e}^{r,t};
+        \vartheta_e
+    \right).
+\]
+Fourth, for scalability, a $K_{\mathrm{vine}}$-truncated vine may be used.  Setting higher-tree pair copulas to independence remains a valid simplified-vine construction only when the retained edge sequence satisfies the vine proximity/compatibility conditions; otherwise it is treated as an approximation:
+\[
+    c_{\widehat{\mathcal V}^t}^{(K_{\mathrm{vine}})}
+    (u_D)
+    =
+    \prod_{m=1}^{K_{\mathrm{vine}}}
+    \prod_{e\in E_m^t}
+    c_e
+    \left(
+        u_{j_e\mid Q_e},
+        u_{k_e\mid Q_e};
+        \widehat\vartheta_e^t
+    \right),
+\]
+with all higher-order pair-copulas set to independence.
+
+Given \(g_{A^t}^t\), define
+\[
+    \widehat u_{A^t}^t
+    :=
+    \widehat F_{A^t}^t
+    \left(
+        g_{A^t}^t
+    \right).
+\]
+Draw conditional samples
+\[
+    U_{S^t}^{t,m}
+    \sim
+    C_{\widehat{\mathcal V}^t}^{(K_{\mathrm{vine}})}
+    \left(
+        \cdot
+        \mid
+        U_{A^t}=\widehat u_{A^t}^t
+    \right),
+    \qquad
+    m=1,\ldots,M_t.
+\]
+The vine-CAT estimator is
+\[
+    \widehat g_{S^t}^{t,\mathcal V}
+    =
+    \frac1{M_t}
+    \sum_{m=1}^{M_t}
+    \left(
+        \widehat F_{S^t}^t
+    \right)^{-1}
+    \left(
+        U_{S^t}^{t,m}
+    \right).
+\]
+When an admissible held-out or jointly observed history is available, the same conditional sampler can estimate an active-set reconstruction-risk diagnostic
+\[
+    \widehat\epsilon_{\mathrm{cond}}^{t,\mathcal V}(A^t)
+    =
+    \frac1{|\mathcal O_{A^t,S^t,t}|}
+    \sum_{r\in\mathcal O_{A^t,S^t,t}}
+    \operatorname{tr}
+    \widehat{\operatorname{Var}}_{\widehat{\mathcal V}^t}
+    \left(
+        G_{S^t}^t
+        \mid
+        G_{A^t}^t=g_{A^t}^{r}
+    \right),
+\]
+which is an oracle/held-out diagnostic unless an online proxy is separately supplied.
+
+
+\subsection{Distribution: Markov Blanket}
+\label{subsec:markov_blanket_distribution}
+\statusproved
+Let $G_D^t\mid F_{\mathrm{obs}}^{t-1}$ be multivariate normal with mean $\mu^t$, covariance $\Sigma^t\succ0$, and precision matrix
+\[
+    \Omega^t:=(\Sigma^t)^{-1}.
+\]
+For coordinate $i$, define its Gaussian Markov blanket
+\begin{equation}
+\label{eq:gaussian_markov_blanket}
+    B_i^t
+    :=
+    \{j\in D\setminus\{i\}:\Omega_{ij}^t\ne0\}.
+\end{equation}
+
+\begin{proposition}[Gaussian Markov-blanket completion]
+\label{prop:gaussian_markov_blanket_completion}
+For every coordinate $i$,
+\begin{equation}
+\label{eq:gaussian_markov_blanket_mean}
+\begin{split}
+    \mathbb E[G_i^t\mid F_{\mathrm{obs}}^{t-1},G_{D\setminus\{i\}}^t]
+    ={}&
+    \mu_i^t
+    -
+    (\Omega_{ii}^t)^{-1}
+    \Omega_{iB_i^t}^t
+    (G_{B_i^t}^t-\mu_{B_i^t}^t),
+\end{split}
+\end{equation}
+and
+\begin{equation}
+\label{eq:gaussian_markov_blanket_variance}
+    \operatorname{Var}(G_i^t\mid F_{\mathrm{obs}}^{t-1},G_{D\setminus\{i\}}^t)
+    =
+    (\Omega_{ii}^t)^{-1}.
+\end{equation}
+Hence, when $B_i^t\subseteq A^t$, the exact conditional mean for inactive coordinate $i$ depends only on its observed blanket, not on every active coordinate.  More generally, if an observed separator $B(S^t)\subseteq A^t$ separates $S^t$ from $A^t\setminus B(S^t)$ in the precision graph, then
+\[
+    G_{S^t}^t
+    \perp
+    G_{A^t\setminus B(S^t)}^t
+    \mid
+    F_{\mathrm{obs}}^{t-1},G_{B(S^t)}^t.
+\]
+Proven in Appendix~\ref{proof:gaussian_markov_blanket_completion}.
+\end{proposition}
+This regime can reduce conditional-evaluation cost when the precision graph is sparse and the required blankets are observed.  Learning the graph under partial observation remains an estimator problem; the proposition does not make sparsity or blanket coverage automatic.
+
+\subsection{Distributions: Simple Regimes}
+\label{subsec:simple_distribution_regimes}
+The following regimes isolate cases in which CAT completion is exact or has a clearly identified approximation floor.
+
+\subsubsection{Regime: Exact linear conditional mean}
+\statusproved
+Suppose, for the current split,
+\begin{equation}
+\label{eq:exact_linear_conditional_regime}
+    \mathbb E[G_{S^t}^t\mid F_{\mathrm{obs}}^{t-1},G_{A^t}^t]
+    =
+    a_{S^t}^t+B_{S^tA^t}^tG_{A^t}^t.
+\end{equation}
+Any estimator that recovers $a_{S^t}^t$ and $B_{S^tA^t}^t$ evaluates the exact CAT conditional mean.  Gaussian and full multivariate Student-$t$ laws with finite conditional first moments are important members of this regime, but linearity of the conditional mean is the operative property.
+
+\subsubsection{Regime: Low-dimensional latent Gaussian gradient}
+\statusproved
+Assume
+\begin{equation}
+\label{eq:latent_gradient_model}
+    G_D^t
+    =
+    \mu^t+B^tH^t+U^t,
+    \qquad
+    H^t\sim\mathcal N(0,I_r),
+    \qquad
+    U^t\sim\mathcal N(0,\Lambda^t),
+\end{equation}
+conditionally on $F_{\mathrm{obs}}^{t-1}$, where $\Lambda^t$ is diagonal and $H^t$ and $U^t$ are conditionally independent.  Then
+\begin{equation}
+\label{eq:latent_gradient_conditional_mean}
+\begin{split}
+    \mathbb E[G_{S^t}^t\mid F_{\mathrm{obs}}^{t-1},G_{A^t}^t]
+    ={}&
+    \mu_{S^t}^t
+    +
+    B_{S^t}^t(B_{A^t}^t)^\top
+    \\
+    &\times
+    \left(
+        B_{A^t}^t(B_{A^t}^t)^\top+\Lambda_{A^tA^t}^t
+    \right)^{-1}
+    (G_{A^t}^t-\mu_{A^t}^t).
+\end{split}
+\end{equation}
+This is exactly the diagonal-plus-low-rank conditional mean used by the LRE.
+
+\subsubsection{Regime: Approximate latent gradient}
+\statusconditional
+If the current covariance is
+\[
+    \Sigma^t
+    =
+    \Lambda^t+B^t(B^t)^\top+R^t
+\]
+with residual covariance $R^t$, the LRE targets the first two terms.  Under a uniform lower eigenvalue bound on the active covariance, the conditional-mean perturbation is continuous in $\|R^t\|_{\mathrm{op}}$; this residual is an explicit approximation floor rather than a finite-sample rate.
+
+\subsubsection{Regime: Block-conditional model}
+\statusproved
+If the gradient blocks are conditionally independent given $F_{\mathrm{obs}}^{t-1}$, then observing one block does not alter the conditional mean of another:
+\[
+    \mathbb E[G_{S^t}^t\mid F_{\mathrm{obs}}^{t-1},G_{A^t}^t]
+    =
+    \mathbb E[G_{S^t}^t\mid F_{\mathrm{obs}}^{t-1}].
+\]
+CAT may still use an unconditional-mean completion, but there is no cross-block linkage gain.  Conditional completion is useful only within blocks that contain both observed and inactive coordinates or across blocks with non-zero dependence.
+
+\subsubsection{Regime: Kronecker covariance}
+\statusspecification
+For tensor-shaped parameters, a structured covariance
+\[
+    \Sigma^t
+    =
+    \Sigma_{\mathrm{row}}^t\otimes\Sigma_{\mathrm{col}}^t
+\]
+permits structured matrix--vector products and solves when the active pattern is compatible with the tensor factors.  Arbitrary coordinate masks generally destroy the simple Kronecker restriction, so this regime requires row-, column-, tile-, or other factor-compatible active units.  Its convergence follows from the population/stochastic theorems once the resulting conditional-mean bias and variance are bounded.
+
+
+
+
+\subsection{Distribution: Temporal Shift}
+\label{sec:distribution-temporal-shift}
+
+The preceding CAT distributions primarily model contemporaneous dependence between the active and inactive coordinates of the current stochastic gradient. The observed filtration, however, also contains historical exact gradient observations; see <CITE SECTION: Observation Protocol>. A temporal Distribution may therefore condition completion on a finite delay representation of those observations. This does not enlarge the information available to ideal CAT beyond $\mathcal F_{\mathrm{obs}}^{t-1}$; rather, it gives a finite-dimensional model through which a practical Estimator may exploit temporal information already contained in the observed history.
+
+Let $m^s\in\{0,1\}^d$ denote the active-coordinate mask at iteration $s$ and define the exact-observation encoding
+\[
+v_i^s :=
+\begin{cases}
+g_i^s, & i\in A^s,\\
+0, & i\in S^s,
+\end{cases}
+\qquad
+z^s := (v^s,m^s).
+\]
+As in <CITE SECTION: Mask-aware RFF or Gradient Estimation Critic>, the zero entries are missing-value placeholders only; the mask distinguishes an unobserved coordinate from an exactly observed zero gradient. Completed CAT values are not inserted into $v^s$.
+
+For delay depth $L_{\mathrm{TS}}\geq1$ and delay $\tau_{\mathrm{TS}}\geq1$, define the temporal-shift representation
+\[
+\mathcal T_{L_{\mathrm{TS}},\tau_{\mathrm{TS}}}^{t}
+:=
+\left(
+z^t,
+z^{t-\tau_{\mathrm{TS}}},
+\ldots,
+z^{t-(L_{\mathrm{TS}}-1)\tau_{\mathrm{TS}}}
+\right),
+\]
+whenever the required history exists. Let
+\[
+\mathcal C_{L_{\mathrm{TS}},\tau_{\mathrm{TS}}}^{t}
+:=
+\sigma\!\left(
+\theta^t,
+A^t,
+\mathcal T_{L_{\mathrm{TS}},\tau_{\mathrm{TS}}}^{t}
+\right)
+\subseteq
+\sigma\!\left(
+\mathcal F_{\mathrm{obs}}^{t-1},
+G_{A^t}^t
+\right),
+\]
+and define the corresponding temporal conditional mean
+\[
+m_{S^t,\mathrm{TS}}^t
+:=
+\mathbb E\!\left[
+G_{S^t}^t
+\mid
+\mathcal C_{L_{\mathrm{TS}},\tau_{\mathrm{TS}}}^{t}
+\right].
+\]
+
+The production Temporal-Shift CAT estimator replaces this unknown conditional mean by a fitted map
+\[
+\widehat g_{S^t,\mathrm{TS}}^t
+=
+\widehat m_{\mathrm{TS}}^t
+\left(
+\mathcal T_{L_{\mathrm{TS}},\tau_{\mathrm{TS}}}^{t}
+\right),
+\]
+and applies the ordinary CAT update
+\[
+\widetilde g_D^t
+=
+\mathcal I_{A^t,S^t}
+\left(
+g_{A^t}^t,
+\widehat g_{S^t,\mathrm{TS}}^t
+\right),
+\]
+as in <CITE EQUATION: CAT completed-gradient update>.
+
+\paragraph{Temporal conditioning gain.}
+\textbf{PROVED RESULT}
+Assume finite second moments as in <CITE ASSUMPTION: Finite second moments>. For fixed $t$ and $\tau_{\mathrm{TS}}$, define the oracle reconstruction risk
+\[
+\mathcal R_{L}^t
+:=
+\mathbb E
+\left[
+\left\|
+G_{S^t}^t
+-
+\mathbb E
+\left[
+G_{S^t}^t
+\mid
+\mathcal C_{L,\tau_{\mathrm{TS}}}^{t}
+\right]
+\right\|_2^2
+\right].
+\]
+
+\begin{proposition}[Additional exact history cannot increase oracle reconstruction risk]
+For every admissible $L$,
+\[
+\mathcal R_{L+1}^t
+\leq
+\mathcal R_L^t.
+\]
+More precisely,
+\[
+\mathcal R_L^t-\mathcal R_{L+1}^t
+=
+\mathbb E
+\left\|
+\mathbb E
+\left[
+G_{S^t}^t
+\mid
+\mathcal C_{L+1,\tau_{\mathrm{TS}}}^{t}
+\right]
+-
+\mathbb E
+\left[
+G_{S^t}^t
+\mid
+\mathcal C_{L,\tau_{\mathrm{TS}}}^{t}
+\right]
+\right\|_2^2
+\geq0.
+\]
+Hence temporal observations provide a strict oracle gain whenever the additional delayed observation changes the inactive conditional mean on a set of positive probability.
+\end{proposition}
+
+\begin{proof}
+By construction,
+\[
+\mathcal C_{L,\tau_{\mathrm{TS}}}^{t}
+\subseteq
+\mathcal C_{L+1,\tau_{\mathrm{TS}}}^{t}.
+\]
+Conditional expectation is the $L^2$ orthogonal projection onto the subspace of random variables measurable with respect to the conditioning $\sigma$-algebra. Let
+\[
+M_L
+:=
+\mathbb E
+\left[
+G_{S^t}^t
+\mid
+\mathcal C_{L,\tau_{\mathrm{TS}}}^{t}
+\right],
+\qquad
+M_{L+1}
+:=
+\mathbb E
+\left[
+G_{S^t}^t
+\mid
+\mathcal C_{L+1,\tau_{\mathrm{TS}}}^{t}
+\right].
+\]
+Then
+\[
+G_{S^t}^t-M_L
+=
+\left(G_{S^t}^t-M_{L+1}\right)
++
+\left(M_{L+1}-M_L\right).
+\]
+The two terms on the right are orthogonal in $L^2$ because
+$M_{L+1}-M_L$ is
+$\mathcal C_{L+1,\tau_{\mathrm{TS}}}^{t}$-measurable and
+\[
+\mathbb E
+\left[
+G_{S^t}^t-M_{L+1}
+\mid
+\mathcal C_{L+1,\tau_{\mathrm{TS}}}^{t}
+\right]
+=0.
+\]
+Taking squared norms and expectations therefore gives
+\[
+\mathcal R_L^t
+=
+\mathcal R_{L+1}^t
++
+\mathbb E\|M_{L+1}-M_L\|_2^2,
+\]
+which proves the result.
+\end{proof}
+
+This proposition is an oracle-information result and does not imply that increasing $L_{\mathrm{TS}}$ improves a fitted finite-sample Estimator. A longer delay vector may increase model dimension, finite-fit error, or computational cost. In the error decomposition of <CITE PROPOSITION: Realised-gradient reconstruction error decomposition>, Temporal Shift therefore changes the practical misspecification and estimation terms through the chosen model class; no universal estimator rate follows from the proposition above.
+
+The result also does not assert that temporal information removes fresh stochastic-gradient noise. If a component of $G_{S^t}^t$ is conditionally unpredictable given all available exact history and the current active block, it remains inside the irreducible conditional residual of <CITE EQUATION: CAT reconstruction error decomposition>.
+
+\paragraph{Exact-observation protocol.}
+Temporal Shift obeys the same observation protocol as the remaining CAT Estimators. Only exact observations $g_{A^s}^s$ are stored as gradient values in the delay representation. Historical completed coordinates $\widehat g_{S^s}^s$ may influence the optimisation trajectory and therefore future exact observations, but they are never relabelled as exact regression targets. Dense warm-up, forced exploration, or scheduled refresh steps may provide additional exact temporal coverage.
+
+The resulting distributional model inherits the generic CAT optimisation theory. Once the conditional bias and variance of
+$\widehat g_{S^t,\mathrm{TS}}^t$
+are bounded, they may be substituted into
+<CITE EQUATION: CAT one-step conditional expected-loss bound>,
+<CITE COROLLARY: Smooth objective stationarity>, and
+<CITE COROLLARY: PL convergence>.
+No separate convergence theorem is required merely because the Estimator uses delayed observations.
+
+%\subsection{Distribution: Temporal Shift}
+%\label{sec:distribution-temporal-shift}
+
+CAT ordinarily estimates the inactive gradient from contemporaneous dependence between the current exact active block and the unobserved inactive block. A different source of predictability arises when the gradient sequence is generated by a lower-dimensional dynamical state. In this regime a single partial observation need not identify the current gradient; a finite sequence of partial observations may instead identify the underlying state and therefore the missing coordinates.
+
+This section treats delay reconstruction as a Distribution regime. The deterministic result below is exact. Its stochastic extension is only a conditional-estimation construction: fresh stochastic-gradient innovation cannot in general be reconstructed from past observations.
+
+\paragraph{Delay-observable gradient dynamics.}
+\textbf{PROVED RESULT}
+Let $\mathcal M$ be a compact $m_{\mathrm{dyn}}$-dimensional smooth manifold and let the latent training state $x^t\in\mathcal M$ evolve according to
+\[
+x^{t+1}=F(x^t),
+\]
+where $F:\mathcal M\rightarrow\mathcal M$ is a smooth diffeomorphism. Let the full deterministic gradient be generated by a smooth observation map
+\[
+g_D^t=H(x^t),
+\qquad
+H:\mathcal M\rightarrow\mathbb R^d.
+\]
+
+For the initial exact result, fix an active set $A\subset D$, let $S:=D\setminus A$, and define
+\[
+H_A:=E_AH,
+\qquad
+H_S:=E_SH,
+\]
+where $E_A$ and $E_S$ are the coordinate-selection matrices from
+<CITE SECTION: Interleaving Operator>.
+
+For delay depth $L_{\mathrm{TS}}\geq1$ and delay
+$\tau_{\mathrm{TS}}\geq1$, define the active-gradient delay map
+\[
+\Phi_{A,L_{\mathrm{TS}},\tau_{\mathrm{TS}}}(x)
+:=
+\left(
+H_A(x),
+H_A(F^{-\tau_{\mathrm{TS}}}x),
+\ldots,
+H_A(F^{-(L_{\mathrm{TS}}-1)\tau_{\mathrm{TS}}}x)
+\right).
+\]
+
+\begin{proposition}[Exact CAT completion under delay observability]
+Suppose
+\[
+\Phi_{A,L_{\mathrm{TS}},\tau_{\mathrm{TS}}}
+:
+\mathcal M
+\rightarrow
+\Phi_{A,L_{\mathrm{TS}},\tau_{\mathrm{TS}}}(\mathcal M)
+\]
+is an embedding. Then there exists a smooth function
+\[
+\psi_{S,\mathrm{TS}}
+:
+\Phi_{A,L_{\mathrm{TS}},\tau_{\mathrm{TS}}}(\mathcal M)
+\rightarrow
+\mathbb R^{|S|}
+\]
+such that, for every admissible iteration $t$,
+\[
+g_S^t
+=
+\psi_{S,\mathrm{TS}}
+\left(
+g_A^t,
+g_A^{t-\tau_{\mathrm{TS}}},
+\ldots,
+g_A^{t-(L_{\mathrm{TS}}-1)\tau_{\mathrm{TS}}}
+\right).
+\]
+Consequently, the inactive gradient is exactly recoverable from the finite active-gradient history even when $g_A^t$ alone does not determine $g_S^t$.
+\end{proposition}
+
+\begin{proof}
+Because
+$\Phi_{A,L_{\mathrm{TS}},\tau_{\mathrm{TS}}}$
+is an embedding, it is one-to-one and has a smooth inverse on its image. Define
+\[
+\psi_{S,\mathrm{TS}}
+:=
+H_S\circ
+\Phi_{A,L_{\mathrm{TS}},\tau_{\mathrm{TS}}}^{-1}.
+\]
+For the state $x^t$,
+\[
+\Phi_{A,L_{\mathrm{TS}},\tau_{\mathrm{TS}}}(x^t)
+=
+\left(
+g_A^t,
+g_A^{t-\tau_{\mathrm{TS}}},
+\ldots,
+g_A^{t-(L_{\mathrm{TS}}-1)\tau_{\mathrm{TS}}}
+\right).
+\]
+Therefore
+\[
+\begin{aligned}
+\psi_{S,\mathrm{TS}}
+\left(
+g_A^t,
+g_A^{t-\tau_{\mathrm{TS}}},
+\ldots,
+g_A^{t-(L_{\mathrm{TS}}-1)\tau_{\mathrm{TS}}}
+\right)
+&=
+H_S
+\left(
+\Phi_{A,L_{\mathrm{TS}},\tau_{\mathrm{TS}}}^{-1}
+\left(
+\Phi_{A,L_{\mathrm{TS}},\tau_{\mathrm{TS}}}(x^t)
+\right)
+\right)\\
+&=
+H_S(x^t)\\
+&=
+g_S^t.
+\end{aligned}
+\]
+Hence the inactive block is a deterministic function of the finite active-gradient delay vector.
+\end{proof}
+
+This proposition assumes delay observability directly. Takens' embedding theorem supplies a classical sufficient generic construction in the scalar-observation deterministic setting: for a generic smooth scalar observation of an $m_{\mathrm{dyn}}$-dimensional compact state manifold, $2m_{\mathrm{dyn}}+1$ delayed observations are sufficient under the theorem's regularity conditions. <CITE REFERENCE: Takens embedding theorem>. For vector-valued $H_A$ we retain the explicit embedding condition above rather than asserting a universal $|A|L_{\mathrm{TS}}$ threshold.
+
+The CAT interpretation is important. Exact contemporaneous completion would require a map
+\[
+g_S^t=f(g_A^t).
+\]
+Delay-observable completion requires only
+\[
+g_S^t
+=
+f_{\mathrm{TS}}
+\left(
+g_A^t,
+g_A^{t-\tau_{\mathrm{TS}}},
+\ldots,
+g_A^{t-(L_{\mathrm{TS}}-1)\tau_{\mathrm{TS}}}
+\right).
+\]
+Thus a block may have weak contemporaneous conditional predictability while still being recoverable from its temporal observation history.
+
+\paragraph{Stochastic gradients.}
+\textbf{CONDITIONAL RESULT}
+The exact proposition above does not directly apply to minibatch SGD. A useful stochastic representation is
+\[
+G_D^t
+=
+H(x^t)+\xi^t,
+\]
+where $H(x^t)$ is the temporally structured component and $\xi^t$ is stochastic innovation. The observed active block is then
+\[
+G_A^t
+=
+H_A(x^t)+\xi_A^t,
+\]
+so the deterministic delay coordinates are themselves observed with stochastic perturbation.
+
+Temporal-Shift CAT therefore uses the ordinary conditional-mean target
+\[
+m_{S^t,\mathrm{TS}}^t
+:=
+\mathbb E
+\left[
+G_{S^t}^t
+\mid
+\mathcal F_{\mathrm{obs}}^{t-1},
+G_{A^t}^t
+\right],
+\]
+from <CITE EQUATION: Operational CAT conditional mean>, but fits this conditional mean using an explicit delay representation. Let
+\[
+v_i^s :=
+\begin{cases}
+g_i^s, & i\in A^s,\\
+0, & i\notin A^s,
+\end{cases}
+\qquad
+z^s:=(v^s,m^s),
+\]
+and define
+\[
+\mathcal T_{L_{\mathrm{TS}},\tau_{\mathrm{TS}}}^{t}
+=
+\left(
+z^t,
+z^{t-\tau_{\mathrm{TS}}},
+\ldots,
+z^{t-(L_{\mathrm{TS}}-1)\tau_{\mathrm{TS}}}
+\right).
+\]
+A practical Temporal-Shift Estimator is then
+\[
+\widehat g_{S^t,\mathrm{TS}}^t
+=
+\widehat\psi_{\mathrm{TS}}^t
+\left(
+\mathcal T_{L_{\mathrm{TS}},\tau_{\mathrm{TS}}}^{t}
+\right)_{S^t},
+\]
+followed by
+\[
+\widetilde g_D^t
+=
+\mathcal I_{A^t,S^t}
+\left(
+g_{A^t}^t,
+\widehat g_{S^t,\mathrm{TS}}^t
+\right).
+\]
+
+Fresh stochastic innovation remains inside the irreducible conditional residual. Temporal Shift therefore does not assert exact reconstruction of an arbitrary realised minibatch gradient. Its purpose is to recover temporal state information that is lost by a memoryless fitted model. In the error decomposition from
+<CITE PROPOSITION: Realised-gradient reconstruction error decomposition>,
+this may reduce model misspecification when the true observable conditional mean depends on history, while finite delay depth, noisy delay coordinates, model fitting and changing dynamics remain practical error sources.
+
+\paragraph{Changing active sets.}
+The exact delay-embedding proposition uses a fixed observation map $H_A$. Operational CAT may instead choose $A^t$ adaptively before the current gradient draw as required by
+<CITE ASSUMPTION: Full and observed filtrations; adaptivity>.
+For changing active sets the mask is therefore part of every delayed observation:
+\[
+z^s=(v^s,m^s).
+\]
+No blanket Takens claim is made for an arbitrary adaptive sequence $(A^s)$. Fixed, periodic, or otherwise structured selectors may admit a corresponding delay-observability argument, while a general adaptive selector is better viewed as a controlled observation process.
+
+This suggests an additional CAT selection criterion. Instead of selecting $A^t$ solely for contemporaneous conditional prediction, a Temporal-Shift selector may favour exact observations that preserve identifiability of the latent state across a rolling window. Any implemented score must remain pre-step measurable and, for compute-saving applications, must optimise over the closure-valid feasible family described in
+<CITE SECTION: Closure in compute-saving applications>.
+
+\paragraph{CAT convergence interface.}
+Temporal Shift changes the Distribution and Estimator but not the optimisation layer. Once the resulting completed update has conditional bias
+$b_{\mathrm{CAT}}^t$
+and variance
+$V_{\mathrm{CAT}}^t$,
+the one-step, smooth-objective, and PL results from
+<CITE SECTION: Stochastic Optimisation>
+apply directly. Likewise, reconstruction performance is inserted into
+<CITE EQUATION: CAT general reconstruction error decomposition>.
+The delay-embedding proposition is therefore a structural predictability result rather than a separate SGD convergence theorem.
+
+%\subsection{Distribution: Temporal Shift}
+%\label{sec:distribution-temporal-shift}
+
+Temporal dependence provides a second route to CAT completion. Contemporaneous CAT asks whether the current exact block $G_{A^t}^t$ predicts $G_{S^t}^t$. Temporal-Shift CAT instead asks whether a sequence of partial exact observations identifies the current gradient state. The simplest exact regime is linear gradient evolution, where this question reduces to observability.
+
+\paragraph{Linear gradient dynamics.}
+\textbf{PROVED RESULT}
+Consider the deterministic quadratic objective
+\[
+\mathcal L(\theta)
+=
+\frac12
+(\theta-\theta^\star)^\top
+H
+(\theta-\theta^\star),
+\]
+where $H\in\mathbb R^{d\times d}$ is symmetric. Its gradient is
+\[
+g_D^t
+=
+H(\theta^t-\theta^\star).
+\]
+Under gradient descent
+\[
+\theta^{t+1}
+=
+\theta^t-\eta g_D^t,
+\]
+define
+\[
+B:=I-\eta H.
+\]
+
+\begin{proposition}[Linear temporal gradient evolution]
+The dense gradient obeys
+\[
+g_D^{t+1}=Bg_D^t.
+\]
+\end{proposition}
+
+\begin{proof}
+Using the quadratic gradient,
+\[
+\begin{aligned}
+g_D^{t+1}
+&=
+H(\theta^{t+1}-\theta^\star)\\
+&=
+H(\theta^t-\eta g_D^t-\theta^\star)\\
+&=
+H(\theta^t-\theta^\star)-\eta Hg_D^t\\
+&=
+g_D^t-\eta Hg_D^t\\
+&=
+(I-\eta H)g_D^t\\
+&=
+Bg_D^t.
+\end{aligned}
+\]
+\end{proof}
+
+This regime permits exact reconstruction from several individually incomplete observations.
+
+Let $C_s:=E_{A^s}\in\{0,1\}^{|A^s|\times d}$ be the selection matrix for the exact active set at iteration $s$, so the acquired partial gradient is
+\[
+y^s
+:=
+C_sg_D^s
+=
+g_{A^s}^s.
+\]
+For a window of length $L_{\mathrm{TS}}$, stack the exact observations
+\[
+Y_{t,L_{\mathrm{TS}}}
+:=
+\begin{bmatrix}
+y^{t-L_{\mathrm{TS}}+1}\\
+y^{t-L_{\mathrm{TS}}+2}\\
+\vdots\\
+y^t
+\end{bmatrix},
+\]
+and define the time-varying observability matrix
+\[
+\mathcal O_{t,L_{\mathrm{TS}}}
+:=
+\begin{bmatrix}
+C_{t-L_{\mathrm{TS}}+1}\\
+C_{t-L_{\mathrm{TS}}+2}B\\
+\vdots\\
+C_tB^{L_{\mathrm{TS}}-1}
+\end{bmatrix}.
+\]
+
+\begin{proposition}[Exact dense-gradient recovery from partial temporal observations]
+For the linear gradient dynamics above,
+\[
+Y_{t,L_{\mathrm{TS}}}
+=
+\mathcal O_{t,L_{\mathrm{TS}}}
+g_D^{t-L_{\mathrm{TS}}+1}.
+\]
+If
+\[
+\operatorname{rank}
+\left(
+\mathcal O_{t,L_{\mathrm{TS}}}
+\right)
+=d,
+\]
+then the current dense gradient is exactly determined by the partial observation sequence and satisfies
+\[
+g_D^t
+=
+B^{L_{\mathrm{TS}}-1}
+\mathcal O_{t,L_{\mathrm{TS}}}^{\dagger}
+Y_{t,L_{\mathrm{TS}}},
+\]
+where $\dagger$ denotes the Moore--Penrose pseudoinverse.
+\end{proposition}
+
+\begin{proof}
+By the preceding proposition,
+\[
+g_D^{t-L_{\mathrm{TS}}+1+k}
+=
+B^k
+g_D^{t-L_{\mathrm{TS}}+1},
+\qquad
+k=0,\ldots,L_{\mathrm{TS}}-1.
+\]
+Therefore
+\[
+y^{t-L_{\mathrm{TS}}+1+k}
+=
+C_{t-L_{\mathrm{TS}}+1+k}
+B^k
+g_D^{t-L_{\mathrm{TS}}+1}.
+\]
+Stacking these equations gives
+\[
+Y_{t,L_{\mathrm{TS}}}
+=
+\mathcal O_{t,L_{\mathrm{TS}}}
+g_D^{t-L_{\mathrm{TS}}+1}.
+\]
+If $\mathcal O_{t,L_{\mathrm{TS}}}$ has full column rank, then
+\[
+\mathcal O_{t,L_{\mathrm{TS}}}^{\dagger}
+\mathcal O_{t,L_{\mathrm{TS}}}
+=
+I_d,
+\]
+and hence
+\[
+g_D^{t-L_{\mathrm{TS}}+1}
+=
+\mathcal O_{t,L_{\mathrm{TS}}}^{\dagger}
+Y_{t,L_{\mathrm{TS}}}.
+\]
+Applying $B^{L_{\mathrm{TS}}-1}$ gives
+\[
+g_D^t
+=
+B^{L_{\mathrm{TS}}-1}
+\mathcal O_{t,L_{\mathrm{TS}}}^{\dagger}
+Y_{t,L_{\mathrm{TS}}},
+\]
+as required.
+\end{proof}
+
+The important CAT consequence is that no individual $A^s$ need identify the dense gradient. Exact recovery requires only that the accumulated partial measurements observe every dynamically relevant direction. Temporal information can therefore substitute for some contemporaneous active-coordinate coverage.
+
+\paragraph{Low-dimensional temporal state.}
+The full-rank condition above is unnecessarily strong when the gradient trajectory occupies an $r_{\mathrm{TS}}$-dimensional invariant subspace with
+$r_{\mathrm{TS}}\ll d$.
+
+\begin{corollary}[Low-dimensional temporal-gradient recovery]
+Suppose
+\[
+g_D^s=Uz^s,
+\qquad
+U\in\mathbb R^{d\times r_{\mathrm{TS}}},
+\qquad
+\operatorname{rank}(U)=r_{\mathrm{TS}},
+\]
+and suppose the gradient dynamics preserve this subspace:
+\[
+BU=UM
+\]
+for some
+$M\in\mathbb R^{r_{\mathrm{TS}}\times r_{\mathrm{TS}}}$.
+Then
+\[
+z^{s+1}=Mz^s,
+\]
+and the temporal observations satisfy
+\[
+Y_{t,L_{\mathrm{TS}}}
+=
+\mathcal O_{t,L_{\mathrm{TS}}}^{(r)}
+z^{t-L_{\mathrm{TS}}+1},
+\]
+where
+\[
+\mathcal O_{t,L_{\mathrm{TS}}}^{(r)}
+:=
+\begin{bmatrix}
+C_{t-L_{\mathrm{TS}}+1}U\\
+C_{t-L_{\mathrm{TS}}+2}UM\\
+\vdots\\
+C_tUM^{L_{\mathrm{TS}}-1}
+\end{bmatrix}.
+\]
+If
+\[
+\operatorname{rank}
+\left(
+\mathcal O_{t,L_{\mathrm{TS}}}^{(r)}
+\right)
+=
+r_{\mathrm{TS}},
+\]
+then
+\[
+g_D^t
+=
+UM^{L_{\mathrm{TS}}-1}
+\left(
+\mathcal O_{t,L_{\mathrm{TS}}}^{(r)}
+\right)^\dagger
+Y_{t,L_{\mathrm{TS}}}.
+\]
+\end{corollary}
+
+\begin{proof}
+From $g_D^s=Uz^s$ and
+$g_D^{s+1}=Bg_D^s$,
+\[
+Uz^{s+1}
+=
+BUz^s
+=
+UMz^s.
+\]
+Since $U$ has full column rank,
+\[
+z^{s+1}=Mz^s.
+\]
+Thus
+\[
+z^{t-L_{\mathrm{TS}}+1+k}
+=
+M^kz^{t-L_{\mathrm{TS}}+1}
+\]
+and
+\[
+y^{t-L_{\mathrm{TS}}+1+k}
+=
+C_{t-L_{\mathrm{TS}}+1+k}
+UM^k
+z^{t-L_{\mathrm{TS}}+1}.
+\]
+Stacking gives the displayed reduced observability equation. Full column rank of
+$\mathcal O_{t,L_{\mathrm{TS}}}^{(r)}$
+then recovers the initial latent state through its pseudoinverse, and propagation by
+$UM^{L_{\mathrm{TS}}-1}$
+recovers $g_D^t$.
+\end{proof}
+
+This result is the temporal analogue of the low-dimensional latent-gradient regime in
+<CITE SECTION: Low-dimensional latent Gaussian gradient>.
+The distinction is that the existing latent regime uses contemporaneous cross-coordinate dependence, whereas Temporal Shift uses the evolution of a low-dimensional state across iterations.
+
+\paragraph{Selection by temporal observability.}
+The result also suggests a Selector criterion. For a candidate sequence of closure-valid active units, define the finite-horizon observability Gramian
+\[
+W_{t,L_{\mathrm{TS}}}
+:=
+\mathcal O_{t,L_{\mathrm{TS}}}^\top
+\mathcal O_{t,L_{\mathrm{TS}}},
+\]
+or the reduced analogue
+\[
+W_{t,L_{\mathrm{TS}}}^{(r)}
+:=
+\left(
+\mathcal O_{t,L_{\mathrm{TS}}}^{(r)}
+\right)^\top
+\mathcal O_{t,L_{\mathrm{TS}}}^{(r)}.
+\]
+A temporal Selector may favour candidates that increase a conditioning proxy such as
+\[
+\lambda_{\min}
+\left(
+W_{t,L_{\mathrm{TS}}}^{(r)}
+\right)
+\]
+or
+\[
+\log\det
+\left(
+W_{t,L_{\mathrm{TS}}}^{(r)}
++
+\lambda_{\mathrm{TS}}I
+\right),
+\qquad
+\lambda_{\mathrm{TS}}>0.
+\]
+The score used online must be constructed from fitted pre-step quantities and therefore remain
+$\mathcal F_{\mathrm{obs}}^{t-1}$-measurable as required by
+<CITE ASSUMPTION: Full and observed filtrations; adaptivity>.
+It must also optimise directly over the closure-valid family when systems savings are claimed; see
+<CITE SECTION: Closure in compute-saving applications>.
+The oracle Gramian itself is therefore a structural diagnostic unless a valid fitted proxy is separately supplied.
+
+\paragraph{Beyond deterministic quadratics.}
+\textbf{CONDITIONAL RESULT}
+For a locally linear stochastic gradient process one may instead write
+\[
+G_D^{t+1}
+=
+B^tG_D^t+\omega^t,
+\]
+with process innovation $\omega^t$. The exact pseudoinverse reconstruction above then no longer holds because each innovation introduces information not present in earlier measurements. A fitted linear state-space or nonlinear delay model may nevertheless use the same temporal observation sequence to estimate
+\[
+\mathbb E
+\left[
+G_{S^t}^t
+\mid
+\mathcal F_{\mathrm{obs}}^{t-1},
+G_{A^t}^t
+\right].
+\]
+The unpredicted process innovation remains part of the conditional residual in
+<CITE EQUATION: CAT reconstruction error decomposition>.
+
+Consequently, the exact observability result should be interpreted as a structural special case rather than a generic SGD theorem. Practical Temporal-Shift CAT inherits the existing stochastic optimisation theory once its actual conditional bias and variance are supplied to
+<CITE EQUATION: CAT one-step conditional expected-loss bound>.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\subsection{Estimator}
+\label{sec:estimator}
+We provide some estimator examples for the Gaussian distribution.
+\subsubsection{Naive}
+\label{sec:implimentation_naive}
+
+\noindent The naive implementation maintains a centred mean/covariance state and uses the Gaussian linear conditional mean:
+\begin{equation}
+    \label{eq:naive_estimator}
+    \begin{split}
+        \text{\textbf{Update:}}\quad
+        & (\widehat\mu,\widehat\Sigma)
+          \gets
+          \operatorname{CovUpdate}(A^t,g_{A^t}^t),\\
+        \text{\textbf{Estimate:}}\quad
+        & \widehat g_{S^t}^t
+          = \widehat\mu_{S^t}
+          + \widehat\Sigma_{S^t,A^t}\widehat\Sigma^{-1}_{A^t,A^t}
+            (g_{A^t}^t-\widehat\mu_{A^t}).
+    \end{split}
+\end{equation}
+Here $\operatorname{CovUpdate}$ denotes the centred Welford update in the block-wise covariance discussion in Section~\ref{sec:foundations}. It updates only coordinate pairs observed exactly at the current step; $\widehat g_{S^t}^t$ is never used as a covariance observation.
+
+
+\paragraph{Observable warm-up heuristic.}
+\label{sec:dynamic-T0}
+\statusdiagnostic
+A warm-up decision should test both state stability and conditional usefulness.  During dense warm-up, compute the current exact-observation mean/covariance state first and then evaluate
+\begin{equation}
+\label{eq:dynamic-warmup-diagnostic}
+    \Delta_{\widehat\Sigma}^t
+    :=
+    \frac{\|\widehat\Sigma_t-\widehat\Sigma_{t-1}\|_F}
+         {\max\{\|\widehat\Sigma_t\|_F,\epsilon_{\mathrm{scale}}\}}.
+\end{equation}
+Reserve a rolling or cross-fitted validation set $\mathcal V_t$ of dense warm-up gradients that is not used in the corresponding fit.  Apply diagnostic masks $(A_s^{\mathrm{val}},S_s^{\mathrm{val}})$ to these full observations and define the normalised held-out conditional-prediction error
+\begin{equation}
+\label{eq:warmup_prediction_score}
+    R_{\mathrm{pred}}^t
+    :=
+    \frac{
+        \sum_{s\in\mathcal V_t}
+        \|g_{S_s^{\mathrm{val}}}^s-
+        \widehat m_{t,-\mathcal V_t}(g_{A_s^{\mathrm{val}}}^s,A_s^{\mathrm{val}})\|_2^2
+    }{
+        \sum_{s\in\mathcal V_t}
+        \|g_{S_s^{\mathrm{val}}}^s-\overline g_{S_s^{\mathrm{val}},\mathcal V_t}\|_2^2
+        +\epsilon_{\mathrm{scale}}
+    }.
+\end{equation}
+Let
+\[
+    \Delta_{\mathrm{pred}}^t
+    :=
+    |R_{\mathrm{pred}}^t-R_{\mathrm{pred}}^{t-1}|,
+\]
+and let $n_{ij}^t$ be the number of exact jointly observed samples available for every covariance or dependence pair required by the selected estimator.  The operational rule is
+\begin{equation}
+\label{eq:warmup_ready_rule}
+\begin{split}
+    \operatorname{WarmupReady}(t,\widehat P_t)
+    :=\;&
+    [t\ge T_{\min}]
+    \land
+    [\Delta_{\widehat\Sigma}^{t-j}\le\tau_\Sigma\ \text{for }j=0,\ldots,h-1]
+    \\
+    &\land
+    [R_{\mathrm{pred}}^t\le\tau_{\mathrm{pred}}]
+    \land
+    [\Delta_{\mathrm{pred}}^{t-j}\le\tau_{\mathrm{stab}}\ \text{for }j=0,\ldots,h-1]
+    \\
+    &\land
+    [\min_{(i,j)\in\mathcal P_{\mathrm{req}}}n_{ij}^t\ge n_{\min}].
+\end{split}
+\end{equation}
+The cap $T_{\max}$ in Algorithm~\ref{alg:copula_assisted^training} prevents an unbounded warm-up; reaching the cap is reported separately from satisfying Equation~\ref{eq:warmup_ready_rule}.  This remains a heuristic rather than an accuracy theorem.  The covariance statistic measures successive estimate stability, the prediction statistic tests held-out conditional usefulness, and the count condition prevents stopping before the estimator's required sufficient statistics exist.  None of them alone certifies proximity to a fixed or drifting truth.
+
+\paragraph{The Cost of Conditional Estimation}
+An end-to-end run of the CAT optimiser would require computational costs during warm-up:
+\begin{enumerate}
+    \item $T_0 d$ for the full gradient calculation up to $T_0$,
+    \item $T_0 d^2$ an update in each element of the $d \times d$ covariance matrix in the warm-up.
+\end{enumerate}
+Giving a total warm-up cost of $T_0 (d + d^2)$, with a CAT step cost of:
+\begin{enumerate}
+    \item $(T-T_0)a_t$ for the actual/exact gradient descent calculations,
+    \item $(T-T_0)d^2$ for updates to the $d \times d$ covariance-matrix ($\Sigma$),
+    \item $(T-T_0) a_t^3$ to invert the covariance matrix ($\Sigma_{AA}^{-1}$) by Gaussian elimination,
+    \item $2 (T-T_0) d^3$ for the multiplication of the block conditional covariances ($\Sigma_{AB}\Sigma_{AA}^{-1}\Sigma_{BA}$).
+\end{enumerate}
+Which has a step cost of $(T - T_0)(a_t + d^2 + a_t^3 + 2d^3)$.
+Bringing the total cost over a model fit to
+\[
+\text{Cost} = T_0 (d + d^2) + (T-T_0)(d^2 + a_t^3 + 2 d^3)
+\]
+which is far larger than the standard cost of gradient descent in Equation \ref{eqn:cost_of_gradient_descent}.
+
+
+
+\subsubsection{Low Rank Estimator}
+\label{sec:implementation_low_rank}
+This method replaces naive covariance updates with a low rank approximation.
+We leave alternatives for future work.
+The maximum rank $r_{\mathrm{LRE,max}}$ is a tunable parameter.
+We track a diagonal matrix $\Lambda_{\mathrm{diag}}$ and a low rank matrix $U$.
+At each iteration $t$, $U$ and $\Lambda_{\mathrm{diag}}$ are updated from the observations admitted by the estimator update rule; the partial-observation update mechanism is specified separately from the analytic conditional formula below.
+
+\begin{equation}
+\label{eq:lowrank_estimator}
+\begin{split}
+\text{\textbf{Model:}}\quad
+& \widehat\Sigma^{(t)}  =  \Lambda_{\mathrm{diag}}^{(t)} + U^{(t)}{U^{(t)}}^\top,\qquad \mathrm{rank} \big(U^{(t)}\big)\le r_{\mathrm{LRE}},\\[2pt]
+\text{\textbf{Solve:}}\quad
+& r_{A^t}^t := g_{A^t}^t-\widehat\mu_{A^t}^t,\qquad
+  x_t  =  \bigl((\Lambda_{\mathrm{diag}}^{(t)})_{A^tA^t} + U^{(t)}_{A^t}{U^{(t)}_{A^t}}^\top\bigr)^{-1} r_{A^t}^t\\
+& \hphantom{x_t} =  [\Lambda_{\mathrm{diag},A^tA^t}^{(t)}]^{-1} r_{A^t}^t
+  -  [\Lambda_{\mathrm{diag},A^tA^t}^{(t)}]^{-1}U^{(t)}_{A^t}\Bigl(I + {U^{(t)}_{A^t}}^\top [\Lambda_{\mathrm{diag},A^tA^t}^{(t)}]^{-1}U^{(t)}_{A^t}\Bigr)^{-1}{U^{(t)}_{A^t}}^\top [\Lambda_{\mathrm{diag},A^tA^t}^{(t)}]^{-1} r_{A^t}^t,\\[2pt]
+\text{\textbf{Estimate:}}\quad
+& \widehat g_{S^t}^t  =  \widehat\mu_{S^t}^t + U^{(t)}_{S^t} \bigl({U^{(t)}_{A^t}}^\top x_t\bigr).
+\end{split}
+\end{equation}
+
+The diagonal term contributes the active-block regularisation and marginal variances, whereas the low-rank factor supplies the active--inactive cross-covariance through $U_{S^t}U_{A^t}^{\top}$. Equation~\ref{eq:lowrank_estimator} is an analytic conditional-mean evaluation and therefore has no Monte Carlo term; Monte Carlo error is retained only for estimators that sample from a fitted conditional law.
+
+\paragraph{Exact-partial-observation state update.}
+The implemented LRE may be defined without feeding completed gradients back into its state.  Maintain pairwise exact-observation counts $N_{ij}^t$, pairwise running means, and centred Welford accumulators for pairs $(i,j)\subseteq A^t$.  If either endpoint is inactive, that pair's state is unchanged.  At refresh times $t\in\mathcal T_{\mathrm{LRE}}$, form a symmetric pairwise covariance matrix from entries with $N_{ij}^t\ge n_{\min}$, shrink unsupported or weakly observed off-diagonal entries toward zero, add a non-negative refresh ridge $\lambda_{\mathrm{LRE}}^t I$, and project to the positive-semidefinite cone:
+\begin{equation}
+\label{eq:lre_psd_refresh}
+    \overline\Sigma^t
+    :=
+    \Pi_{\mathrm{PSD}}
+    \left(
+        \widehat\Sigma_{\mathrm{pair}}^t
+        +\lambda_{\mathrm{LRE}}^t I
+    \right).
+\end{equation}
+Let
+\[
+    \overline\Sigma^t
+    =
+    Q^t\operatorname{diag}(\lambda_1^t,\ldots,\lambda_d^t)(Q^t)^\top,
+    \qquad
+    \lambda_1^t\ge\cdots\ge\lambda_d^t\ge0.
+\]
+For the chosen rank $r_t\le r_{\mathrm{LRE,max}}$, set
+\begin{equation}
+\label{eq:lre_factor_refresh}
+\begin{split}
+    U^t
+    &:={}
+    Q_{1:r_t}^t\operatorname{diag}(\sqrt{\lambda_1^t},\ldots,\sqrt{\lambda_{r_t}^t}),
+    \\
+    \Lambda_{\mathrm{diag}}^t
+    &:={}
+    \operatorname{diag}
+    \left(
+        \operatorname{diag}
+        \left[
+            \overline\Sigma^t-U^t(U^t)^\top
+        \right]
+    \right)
+    +\lambda_{\mathrm{floor}}I.
+\end{split}
+\end{equation}
+Between refreshes, the pairwise sufficient statistics continue to update from exact observations while $(U^t,\Lambda_{\mathrm{diag}}^t)$ remain fixed.  A dense refresh is optional rather than assumed.  Identifiability of a global factor requires adequate exact co-observation coverage: the pair-observation graph must cover the correlations used by the factor, and the required counts must grow.  Forced exploration or scheduled dense diagnostics are one way to obtain that coverage.
+
+\statusconditional
+\begin{proposition}[Conditional consistency of the refreshed LRE]
+\label{prop:lre_partial_observation_convergence}
+Suppose along refresh times that $\lambda_{\mathrm{LRE}}^t\to0$, the exact-observation covariance construction and PSD projection satisfy
+\[
+    \|\overline\Sigma^t-\Sigma^t\|_{\mathrm{op}}\longrightarrow0,
+\]
+and the refresh uses a fixed target rank $r_t=r$ with a positive eigengap $\lambda_r(\Sigma^t)-\lambda_{r+1}(\Sigma^t)\ge g_{\mathrm{LRE}}>0$.  Let $C_r^t$ be the leading rank-$r$ spectral component of $\Sigma^t$ and define the current diagonal-plus-rank-$r$ target
+\begin{equation}
+\label{eq:lre_current_target}
+    \Sigma_{\mathrm{LRE},r}^t
+    :=
+    C_r^t
+    +
+    \operatorname{diag}\!\left(
+        \operatorname{diag}[\Sigma^t-C_r^t]
+    \right)
+    +
+    \lambda_{\mathrm{floor}}I.
+\end{equation}
+Assume the active blocks under consideration satisfy $\lambda_{\min}((\Sigma_{\mathrm{LRE},r}^t)_{A^tA^t})\ge\lambda_0>0$.  Then the distance between the refreshed rank-$r$ spectral projector and the current rank-$r$ spectral projector of $\Sigma^t$ tends to zero, and
+\[
+    \|\widehat\Sigma_{\mathrm{LRE}}^t-\Sigma_{\mathrm{LRE},r}^t\|_{\mathrm{op}}
+    \longrightarrow0,
+    \qquad
+    \widehat\Sigma_{\mathrm{LRE}}^t
+    :=
+    \Lambda_{\mathrm{diag}}^t+U^t(U^t)^\top.
+\]
+For any active-set sequence satisfying the stated uniform conditioning bound, the conditional coefficient in Equation~\ref{eq:lowrank_estimator} tracks that of $\Sigma_{\mathrm{LRE},r}^t$.  Its remaining error relative to the full current target is the rank/diagonal approximation floor $\Sigma_{\mathrm{LRE},r}^t-\Sigma^t$; it is not a finite-sample estimation term.  If $\Sigma^t$ itself converges, these tracking conclusions reduce to ordinary convergence to the associated limiting model.
+Proven in Appendix~\ref{proof:lre_partial_observation_convergence}.
+\end{proposition}
+
+\paragraph{The Cost of Conditional Estimation}
+
+Write $r_{\mathrm{LRE}}=\operatorname{rank}(U^{(t)})$ with $r_{\mathrm{LRE}}\le r_{\mathrm{LRE,max}}$.
+The low rank estimator avoids forming any $d\times d$ blocks and replaces the expensive centred conditional-mean increment $\Sigma_{SA}\Sigma_{AA}^{-1}r_A^t$, where $r_A^t=g_A^t-\widehat\mu_A^t$, with products involving $U$ in Equation~\eqref{eq:lowrank_estimator}.
+The cost splits into the Woodbury solve for $x_t$ and the projection back to $S^t$.
+We compute $x_t=((\Lambda_{\mathrm{diag}})_{A_tA_t}+U_{A^t}U_{A^t}^\top)^{-1}r_{A^t}^t$ using the identity in Equation~\eqref{eq:lowrank_estimator}.
+Let $[(\Lambda_{\mathrm{diag}})_{A_tA_t}]^{-1}$ denote the element-wise inverse of the diagonal.
+
+\noindent \textbf{Cost of Woodbury Solve:}
+\begin{enumerate}
+    \item Compute $z=[(\Lambda_{\mathrm{diag}})_{A_tA_t}]^{-1}r_{A^t}^t$, costing $a_t$.
+    \item Compute $B=[(\Lambda_{\mathrm{diag}})_{A_tA_t}]^{-1}U_{A^t}$, costing $a_t r_{\mathrm{LRE}}$.
+    \item Form the $r_{\mathrm{LRE}}\times r_{\mathrm{LRE}}$ matrix $M=I+U_{A^t}^\top B$, costing $a_t r_{\mathrm{LRE}}^2$.
+    \item Factorise or invert $M$, costing $r_{\mathrm{LRE}}^3$.
+    \item Compute $p=U_{A^t}^\top z$, costing $a_t r_{\mathrm{LRE}}$.
+    \item Solve $Mq=p$ for $q$, costing $r_{\mathrm{LRE}}^2$ once the factorisation exists.
+    \item Compute $x_t=z-Bq$, costing $a_t r_{\mathrm{LRE}}$.
+\end{enumerate}
+Therefore the solve cost is
+\[
+    \text{Solve cost} = a_t + 3a_t r_{\mathrm{LRE}} + a_t r_{\mathrm{LRE}}^2 + r_{\mathrm{LRE}}^3 + r_{\mathrm{LRE}}^2,
+\]
+which simplifies to $O(a_t r_{\mathrm{LRE}}^2+r_{\mathrm{LRE}}^3)$ when $r_{\mathrm{LRE}}\ge 1$.
+
+\noindent \textbf{Cost of estimating:}
+The conditional increment is $U_{S^t}(U_{A^t}^\top x_t)$ and the completed inactive mean is $\widehat g_{S^t}^t=\widehat\mu_{S^t}^t+U_{S^t}(U_{A^t}^\top x_t)$.
+\begin{enumerate}
+    \item Compute $y=U_{A^t}^\top x_t$, costing $a_t r_{\mathrm{LRE}}$.
+    \item Compute the increment $U_{S^t}y$ and add $\widehat\mu_{S^t}^t$, costing $(d-a_t)r_{\mathrm{LRE}}+O(d-a_t)$.
+\end{enumerate}
+Therefore the estimation cost is $O(dr_{\mathrm{LRE}}+d)$, and combining the two parts gives conditional-estimation cost $O(a_t r_{\mathrm{LRE}}^2+r_{\mathrm{LRE}}^3+d r_{\mathrm{LRE}}+d)$.  The additional $O(d)$ mean addition is explicit and is absorbed when $r_{\mathrm{LRE}}\ge1$.
+When $r_{\mathrm{LRE}}\ll a_t\ll d$, the dominant term is typically $d r_{\mathrm{LRE}}$.
+In particular, when $r_{\mathrm{LRE}}=1$ (rank-one), this becomes $O(d+a_t)$, which matches the claim that the Woodbury path can be linear in $d$.
+
+\paragraph{Cost of updating $\Lambda_{\mathrm{diag}}^{(t)}$ and $U^{(t)}$.}
+The analytic completion cost and estimator-state refresh cost are separate.  With exact partial observations, updating counts, means and pairwise centred accumulators for the current active set costs $O(a_t^2)$ and does not touch inactive pairs.  Let $K_{\mathrm{refresh}}$ be the number of steps between factor refreshes and let $C_{\mathrm{refresh}}(d,r)$ denote the chosen PSD-projection/eigensolver cost.  A dense implementation has $C_{\mathrm{refresh}}=O(d^3)$ for a full eigendecomposition or approximately $O(d^2r)$ for a suitable truncated solver; sparse or structured observation graphs may be cheaper but require their own ledger.
+
+The resulting post-warm-up per-step ledger is
+\begin{equation}
+\label{eq:lre_complete_step_cost}
+    C_{\mathrm{LRE}}^t
+    =
+    C_{\mathrm{grad}}(A^t)
+    +O(a_t^2)
+    +O(a_t r_{\mathrm{LRE}}^2+r_{\mathrm{LRE}}^3+d r_{\mathrm{LRE}}+d)
+    +
+    \frac{C_{\mathrm{refresh}}(d,r_{\mathrm{LRE}})}{K_{\mathrm{refresh}}}.
+\end{equation}
+The warm-up ledger contains dense gradient acquisition, $O(d^2)$ centred covariance updates, and whatever factor refreshes are actually executed.  Therefore the conditional-evaluation path can be linear in $d$ for fixed rank, while the complete maintained-estimator cost is linear only when the chosen update/refresh implementation also achieves that property.  No cubic dense-covariance baseline is used as a substitute for the actual dense-gradient acquisition baseline.
+
+\subsubsection{Exact latent-gradient Recovery}
+When can a dense current stochastic gradient be reconstructed exactly from a strict subset of its coordinates?
+
+Low-rank gradient representations are empirically and algorithmically plausible in at least some settings: PowerSGD exploits low-rank matrix gradients for communication, GaLore projects gradients into low-rank subspaces during large-model training, and gradient covariance spectra have been reported to exhibit strong spectral structure
+
+Under exact latent rank r, CAT can reproduce dense SGD using r exact coordinates. This is an acquisition separation, not a variance-reduction claim: if the full stochastic draw is reconstructed exactly, its stochastic variance is also preserved.
+
+\paragraph{Noisy latent CAT and an information-matrix selector}
+This is the realistic version of the previous (Exact latent-gradient Recovery) theorem and directly matches the LRE model already implemented in the workbook.Bayesian linear Gaussian conditioning.
+This gives the selector a concrete structural target, It replaces variance-max selection with a quantity directly tied to latent-state identifiability.
+
+
+
+
+\subsubsection{Estimator - Cholesky}
+Methods described in Section \ref{sec:conditional_sampling_methods} show how the Cholesky triangular solves may be used to compute the inverse of $\Sigma$ in fewer operations, to acceptable accuracy. The estimator introduces $L$ triangular matrices to avoid costly inverses of matrices and speed up the process:
+\begin{equation}
+    \label{eq:cholesky_estimator}
+    \begin{split}
+        \text{\textbf{Update:}}\quad   & L_{A^t} \gets \operatorname{chol}(\widehat\Sigma_{A^tA^t})\\
+        \text{\textbf{Estimate:}}\quad & \widehat g_{S^t}^t
+          = \widehat\mu_{S^t}^t+\widehat\Sigma_{S^tA^t}L_{A^t}^{-\top}L_{A^t}^{-1}(g_{A^t}^t-\widehat\mu_{A^t}^t)
+    \end{split}
+\end{equation}
+
+
+
+\paragraph{The cost of conditional estimation}
+For a fixed indexed active block $A^t=A$, forming $L_A=\operatorname{chol}(\widehat\Sigma_{AA})$ costs $O(|A|^3)$, after which the two triangular solves cost $O(|A|^2)$ and the inactive conditional-mean multiplication costs $O((d-|A|)|A|)$. A one-time factorisation or rank-one Cholesky update is reusable only while the indexed block is unchanged. If $A^t$ changes, the implementation must extract and refactor the new block, or maintain an explicitly compatible factorisation; the local cost statement includes that operation. The three-matrix Schur-complement product is needed only when the full conditional covariance is requested, not for a deterministic conditional-mean vector query.
+
+For a CAT step with $a_t=|A^t|$, the conditional-mean path has the local operation count
+\[
+    O\!\left(
+        a_t
+        +\mathbf 1\{A^t\neq A^{t-1}\}a_t^3
+        +a_t^2
+        +(d-a_t)a_t
+    \right),
+\]
+excluding the separately specified covariance-statistic update. The indicator records the conservative refactorisation cost when the indexed active block changes; if a compatible factor is already available, only the $O(a_t^2)$ solves and $O((d-a_t)a_t)$ projection remain. This is a conditional-mean cost, not a claim about the cost of forming the full Schur-complement covariance.
+
+\paragraph{Cholesky–Enhanced CAT}
+
+\begin{algorithm}[H]
+\caption{Copula-Assisted Training with Cholesky Conditional Estimation}
+\label{alg:cholesky}
+\begin{algorithmic}[1]
+\Require $\theta^0$, step size $\eta$, tolerance $\epsilon$, active-size schedule $a^t$, feasible closed families $\mathcal A_t$
+\State Initialise exact-observation counts, running mean $\widehat\mu^0$, centred covariance accumulator, $\widehat\Sigma^0$, $t\gets0$, and $\mathrm{warmup}\gets\mathrm{true}$
+\While{not converged}
+  \State $t\gets t+1$
+  \If{$\mathrm{warmup}$}
+    \State $A^t\gets D$, $S^t\gets\varnothing$
+    \State $g_D^t\gets\nabla_\theta\ell(\theta^{t-1};\mathcal B_t)$ \Comment{full observed stochastic gradient}
+    \State $\widetilde g_D^t\gets g_D^t$
+  \Else
+    \State $A^t\gets\operatorname{Select}(F_{\mathrm{obs}}^{t-1},a^t,\mathcal A_t)$
+    \State $S^t\gets D\setminus A^t$
+    \State $g_{A^t}^t\gets[\nabla_\theta\ell(\theta^{t-1};\mathcal B_t)]_{A^t}$
+    \If{$A^t\neq A^{t-1}$ or no compatible factor is stored}
+      \State $L_{A^t}\gets\operatorname{chol}(\widehat\Sigma^{t-1}_{A^tA^t})$ \Comment{$O((a^t)^3)$ refactorisation}
+    \EndIf
+    \State $v\gets L_{A^t}^{-1}(g_{A^t}^t-\widehat\mu_{A^t}^{t-1})$
+    \State $w\gets L_{A^t}^{-\top}v$
+    \State $\widehat g_{S^t}^t\gets\widehat\mu_{S^t}^{t-1}+\widehat\Sigma_{S^tA^t}^{t-1}w$
+    \State $\widetilde g_D^t\gets\mathcal I_{A^t,S^t}(g_{A^t}^t,\widehat g_{S^t}^t)$
+  \EndIf
+  \State $\theta^t\gets\theta^{t-1}-\eta\widetilde g_D^t$
+  \State $(\widehat\mu^t,\widehat\Sigma^t)\gets\operatorname{CovUpdate}(A^t,g_{A^t}^t)$ using exact observations only; leave unobserved pairs unchanged
+  \State $\Delta_\Sigma^t\gets\|\widehat\Sigma^t-\widehat\Sigma^{t-1}\|_F$
+  \State $\mathrm{warmup}\gets(\Delta_\Sigma^t>\epsilon)$ \Comment{observable heuristic for the next step}
+\EndWhile
+\Ensure Trained parameters $\theta^T$
+\end{algorithmic}
+\end{algorithm}
+
+
+
+
+
+
+
+
+
+
+
+
+
+\subsubsection{Estimator - Kernel Conditional Mean Embedding (KME)}
+\label{sec:implementation_KME}
+\statusconditional
+We use the vector-valued regression form of conditional mean embedding \cite{kernel_KME}, taking the output space to be $\mathbb R^{|S|}$ with the identity output feature map. For a fixed active/inactive partition, let $\mathcal O_t(A,S)$ contain only iterations at which the pair $(g_A^i,g_S^i)$ was observed exactly, and let $n_t=|\mathcal O_t(A,S)|$. Define
+\[
+  \bar\phi_A^t
+  =\frac1{n_t}\sum_{i\in\mathcal O_t}\phi_A(g_A^i),
+  \qquad
+  \bar g_S^t
+  =\frac1{n_t}\sum_{i\in\mathcal O_t}g_S^i,
+\]
+and the centred empirical covariance and cross-covariance operators
+\[
+  \widehat{\mathcal C}_{AA}^{t}
+  =\frac1{n_t}\sum_{i\in\mathcal O_t}
+    \bigl(\phi_A(g_A^i)-\bar\phi_A^t\bigr)
+    \otimes
+    \bigl(\phi_A(g_A^i)-\bar\phi_A^t\bigr),
+\]
+\[
+  \widehat{\mathcal C}_{SA}^{t}
+  =\frac1{n_t}\sum_{i\in\mathcal O_t}
+    \bigl(g_S^i-\bar g_S^t\bigr)
+    \otimes
+    \bigl(\phi_A(g_A^i)-\bar\phi_A^t\bigr).
+\]
+The regularised vector-valued conditional-mean estimate is
+\begin{equation}
+  \label{eq:kme_conditional_embedding}
+  \widehat g_S^t
+  =
+  \bar g_S^t
+  +
+  \widehat{\mathcal C}_{SA}^{t}
+  \bigl(\widehat{\mathcal C}_{AA}^{t}+\lambda I_{\mathcal H_A}\bigr)^{-1}
+  \bigl(\phi_A(g_A^t)-\bar\phi_A^t\bigr),
+  \qquad \lambda>0.
+\end{equation}
+Because $\widehat{\mathcal C}_{SA}^{t}:\mathcal H_A\to\mathbb R^{|S|}$, Equation~\eqref{eq:kme_conditional_embedding} already returns an inactive-gradient vector; no separate preimage map is required. Completed inactive coordinates are outputs only and never enter $\mathcal O_t$.
+
+\paragraph{Conditional operator-error statement.}
+Let $\mathcal C_{AA}$ and $\mathcal C_{SA}$ be the corresponding population operators. The plug-in operator difference has the exact decomposition
+\begin{align}
+&\widehat{\mathcal C}_{SA}
+  (\widehat{\mathcal C}_{AA}+\lambda I)^{-1}
+-
+\mathcal C_{SA}
+  (\mathcal C_{AA}+\lambda I)^{-1}
+\notag\\
+&\quad=
+(\widehat{\mathcal C}_{SA}-\mathcal C_{SA})
+  (\mathcal C_{AA}+\lambda I)^{-1}
++
+\widehat{\mathcal C}_{SA}
+\left[
+  (\widehat{\mathcal C}_{AA}+\lambda I)^{-1}
+  -(\mathcal C_{AA}+\lambda I)^{-1}
+\right].
+\label{eq:kme_operator_difference}
+\end{align}
+The full centred-regression error additionally includes the empirical input-feature and output-mean errors. An $O_p(n_t^{-1/2})$ conditional-mean estimation rate therefore requires RKHS covariance-operator concentration for both empirical operators, concentration of both means, bounded feature norms and a uniform regularised-resolvent bound. The finite-dimensional covariance proposition in Section~\ref{sec:conditional_sampling_methods} is not, by itself, an operator-concentration theorem; the irreducible residual $G_S-\mathbb E[G_S\mid G_A]$ is not fitting error.
+
+\paragraph{Algorithmic specification.}
+\begin{algorithm}[H]
+\caption{Copula-Assisted Training with Vector-Valued KME Regression}
+\label{alg:KME}
+\begin{algorithmic}[1]
+  \Require Initial parameters $\theta^0$, step sizes $\eta_t$, regulariser $\lambda$, input feature map $\phi_A$, selector input, and an exact-observation refresh rule
+  \State Initialise centred means and operators from exact jointly observed pairs
+  \For{$t=1,\ldots,T$}
+    \State $A^t\gets\operatorname{Select}(F_{\mathrm{obs}}^{t-1},\text{selector input})$, $S^t\gets D\setminus A^t$
+    \State Observe $g_{A^t}^t\gets[\nabla_\theta\ell(\theta^{t-1};\mathcal B_t)]_{A^t}$
+    \State Compute $\widehat g_{S^t}^t$ from Equation~\eqref{eq:kme_conditional_embedding}
+    \State $\widetilde g_D^t\gets\mathcal I_{A^t,S^t}(g_{A^t}^t,\widehat g_{S^t}^t)$
+    \State $\theta^t\gets\theta^{t-1}-\eta_t\widetilde g_D^t$
+    \If{the refresh rule supplies an exact current $g_{S^t}^t$}
+      \State Update $\bar\phi_A$, $\bar g_S$, $\widehat{\mathcal C}_{AA}$ and $\widehat{\mathcal C}_{SA}$ from the exact pair only
+    \Else
+      \State Leave the KME state unchanged; do not train on $\widehat g_{S^t}^t$
+    \EndIf
+  \EndFor
+  \Ensure Trained parameters $\theta^T$
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Cost scope.}
+The cost is representation-dependent: a finite-sample implementation operates through Gram matrices or low-rank operator approximations, whereas an explicit feature implementation operates in its feature dimension. The per-step ledger must include feature evaluation, the regularised solve, vector-valued output evaluation and exact-observation state updates. No raw $d\times d$ covariance-block count or universal $O(t^{-1})$ rate is asserted for KME here.
+
+
+\subsubsection{Estimator - Random Fourier Features Regression (RFF)}
+\label{sec:implementation_RFF}
+\statusconditional
+Let $m^t\in\{0,1\}^d$ be the active mask and define the observed-value encoding $v^t\in\mathbb R^d$ by
+\[
+  v_i^t
+  =
+  \begin{cases}
+    g_i^t,&i\in A^t,\\
+    0,&i\in S^t.
+  \end{cases}
+  \qquad
+  z_t:=(v^t,m^t)\in\mathbb R^{2d}.
+\]
+The zeros in $v^t$ are input placeholders only; the appended mask distinguishes them from observed zero gradients. The target inactive conditional mean is
+\begin{equation}
+  \label{eq:rff_target}
+  g^*_{S\mid A}(z)
+  :=
+  \mathbb E\!\left[
+    G_S^t
+    \mid
+    F_{\mathrm{obs}}^{t-1},\,
+    A^t=A,\,
+    z_t=z
+  \right].
+\end{equation}
+
+Let $m_{\mathrm{RFF}}$ be the number of random features. Sample
+\[
+  \omega_j\sim\mathcal N(0,\sigma^{-2}I_{2d}),
+  \qquad
+  b_j\sim\operatorname{Unif}[0,2\pi],
+  \qquad j=1,\ldots,m_{\mathrm{RFF}},
+\]
+and define
+\[
+  \phi(z)
+  =
+  \frac{1}{\sqrt{m_{\mathrm{RFF}}}}
+  \bigl[\cos(\omega_j^\top z+b_j)\bigr]_{j=1}^{m_{\mathrm{RFF}}}
+  \in\mathbb R^{m_{\mathrm{RFF}}}.
+\]
+Maintain $W_{\mathrm{RFF}}\in\mathbb R^{m_{\mathrm{RFF}}\times d}$. The full prediction is
+\[
+  \widehat g_D^t=W_{\mathrm{RFF}}^\top\phi(z_t),
+\]
+and the observed-column update is
+\begin{equation}
+  \label{eq:rff_observed_column_update}
+  (W_{\mathrm{RFF}})_{:,A^t}
+  \leftarrow
+  (W_{\mathrm{RFF}})_{:,A^t}
+  +
+  \eta_t\phi(z_t)
+  \left(g_{A^t}^t-[W_{\mathrm{RFF}}^\top\phi(z_t)]_{A^t}\right)^\top,
+\end{equation}
+while the columns indexed by $S^t$ remain unchanged. Thus only exact current coordinates act as regression targets.
+
+\paragraph{Conditional rate statement.}
+Assume the mask-aware target in Equation~\eqref{eq:rff_target} belongs to the vector-valued RKHS approximated by the features, the regularised surrogate risk is strongly convex, the stochastic regression noise has bounded conditional second moment, and the standard RFF approximation guarantee applies. Under an estimator-specific $O(n_t^{-1})$ optimisation bound and an $O(m_{\mathrm{RFF}}^{-1})$ squared approximation bound,
+\[
+  \mathbb E\left\|
+    \widehat g_{S^t}^t-g^*_{S^t\mid A^t}(z_t)
+  \right\|_2^2
+  =
+  O(n_t^{-1})+O(m_{\mathrm{RFF}}^{-1}).
+\]
+This is a conditional transfer statement: the generic CAT theory does not establish either estimator-specific rate, and $n_t$ is the number of admissible exact-target observations.
+
+\paragraph{Cost scope.}
+Feature evaluation on the $2d$-dimensional mask-aware input costs $O(m_{\mathrm{RFF}}d)$, updating the observed output columns costs $O(m_{\mathrm{RFF}}a_t)$, and predicting all $d$ output coordinates costs $O(m_{\mathrm{RFF}}d)$. Including exact active-gradient acquisition, the local symbolic cost is
+\[
+  O\!\left(a_t+2m_{\mathrm{RFF}}d+m_{\mathrm{RFF}}a_t\right).
+\]
+
+\paragraph{Algorithm.}
+\begin{algorithm}[H]
+\caption{Copula-Assisted Training with Mask-Aware RFF Regression}
+\label{alg:RFF}
+\begin{algorithmic}[1]
+  \Require $\theta^0$, step sizes $\eta_t$, feature count $m_{\mathrm{RFF}}$, and selector input
+  \State Sample $\{\omega_j,b_j\}_{j=1}^{m_{\mathrm{RFF}}}$ in $\mathbb R^{2d}$ and initialise $W_{\mathrm{RFF}}^0=0$
+  \For{$t=1,\ldots,T$}
+    \State $A^t\gets\operatorname{Select}(F_{\mathrm{obs}}^{t-1},\text{selector input})$, $S^t\gets D\setminus A^t$
+    \State Observe $g_{A^t}^t\gets[\nabla_\theta\ell(\theta^{t-1};\mathcal B_t)]_{A^t}$ and form $z_t=(v^t,m^t)$
+    \State $\varphi_t\gets\phi(z_t)$ and $\widehat g_D^t\gets(W_{\mathrm{RFF}}^{t-1})^\top\varphi_t$
+    \State Update $(W_{\mathrm{RFF}}^t)_{:,A^t}$ by Equation~\eqref{eq:rff_observed_column_update}; leave $(W_{\mathrm{RFF}}^t)_{:,S^t}$ unchanged
+    \State $\widetilde g_D^t\gets\mathcal I_{A^t,S^t}(g_{A^t}^t,[\widehat g_D^t]_{S^t})$
+    \State $\theta^t\gets\theta^{t-1}-\eta_t\widetilde g_D^t$
+  \EndFor
+  \Ensure $\theta^T$
+\end{algorithmic}
+\end{algorithm}
+
+
+\subsubsection{Estimator - Online Kernel Recursive Least Squares (KRLS)}
+\label{sec:implementation_KRLS}
+\statusconditional
+Let $m_{\mathrm{dict}}$ be the dictionary budget. For the active mask $m^t$ and zero-padded observed-value vector $v^t$ defined in the RFF subsection, use the sparse mask-aware input
+\[
+  z_t=(v^t,m^t)\in\mathbb R^{2d}.
+\]
+The non-zero value entries and mask may be stored sparsely, and the mask participates in every kernel distance. Zero-padded values are encoding placeholders and are never treated as observed regression targets.
+
+For a positive-definite kernel $k$ on this representation, maintain dictionary inputs $\{z_i\}_{i=1}^{m}$, $m\le m_{\mathrm{dict}}$, the regularised inverse Gram matrix
+\[
+  P=(K+\lambda I)^{-1}\in\mathbb R^{m\times m},
+\]
+and output coefficients $\alpha\in\mathbb R^{m\times d}$. Define
+\[
+  k_t=[k(z_i,z_t)]_{i=1}^{m},
+  \qquad
+  \delta_{\mathrm{nov}}^t=k(z_t,z_t)-k_t^\top Pk_t,
+  \qquad
+  \widehat g_D^t=\alpha^\top k_t.
+\]
+A new support point may be added when $\delta_{\mathrm{nov}}^t>\tau_{\mathrm{nov}}$, subject to the dictionary budget. Column $j$ of $\alpha$ is updated only on iterations with $j\in A^t$.
+
+\paragraph{Approximation floor.}
+Let $\mathcal H_m$ be the dictionary-induced vector-valued subspace and let
+\[
+  g_D^*(z):=\mathbb E[G_D^t\mid F_{\mathrm{obs}}^{t-1},z_t=z].
+\]
+Define
+\begin{equation}
+  \label{eq:krls_approximation_floor}
+  a_m^2
+  :=
+  \inf_{f\in\mathcal H_m}
+  \left\|f-g_D^*\right\|_{L^2(P_z)}^2.
+\end{equation}
+Kernel eigenvalue decay alone does not determine $a_m^2$; a target/source condition and dictionary-coverage condition are also required. Under additional conditions one may obtain a concrete relation such as $a_m^2=O(m^{-2p})$, but the floor remains explicit in the generic statement.
+
+\paragraph{Conditional rate statement.}
+Define the exact-observation count for output coordinate $j$ by
+\[
+  n_{t,j}:=\sum_{s=1}^{t}\mathbf 1\{j\in A^s\},
+  \qquad
+  n_t^{\min}:=\min_j n_{t,j}.
+\]
+If the regularised online KRLS recursion satisfies the estimator-specific bound
+\[
+  \mathbb E\left\|\widehat g_D^t-\widetilde g_D^{(m)}\right\|_2^2
+  \le C_{\mathrm{est}}r_{n_t^{\min}},
+\]
+where $\widetilde g_D^{(m)}$ is the population minimiser in $\mathcal H_m$, then
+\begin{equation}
+  \label{eq:krls_conditional_rate}
+  \mathbb E\left\|\widehat g_D^t-g_D^*(z_t)\right\|_2^2
+  \le 2C_{\mathrm{est}}r_{n_t^{\min}}+2a_m^2.
+\end{equation}
+An $O((n_t^{\min})^{-1})+O(m^{-2p})$ corollary requires both the online-RLS rate and the source/dictionary approximation rate; neither follows from eigenvalue decay or Azuma--Hoeffding alone.
+
+\paragraph{Cost scope.}
+With sparse support points, kernel evaluation is representation- and kernel-dependent and may scale with the observed entries rather than all $2d$ coordinates. A scoped dense upper ledger is $O(a_t)$ for active-gradient acquisition, $O(ma_t)$ for sparse mask-aware kernel evaluation, $O(m^2)$ for a compatible inverse-Gram update, $O(md)$ for full-output prediction, and $O(ma_t)$ for updating only exact output columns. The dictionary floor in Equation~\eqref{eq:krls_approximation_floor} does not disappear as $t$ grows with fixed $m$.
+
+\paragraph{Algorithmic skeleton.}
+\begin{algorithm}[H]
+\caption{Copula-Assisted Training with Sparse Mask-Aware Online KRLS}
+\label{alg:KRLS}
+\begin{algorithmic}[1]
+  \Require $\theta^0$, kernel $k$, novelty threshold $\tau_{\mathrm{nov}}$, dictionary budget $m_{\mathrm{dict}}$, and selector input
+  \State Initialise sparse dictionary, $P$, and $\alpha$
+  \For{$t=1,\ldots,T$}
+    \State $A^t\gets\operatorname{Select}(F_{\mathrm{obs}}^{t-1},\text{selector input})$, $S^t\gets D\setminus A^t$
+    \State Observe $g_{A^t}^t$ and form sparse $z_t=(v^t,m^t)$
+    \State Compute $k_t$, $\delta_{\mathrm{nov}}^t$, and $\widehat g_D^t=\alpha^\top k_t$
+    \If{$\delta_{\mathrm{nov}}^t>\tau_{\mathrm{nov}}$ and $m<m_{\mathrm{dict}}$}
+      \State Add $z_t$ to the dictionary, update $P$, and append one zero row to $\alpha$
+    \EndIf
+    \State Update only $\alpha_{:,A^t}$ from the exact residual $g_{A^t}^t-[\widehat g_D^t]_{A^t}$; leave $\alpha_{:,S^t}$ unchanged
+    \State $\widetilde g_D^t\gets\mathcal I_{A^t,S^t}(g_{A^t}^t,[\widehat g_D^t]_{S^t})$
+    \State $\theta^t\gets\theta^{t-1}-\eta_t\widetilde g_D^t$
+  \EndFor
+  \Ensure $\theta^T$
+\end{algorithmic}
+\end{algorithm}
+
+
+\subsubsection{Estimator - Recursive Bayesian Network}
+
+We model the gradient vector \( g_t \in \mathbb{R}^d \) at time \( t \) as a sample from a latent Bayesian network on pseudo-observations. The model adapts over time via recursive updates to both the marginals and the dependence structure, learned using copula-based methods.
+
+\paragraph{Modelling Assumptions}
+We impose the following assumptions:
+\begin{enumerate}
+  \item \textbf{Gaussian perturbations:} Let $M_i^t$ denote the latent conditional mean of coordinate $i$ before the current draw. For each $i\in\{1,\ldots,d\}$,
+  \[
+    G_i^t\mid M_i^t=m_i^t\sim\mathcal N(m_i^t,\sigma_i^2),
+  \]
+  and $g_i^t$ denotes a realised value of $G_i^t$. The model therefore never conditions a random gradient on its own realisation.
+
+  \item \textbf{Lipschitz CDFs:} The true marginal CDFs \( F_i \) are \( C^1 \)-Lipschitz continuous:
+  \[
+    \exists L_i > 0 \text{ such that } |F_i(x) - F_i(y)| \le L_i |x - y| \quad \forall x, y \in \mathbb{R}.
+  \]
+
+  \item \textbf{Smooth copulas:} The pairwise copula densities \( c_{j,i} \) are Hölder continuous of order \( \alpha > 0 \).
+
+  \item \textbf{Robbins--Monro step-sizes:} Step sizes \( \alpha_t, \beta_t, \gamma_t \) satisfy
+  \[
+    \sum_t \alpha_t = \infty, \quad \sum_t \alpha_t^2 < \infty,
+  \]
+  and similarly for \( \beta_t, \gamma_t \).
+
+  \item \textbf{Mutual information (MI) smoothing:} To reduce variance, mutual information is estimated using exponential smoothing:
+  \[
+    I_{j,i}^{(t)} = (1 - \gamma_t) I_{j,i}^{(t-1)} + \gamma_t \widehat{\mathrm{MI}}(u_{t,j}, u_{t,i}).
+  \]
+\end{enumerate}
+
+\paragraph{Notation and Definitions}
+At iteration \( t \), let \( g_t = (g_{t,1}, \ldots, g_{t,d})^\top \in \mathbb{R}^d \). A subset of indices \( A_t \subset \{1,\ldots,d\} \) is observed, and the remaining coordinates \( S_t := \{1,\ldots,d\} \setminus A_t \) are imputed.
+
+For each coordinate \( i = 1, \dots, d \), we maintain:
+
+\begin{itemize}
+  \item \textbf{Marginal density estimate:}
+  \[
+    f_i^{(t)}(x) = \widehat{f}(x; \mathcal{G}_i^{(t)}),
+    \qquad
+    \mathcal{G}_i^{(t)}=\{g_i^\tau:\tau\le t,\ i\in A_\tau\},
+  \]
+  so the marginal state is updated only on iterations at which coordinate $i$ is observed.
+
+  \item \textbf{Marginal CDF:}
+  \[
+    F_i^{(t)}(x) = \int_{-\infty}^x f_i^{(t)}(u)\,du.
+  \]
+
+  \item \textbf{Pseudo-observations:}
+  \[
+    u_i^t = F_i^{(t)}(g_i^t), \qquad i\in A_t.
+  \]
+  The current pseudo-observation vector is therefore $u_{A_t}^t$; $u_i^t$ is not defined from a current gradient value when $i\in S_t$.
+
+  \item \textbf{Parent set \( N(i) \):} Fix an arbitrary root and orient the Chow--Liu tree away from it. Then \(N(i)\) is the set of indices \(j\) such that \(j\to i\in E^{(t)}\), where \(E^{(t)}\) is the oriented edge set on past pseudo-observations.
+
+  \item \textbf{Conditional copula density:}
+  \[
+    c_i^{(t)}(u_i,u_{N(i)})
+    =\widehat c\!\left(
+      \left\{(u_i^\tau,\{u_j^\tau\}_{j\in N(i)}):
+      \tau\le t,\ \{i\}\cup N(i)\subseteq A_\tau\right\}
+    \right).
+  \]
+  Thus a local copula is fitted only from iterations on which all required endpoints were observed exactly.
+
+  \item \textbf{Mutual Information:}
+  \[
+    I_{i,j}^{(t)} = \mathrm{MI}(U_i, U_j)
+    = \iint p(u_i,u_j) \log\frac{p(u_i,u_j)}{p(u_i)p(u_j)}\,du_i\,du_j.
+  \]
+
+  \item \textbf{Tree structure:}
+  \[
+    T^{(t)} = (V, E^{(t)}), \quad V = \{1, \dots, d\},
+  \]
+  is the maximum spanning tree with edge weights \( I_{i,j}^{(t)} \), updated periodically.
+
+  \item \textbf{Belief propagation message:}
+  \[
+    m_{j \to i}^{(t)}(u_i) = \int c_j^{(t)}(u_j', u_{N(j)}) \prod_{k \in N(j)\setminus\{i\}} m_{k \to j}^{(t)}(u_j')\,du_j'.
+  \]
+
+  \item \textbf{Imputed pseudo-expectation:}
+  \[
+    \widehat{u}_{t,i} = \mathbb{E}[U_i \mid U_{A_t} = u_{A_t}^t],
+  \]
+  computed via one-pass belief propagation.
+
+  \item \textbf{Back-transformed gradient:}
+  \[
+    \widehat{g}_i^t =
+    \begin{cases}
+      g_i^t, & i \in A_t, \\
+      \left(F_i^{(t)}\right)^{-1}(\widehat{u}_{t,i}), & i \in S_t.
+    \end{cases}
+  \]
+\end{itemize}
+
+All recursive marginal, copula and mutual-information states are fitted only from exact observations. Completed values $\widehat g_{t,S_t}$ are optimiser outputs and are never recycled as observations for these dynamics.
+
+\paragraph{Recursive Marginal Updates}
+
+For \( i \in A_t \), define the mapped uniform:
+\[
+  u_i^t = F_i^{(t-1)}(g_i^t),
+\]
+then update:
+\[
+  f_i^{(t)}(x)
+  = f_i^{(t-1)}(x) \left[ (1 - \alpha_t) + \alpha_t\,c_{\rho_i}(F_i^{(t-1)}(x), u_i^t) \right],
+\]
+\[
+  F_i^{(t)}(x)
+  = (1 - \alpha_t) F_i^{(t-1)}(x) + \alpha_t\, H_{\rho_i}(F_i^{(t-1)}(x), u_i^t),
+\]
+where \( c_{\rho_i} \) is the Gaussian copula density and
+\[
+  H_\rho(u, v) = \Phi\left( \frac{\Phi^{-1}(u) - \rho\,\Phi^{-1}(v)}{\sqrt{1 - \rho^2}} \right).
+\]
+
+\paragraph{Recursive Copula Updates and Structure Learning}
+For an edge $(j,i)\in E^{(t-1)}$ with $\{i,j\}\subseteq A_t$, let $q_{j,i}^{(t)}(u_j,u_i\mid u_j^t,u_i^t)$ be a non-negative copula-density update satisfying
+\[
+  \int_0^1q_{j,i}^{(t)}(u_j,u_i\mid u_j^t,u_i^t)\,du_i=1
+  \quad\text{for every }u_j,
+  \qquad
+  \int_0^1q_{j,i}^{(t)}(u_j,u_i\mid u_j^t,u_i^t)\,du_j=1
+  \quad\text{for every }u_i.
+\]
+Update
+\[
+  c_{j,i}^{(t)}=(1-\beta_t)c_{j,i}^{(t-1)}+\beta_t q_{j,i}^{(t)},
+  \qquad
+  I_{j,i}^{(t)}=(1-\gamma_t)I_{j,i}^{(t-1)}+\gamma_t\widehat{\operatorname{MI}}(u_j^t,u_i^t).
+\]
+The convex mixture preserves non-negativity, normalisation and uniform copula margins. If either endpoint is unobserved, leave both edge states unchanged. Recompute the tree only when the chosen observable structure-change statistic exceeds its threshold.
+
+\paragraph{Estimator Definition}
+
+Construct the imputed vector \( \widehat{g}_t \) as follows:
+
+\begin{enumerate}
+  \item For \( i \in A_t \), set \( u_i^t := F_i^{(t)}(g_i^t) \).
+  \item Compute \( \widehat{u}_i^t = \mathbb{E}[U_i \mid U_{A_t} = u_{A_t}^t] \) for \( i \in S_t \).
+  \item Set
+  \[
+    \widehat{g}_i^t =
+    \begin{cases}
+      g_i^t, & i \in A_t, \\
+      \left(F_i^{(t)}\right)^{-1}(\widehat{u}_i^t), & i \in S_t.
+    \end{cases}
+  \]
+\end{enumerate}
+
+Thus,
+\[
+  \widehat{g}_t = \left(F^{(t)}\right)^{-1} \left( \mathbb{E}\left[ U \mid U_{A_t} = F_{A_t}^{(t)}(g_{A_t}^t) \right] \right).
+\]
+
+
+\paragraph{Conditional convergence transfer.}
+\statusconditional
+\begin{proposition}[Recursive-estimator error transfer]
+Suppose the marginal and pair-copula estimators satisfy, on the observed-data process,
+\[
+  \max_i\sup_x|F_i^{(t)}(x)-F_i(x)|=O_p(r_{F,t}),
+  \qquad
+  \max_{(j,i)\in E}\sup_{u_j,u_i}
+  |c_{j,i}^{(t)}(u_j,u_i)-c_{j,i}(u_j,u_i)|=O_p(r_{C,t}),
+\]
+and suppose the implemented conditional-mean functional is stable with respect to these errors, with finite constant
+$C_{\mathrm{BN}}(d,a_t,w)$ for the current active/inactive dimensions and treewidth.  Then
+\[
+  \mathbb E\|\widehat g_{t,S_t}-G_{t,S_t}\|_2^2
+  \le
+  \operatorname{tr}\mathbb E\operatorname{Var}(G_{t,S_t}\mid F_{\mathrm{obs}}^{t-1},G_{t,A_t})
+  +
+  C_{\mathrm{BN}}(d,a_t,w)\bigl(r_{F,t}^2+r_{C,t}^2\bigr).
+\]
+\end{proposition}
+\begin{proof}
+This is a conditional transfer statement: the first term is the irreducible conditional residual, while the second follows from the assumed stability of the conditional-mean functional and the supplied marginal/copula rates.  The proposition does not derive those rates from the Robbins--Monro step sizes alone, and its constant may depend on active dimension, inactive dimension, treewidth, truncation, and numerical integration.
+\end{proof}
+
+\paragraph{Computational Cost}
+\statusconditional
+Let $C_{\mathrm{marg}}$ be the implemented cost of one marginal update,
+$C_{\mathrm{edge}}$ the cost of one observed-endpoint pair update,
+$C_{\mathrm{cond}}(w,\varepsilon_{\mathrm{quad}})$ the cost of the chosen conditional-integration or message-passing routine at treewidth $w$ and numerical tolerance $\varepsilon_{\mathrm{quad}}$, and $C_{\mathrm{tree}}$ the cost of a structure rebuild.  A scoped per-step ledger is
+\[
+  O(a_t C_{\mathrm{marg}})
+  +O(|E_t^{\mathrm{obs}}|C_{\mathrm{edge}})
+  +O((d-a_t)C_{\mathrm{cond}}(w,\varepsilon_{\mathrm{quad}}))
+  +\mathbf 1\{\text{rebuild at }t\}C_{\mathrm{tree}},
+\]
+where $E_t^{\mathrm{obs}}=\{(j,i)\in E^{(t-1)}:\{i,j\}\subseteq A_t\}$.  A concrete $O(dw^2)$ statement is valid only for an implemented sampler/update whose measured or derived component costs have that dependence; numerical quadrature does not have a universal $O(w^2)$ cost independent of accuracy.
+
+\paragraph{Parallelisation Analysis}
+Eligible marginal updates and observed-endpoint edge updates can be parallelised after the active set is fixed.  Their realised cost nevertheless includes the communication and synchronisation required by the chosen representation, including exchange of neighbourhood values and aggregation of mutual-information statistics.  The scoped ledger above therefore remains authoritative; no universal $O(w^2)$ parallel-time bound is claimed independently of the implementation and numerical tolerance.
+
+\paragraph{Treewidth Selection}
+\begin{itemize}
+  \item $w=1$: a tree-structured pairwise dependence model; independence is the further special case in which all retained pair copulas are independence copulas.
+  \item $w=2$–$3$: captures pairwise/triplet dependencies.
+  \item $w\gg3$: more expressive but higher cost and overfitting risk.
+\end{itemize}
+In practice, $w\in\{2,3\}$ balances fidelity and speed.
+
+
+\paragraph{Algorithm}
+\begin{algorithm}[H]
+\caption{Recursive Bayesian Network Gradient Imputation}
+\label{alg:RBN}
+\begin{algorithmic}[1]
+  \Require Initial marginals $\{f_i^{(0)},F_i^{(0)}\}_{i=1}^d$,
+           pair‐copulas $\{c_{j,i}^{(0)}\}_{(j,i)\in E^{(0)}}$,
+           mutual‐infos $\{I_{j,i}^{(0)}\}_{(j,i)\in E^{(0)}}$,
+           initial tree $T^{(0)}=(V,E^{(0)})$,
+           step‐sizes $\{\alpha_t,\beta_t,\gamma_t\}$,
+           rebuild threshold $\varepsilon$
+  \State $t\gets 0$
+  \While{not converged}
+    \State $t\gets t+1$
+    \State Sample observed block $A_t\subseteq\{1,\dots,d\}$, set $S_t=[d]\setminus A_t$ \Comment{O(1)}
+    \State Compute partial gradient $g_{t,A_t}$ \Comment{O($a_t$)}
+    \For{each $i\in A_t$}
+      \State $u_{t,i}\gets F_i^{(t-1)}\bigl(g_{t,i}\bigr)$ \Comment{O(1)}
+      \State Update marginal density:
+        $f_i^{(t)}(x)
+          =f_i^{(t-1)}(x)\bigl[(1-\alpha_t)+\alpha_t\,c_{\rho_i}(F_i^{(t-1)}(x),u_{t,i})\bigr]$
+        \Comment{O(1) each, total O($a_t$)}
+      \State Update marginal CDF:
+        $F_i^{(t)}(x)
+          =(1-\alpha_t)\,F_i^{(t-1)}(x)
+          +\alpha_t\,H_{\rho_i}(F_i^{(t-1)}(x),u_{t,i})$
+        \Comment{O(1) each, total O($a_t$)}
+    \EndFor
+    \For{each edge $(j,i)\in E^{(t-1)}$}
+      \If{$\{i,j\}\subseteq A_t$}
+        \State Construct normalised $q_{j,i}^{(t)}(\cdot,\cdot\mid u_j^t,u_i^t)$
+        \State $c_{j,i}^{(t)}\gets(1-\beta_t)c_{j,i}^{(t-1)}+\beta_tq_{j,i}^{(t)}$
+        \State $I_{j,i}^{(t)}\gets(1-\gamma_t)I_{j,i}^{(t-1)}+\gamma_t\widehat{\operatorname{MI}}(u_j^t,u_i^t)$
+      \Else
+        \State $c_{j,i}^{(t)}\gets c_{j,i}^{(t-1)}$, $I_{j,i}^{(t)}\gets I_{j,i}^{(t-1)}$
+      \EndIf
+    \EndFor
+    \If{$\max_{(j,i)}\bigl|I_{j,i}^{(t)}-I_{j,i}^{(t-1)}\bigr|>\varepsilon$}
+      \State Recompute tree:
+        $T^{(t)}\gets\mathrm{ChowLiu}\bigl(\{I_{j,i}^{(t)}\}\bigr)$ \Comment{implementation-dependent structure-rebuild cost}
+    \Else
+      \State $T^{(t)}\gets T^{(t-1)}$
+    \EndIf
+    \State For $i\in A_t$: $u_{t,i}\gets F_i^{(t)}(g_{t,i})$ \Comment{O($a_t$)}
+    \State Run one‐pass belief propagation on $T^{(t)}$ to compute
+      $\widehat u_{t,i}=E[U_i\mid U_{A_t}=u_{t,A_t}]$ for $i\in S_t$
+      \Comment{O($(d - a_t)\,w^2$)}
+    \For{each $i\in S_t$}
+      \State Back‐transform:
+        $\widehat g_{t,i}\gets\bigl(F_i^{(t)}\bigr)^{-1}(\widehat u_{t,i})$
+      \Comment{O(1) each, total O($d-a_t$)}
+    \EndFor
+    \State Set $\widehat g_{t,i}=g_{t,i}$ for all $i\in A_t$ \Comment{O($a_t$)}
+    \State {\bf Output} imputed gradient $\widehat g_t$
+    \State Do not update any marginal, copula or MI state from $\widehat g_{t,S_t}$
+  \EndWhile
+  \Ensure Imputed gradients $\{\widehat g_t\}_{t=1}^T$
+\end{algorithmic}
+\end{algorithm}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\subsubsection{Estimator Summary}
+\statusspecification
+The table records the local symbolic estimator cost and the mathematical status established in the surrounding subsections.  It is not a replacement for the complete resource ledger, and no generic estimator rate is inferred from the CAT decomposition alone.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}lYY@{}}
+\toprule
+\textbf{Method} & \textbf{Local symbolic cost/status} & \textbf{Error or rate status}\\
+\midrule
+Naive full covariance
+& Conditional-mean query includes extraction, an $a_t\times a_t$ solve/factorisation, and an $(d-a_t)\times a_t$ projection; covariance-state maintenance is additional.
+& No universal rate established here.\\
+Cholesky
+& $O(\mathbf 1\{A^t\ne A^{t-1}\}a_t^3+a_t^2+(d-a_t)a_t)$ for the scoped conditional-mean path, excluding statistic updates.
+& Same statistical target as the chosen covariance model; no separate universal rate established here.\\
+Low-rank estimator (LRE)
+& $O(a_t r_{\mathrm{LRE}}^2+r_{\mathrm{LRE}}^3+d r_{\mathrm{LRE}})$ for analytic completion; $O(d+a_t)$ is the rank-one special case.
+& Analytic completion has no Monte Carlo term; the implemented partial-observation estimator rate remains estimator-specific.\\
+KME
+& Centred vector-valued covariance-operator solve plus exact-observation state updates.
+& Conditional on RKHS operator/mean concentration; no universal rate established here.\\
+RFF
+& $O(a_t+2m_{\mathrm{RFF}}d+m_{\mathrm{RFF}}a_t)$ for the explicit value-plus-mask representation.
+& Conditional transfer: $O(n_t^{-1})+O(m_{\mathrm{RFF}}^{-1})$ only when both estimator and approximation assumptions hold.\\
+KRLS
+& Dense upper ledger $O(a_t+2ma_t+m^2+md)$ with sparse value-plus-mask support points and exact-column updates.
+& Conditional transfer in the minimum exact-observation count plus the explicit dictionary floor $a_m^2$ in Equation~\eqref{eq:krls_approximation_floor}.\\
+Recursive Bayesian/copula estimator
+& $O(a_t C_{\mathrm{marg}}+|E_t^{\mathrm{obs}}|C_{\mathrm{edge}}+(d-a_t)C_{\mathrm{cond}}+\mathbf 1\{\mathrm{rebuild}\}C_{\mathrm{tree}})$.
+& Conditional transfer from supplied marginal/copula rates, with dimension-, treewidth-, truncation-, and integration-dependent constants.\\
+\bottomrule
+\end{tabularx}
+\caption{Estimator-summary index.  Costs and rates are scoped to the assumptions and representations stated in the corresponding estimator subsection.}
+\label{tab:estimator_summary}
+\end{table}
+
+
+
+\subsubsection{REVIEW -- Implementation: Gradient Estimation Critics}
+\label{subsec:gradient-estimation-critics}
+
+Gradient critics directly learn a conditional gradient map rather than first
+constructing an explicit covariance, copula, or other joint gradient model
+\cite{credit_assignment_Weber}. They can therefore be implemented as a
+parametric CAT Distribution and Estimator.
+
+At iteration \(t\), the Selector chooses
+\[
+    A^t \in \mathcal A_t,
+    \qquad
+    S^t := D \setminus A^t,
+\]
+before the current stochastic-gradient draw. Let \(m^t\in\{0,1\}^d\) be the
+corresponding active mask and define the mask-aware observation
+\[
+    v_i^t :=
+    \begin{cases}
+        g_i^t, & i\in A^t,\\
+        0,     & i\in S^t,
+    \end{cases}
+    \qquad
+    z^t :=
+    \left(v^t,m^t,h^t\right),
+\]
+where \(h^t\) contains any additional pre-step CAT information, such as
+\(\theta^t\), optimiser state, or lagged exact observations. The zero entries
+in \(v^t\) are missing-value placeholders; the mask distinguishes them from
+observed zero gradients.
+
+The critic Distribution is a fitted conditional law
+\[
+    \widehat P_{\phi_t}
+    \left(
+        G_D^t \mid z^t
+    \right),
+\]
+with conditional-mean critic
+\[
+    c_{\phi_t}(z^t)
+    :=
+    \mathbb E_{\widehat P_{\phi_t}}
+    \left[
+        G_D^t \mid z^t
+    \right].
+\]
+A mean-only neural critic may equivalently be regarded as a fixed-variance or
+degenerate conditional Distribution. The CAT Estimator restricts the critic
+output to the inactive block:
+\[
+    \widehat g_{S^t}^t
+    :=
+    \left[c_{\phi_t}(z^t)\right]_{S^t}
+    \approx
+    \mathbb E
+    \left[
+        G_{S^t}^t
+        \,\middle|\,
+        \mathcal F_{\mathrm{obs}}^{t-1},
+        G_{A^t}^t=g_{A^t}^t
+    \right].
+\]
+The completed update is then
+\[
+    \widetilde g_D^t
+    =
+    I_{A^t,S^t}
+    \left(
+        g_{A^t}^t,
+        \widehat g_{S^t}^t
+    \right),
+    \qquad
+    \theta^{t+1}
+    =
+    \theta^t-\eta_t\widetilde g_D^t.
+\]
+
+Because \(g_{S^t}^t\) is not acquired during an ordinary CAT step, the critic
+must not be trained against its own completed output. Dense warm-up or
+diagnostic refresh steps may instead generate artificial context masks.
+During sparse operation, the exact active block may also be divided into
+disjoint context and target sets,
+\[
+    A^t
+    =
+    A_{\mathrm{ctx}}^t
+    \mathbin{\dot\cup}
+    A_{\mathrm{tar}}^t.
+\]
+The critic receives only \(g_{A_{\mathrm{ctx}}^t}^t\), while the held-out
+exact coordinates provide regression targets:
+\[
+    \mathcal J_{\mathrm{crit}}^t(\phi)
+    =
+    \sum_{j\in A_{\mathrm{tar}}^t}
+    w_j^t
+    \left(
+        \left[c_\phi(z_{\mathrm{ctx}}^t)\right]_j-g_j^t
+    \right)^2.
+\]
+Thus every critic target is an exact gradient observation. Rotating the
+context--target split, forced exploration, or scheduled dense refreshes are
+required so that every predicted coordinate receives adequate exact-target
+coverage.
+
+The limiting cases recover familiar methods. If
+\[
+    A^t=\varnothing
+    \quad\text{and}\quad
+    z^t=\theta^t,
+\]
+then
+\[
+    c_{\phi_t}(\theta^t)
+    \approx
+    \mathbb E[G_D^t\mid\theta^t],
+\]
+which is the parameter-only gradient critic of
+\citet{credit_assignment_Weber}. If \(A^t=D\), no critic output is used and
+CAT reduces to the dense stochastic-gradient update. For
+\[
+    \varnothing\subsetneq A^t\subsetneq D,
+\]
+the critic is additionally conditioned on an exact current active-gradient
+block; this is the proper CAT gradient-critic configuration.
+
+The complete per-step resource ledger is
+\[
+    C_{\mathrm{GEC}}^t
+    =
+    C_{\mathrm{grad}}^t(A^t)
+    +
+    C_{\mathrm{critic}}^t
+    +
+    C_{\mathrm{fit}}^t.
+\]
+Consequently, the critic provides a resource benefit only when its evaluation
+and fitting costs are smaller than the avoided exact-gradient acquisition
+cost. For compute-saving claims, \(A^t\) must also be selected from a
+closure-valid executable family. Computing a dense backward pass and masking
+its output tests the estimator but does not save backward computation.
+
+\paragraph{Scope.}
+This construction represents direct parameter-gradient critics within the
+existing CAT domain. A graph-horizon critic requires a graph-level extension
+in which the Selector chooses a separator, the Distribution models separator
+adjoints, and the estimated adjoints are assembled by a Jacobian pullback
+rather than by parameter-coordinate interleaving.
+
+\paragraph{A conditional critic that learns faster than SGD noise}
+The conditional estimator can improve cumulatively from historical exact observations, while ordinary minibatch noise remains O(1) per step.
+
+
+\section{CAT Overview}
+\statusspecification
+
+CAT analyses one completed stochastic-gradient estimator through three complementary approaches.
+The primary stochastic approach uses the conditional mean $\overline g_{\mathrm{CAT},D}^t$, bias $b_{\mathrm{CAT}}^t$, and variance $V_{\mathrm{CAT}}^t$.
+The pathwise population-gradient approach uses $e_{\mathrm{pop}}^t$ and $\operatorname{MSE}_{\mathrm{pop}}^t$.
+The reconstruction approach uses $e_{\mathrm{rec}}^t$, $\operatorname{MSE}_{\mathrm{rec}}^t$, and the componentwise bound $\mathbb E\!\left[\operatorname{MSE}_{\mathrm{rec}}^t\right]$.
+
+The primary one-step result is Theorem~\ref{theorem:stochastic_cat_one_step}:
+\[
+\begin{split}
+    \mathbb E\!\left[
+        \mathcal L(\theta^{t+1})
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \le{}&
+    \mathcal L(\theta^t)
+    -
+    \eta_t\langle \nabla_D\mathcal L(\theta^t),\overline g_{\mathrm{CAT},D}^t\rangle
+    \\
+    &+
+    \frac{L\eta_t^2}{2}
+    \left(
+        \|\overline g_{\mathrm{CAT},D}^t\|_2^2
+        +
+        V_{\mathrm{CAT}}^t
+    \right).
+\end{split}
+\]
+Mean alignment controls the expected first-order decrease.
+The conditional second moment controls stochastic forcing.
+Theorem~\ref{theorem:stochastic_cat_global_smooth} converts these controls into smooth objective stationarity.
+Theorem~\ref{theorem:stochastic_cat_global_pl} converts them into an expected PL function-gap recursion.
+Corollary~\ref{cor:stochastic_cat_parameter_distance} gives parameter distance only under Assumption~\ref{assump:strong_convexity}.
+
+For exact conditional-mean CAT, Theorem~\ref{theorem:cat_rao_blackwell} gives
+\[
+    b_{\mathrm{CAT}}^t=0,
+    \qquad
+    V_{\mathrm{CAT}}^t
+    =
+    V_{\mathrm{SGD}}^t
+    -
+    \mathcal V_{\mathrm{res}}^t(A^t).
+\]
+Corollary~\ref{cor:exact_cat_vs_sgd} compares exact CAT with matched SGD at the same iterate, stochastic-gradient law, and step size.
+It does not compare CAT with deterministic gradient descent or establish systems savings.
+
+The pathwise residual is
+\[
+    e_{\mathrm{pop}}^t
+    =
+    \widetilde g_D^t-\nabla_D\mathcal L(\theta^t).
+\]
+Proposition~\ref{theorem:one_step_convergance} provides the conservative realised one-step bound.
+Corollaries~\ref{theorem:global_smooth_cat} and~\ref{theorem:global_pl_cat} give its smooth and PL consequences.
+These results do not automatically exploit cancellation of conditionally mean-zero noise.
+
+The reconstruction residual is
+\[
+    e_{\mathrm{rec}}^t
+    =
+    \widetilde g_D^t-g_D^t.
+\]
+Proposition~\ref{theorem:general_error_decomp} bounds its MSE through conditional residual, observation, misspecification, finite-fit or plug-in, and Monte Carlo terms.
+The resulting bound is $\mathbb E\!\left[\operatorname{MSE}_{\mathrm{rec}}^t\right]$ from Equation~\ref{eq:error_decomp_main}.
+Proposition~\ref{prop:reconstruction_population_bridge} connects reconstruction to population-gradient analysis through
+\[
+    \widetilde G_D^t-\nabla_D\mathcal L(\theta^t)
+    =
+    \left(\widetilde G_D^t-G_D^t\right)
+    +
+    \left(G_D^t-\nabla_D\mathcal L(\theta^t)\right).
+\]
+The stochastic-gradient noise and its cross term must remain unless an additional argument removes them.
+
+Equation~\ref{eq:cat_master_equation} is the synthesis point for selectors, estimators, and distributional models.
+Selectors change the observed information and therefore the mean alignment and residual variance.
+Estimators change conditional bias, fitting error, and variance.
+Distributional sections provide exact values or bounds for these quantities and inherit the generic optimisation results by substitution.
+Resource savings remain a separate systems and experimental conclusion.

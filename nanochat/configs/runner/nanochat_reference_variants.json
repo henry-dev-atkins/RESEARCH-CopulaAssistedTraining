@@ -1,0 +1,70 @@
+{
+  "defaults": {
+    "method": "dense",
+    "optimizer": "muon",
+    "optimizer_profile": "nanochat_reference",
+    "learning_rate": 0.02,
+    "aux_learning_rate": 0.0003,
+    "embedding_learning_rate": 0.3,
+    "unembedding_learning_rate": 0.008,
+    "scalar_learning_rate": 0.5,
+    "weight_decay": 0.28,
+    "muon_momentum": 0.97,
+    "muon_beta2": 0.9,
+    "muon_momentum_start": 0.85,
+    "muon_momentum_final": 0.9,
+    "muon_momentum_warmup_steps": 400,
+    "lr_schedule": "nanochat_reference",
+    "lr_warmup_steps": 40,
+    "lr_warmdown_fraction": 0.65,
+    "final_lr_fraction": 0.05,
+    "weight_decay_schedule": "cosine",
+    "warmup_steps": 32,
+    "refresh_interval": 32,
+    "selector": "cyclic",
+    "rank": 4,
+    "cat_beta": 0.95,
+    "cat_ridge": 0.05,
+    "factor_dtype": "bfloat16",
+    "cat_domain": "eligible",
+    "cat_closure": "matrix",
+    "skip_inactive_layers": false,
+    "update_inactive": true,
+    "eval_every": 50,
+    "eval_batches": 16,
+    "log_every": 10,
+    "save_every": 0,
+    "save_checkpoints": false,
+    "verify_data": true
+  },
+  "variants": [
+    {
+      "id": "reference_dense_muon",
+      "overrides": {
+        "method": "dense",
+        "active_fraction": 1.0
+      }
+    },
+    {
+      "id": "reference_cat_a0p05",
+      "overrides": {
+        "method": "cat",
+        "active_fraction": 0.05
+      }
+    },
+    {
+      "id": "reference_cat_a0p10",
+      "overrides": {
+        "method": "cat",
+        "active_fraction": 0.1
+      }
+    },
+    {
+      "id": "reference_cat_a0p25",
+      "overrides": {
+        "method": "cat",
+        "active_fraction": 0.25
+      }
+    }
+  ]
+}

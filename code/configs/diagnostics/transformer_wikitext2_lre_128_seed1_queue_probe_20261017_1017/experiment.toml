@@ -1,0 +1,8 @@
+extends = ["../../diagnostics/transformer_wikitext2_lre_128_data320_current/experiment.toml"]
+
+[experiment]
+name = "transformer_wikitext2_lre_128_seed1_queue_probe_20261017_1017"
+seed = 1
+
+[data]
+num_workers = 0

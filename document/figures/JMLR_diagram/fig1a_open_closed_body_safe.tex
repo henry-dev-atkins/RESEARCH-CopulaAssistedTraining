@@ -1,0 +1,74 @@
+% Revised fig1a_open_closed_body_safe.tex
+\begingroup
+\definecolor{AtGreen}{RGB}{0,150,35}
+\definecolor{SoftGreen}{RGB}{232,246,232}
+
+\tikzset{
+  neuron/.style={circle, draw=black, line width=0.7pt, minimum size=15mm, inner sep=0pt, font=\large},
+  activeNeuron/.style={circle, draw=AtGreen, fill=SoftGreen, line width=0.95pt, minimum size=15mm, inner sep=0pt, font=\large},
+  conn/.style={line width=0.7pt, black},
+  activeConn/.style={line width=0.95pt, AtGreen},
+  flow/.style={-Latex, line width=0.75pt, black},
+  wlab/.style={font=\normalsize, fill=white, inner sep=1pt, text=black},
+}
+
+\newcommand{\networkOpen}[2]{%
+\begin{scope}[shift={(#1,#2)}]
+  \node[neuron] (x2) at (0,1.55) {$x_2$};
+  \node[neuron] (x1) at (0,-1.55) {$x_1$};
+  \node[neuron] (b3) at (2.65,2.20) {$+\,b^{(1)}_3$};
+  \node[activeNeuron] (b2) at (2.65,0) {$+\,b^{(1)}_2$};
+  \node[neuron] (b1) at (2.65,-2.20) {$+\,b^{(1)}_1$};
+  \node[neuron] (y) at (5.10,0) {$+\,b^{(2)}_1$};
+
+  \draw[conn] (x2)--(b3); \draw[conn] (x2)--(b1);
+  \draw[conn] (x1)--(b3); \draw[conn] (x1)--(b1);
+  \draw[activeConn] (x2)--(b2); \draw[activeConn] (x1)--(b2);
+  \draw[conn] (b3)--(y); \draw[conn] (b1)--(y);
+  \draw[activeConn] (b2)--(y);
+
+  \node[wlab, rotate=-26] at (1.18,0.88) {$w^{(1)}_{2,2}$};
+  \node[wlab, rotate=26] at (1.18,-0.88) {$w^{(1)}_{1,2}$};
+  \node[wlab] at (3.88,-0.42) {$w^{(2)}_{1,2}$};
+
+  \node[font=\Large, text=AtGreen] at (2.65,-3.25) {$A^t$};
+\end{scope}}
+
+\newcommand{\networkClosed}[2]{%
+\begin{scope}[shift={(#1,#2)}]
+  \node[neuron] (x2) at (0,1.55) {$x_2$};
+  \node[neuron] (x1) at (0,-1.55) {$x_1$};
+  \node[neuron] (b3) at (2.65,2.20) {$+\,b^{(1)}_3$};
+  \node[activeNeuron] (b2) at (2.65,0) {$+\,b^{(1)}_2$};
+  \node[neuron] (b1) at (2.65,-2.20) {$+\,b^{(1)}_1$};
+  \node[activeNeuron] (y) at (5.10,0) {$+\,b^{(2)}_1$};
+
+  \draw[conn] (x2)--(b3); \draw[conn] (x2)--(b1);
+  \draw[conn] (x1)--(b3); \draw[conn] (x1)--(b1);
+  \draw[activeConn] (x2)--(b2); \draw[activeConn] (x1)--(b2);
+  \draw[conn] (b3)--(y); \draw[conn] (b1)--(y);
+  \draw[activeConn] (b2)--(y);
+
+  \node[wlab, rotate=-26] at (1.18,0.88) {$w^{(1)}_{2,2}$};
+  \node[wlab, rotate=26] at (1.18,-0.88) {$w^{(1)}_{1,2}$};
+  \node[wlab] at (3.88,-0.42) {$w^{(2)}_{1,2}$};
+
+  \node[font=\Large, text=AtGreen] at (2.65,-3.25) {$A^t$};
+\end{scope}}
+
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[font=\large] at (1.05,4.15) {upstream};
+  \draw[flow] (2.10,4.15)--(4.15,4.15);
+  \node[font=\large] at (5.25,4.15) {downstream};
+
+  \node[font=\large] at (8.85,4.15) {upstream};
+  \draw[flow] (9.90,4.15)--(11.95,4.15);
+  \node[font=\large] at (13.05,4.15) {downstream};
+
+  \networkOpen{0.05}{0.55}
+  \networkClosed{7.85}{0.55}
+
+  \node[font=\Large] at (2.8,-4.0) {open};
+  \node[font=\Large] at (10.6,-4.0) {closed};
+\end{tikzpicture}
+\endgroup

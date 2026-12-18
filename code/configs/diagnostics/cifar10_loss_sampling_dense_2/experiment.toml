@@ -1,0 +1,12 @@
+extends = ["../../test-suite/cifar10_loss_sampling/baseline_torch/experiment.toml"]
+
+[experiment]
+name = "cifar10_loss_sampling_dense_2"
+
+[data.subset]
+train_examples = 1536
+val_examples = 256
+selection = "first_after_seeded_shuffle"
+
+[training]
+max_steps = 2

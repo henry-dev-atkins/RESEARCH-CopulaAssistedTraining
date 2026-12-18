@@ -1,0 +1,22 @@
+extends = ["../../test-suite/federated_cifar10_resnet18/reference_condition/experiment.toml"]
+
+[experiment]
+name = "federated_runtime_144_mixed_current_20261015"
+
+[CAT]
+active_ratio = 0.1
+closure = "None"
+compute_level = "dense"
+enabled = true
+warmup_steps = 32
+
+[data]
+num_workers = 0
+
+[data.subset]
+selection = "first_after_seeded_shuffle"
+train_examples = 18432
+val_examples = 128
+
+[training]
+max_steps = 144

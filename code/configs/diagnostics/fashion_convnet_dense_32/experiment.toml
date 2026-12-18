@@ -1,0 +1,15 @@
+extends = ["../../test-suite/fashion_convnet/baseline_torch/experiment.toml"]
+
+[experiment]
+name = "fashion_convnet_dense_32"
+
+[data.subset]
+selection = "first_after_seeded_shuffle"
+train_examples = 8192
+val_examples = 512
+
+[training]
+max_steps = 32
+
+[training.precision]
+policy = "fp32"

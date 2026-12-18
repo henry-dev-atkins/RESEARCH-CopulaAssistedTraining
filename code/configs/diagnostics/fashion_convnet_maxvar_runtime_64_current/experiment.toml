@@ -1,0 +1,7 @@
+extends = ["../../paper-suite/fashion_convnet/cat_ar0p1_lre_max_var_gradient_cpp/seed0/experiment.toml"]
+
+[experiment]
+name = "fashion_convnet_maxvar_runtime_64_current"
+
+[training]
+max_steps = 64

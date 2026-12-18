@@ -1,0 +1,117 @@
+% fig1b_architecture_selection_body_safe.tex -- v8 compatibility-safe
+\begingroup
+\providecolor{CATgreen}{RGB}{0,150,35}
+\providecolor{CATsoftgreen}{RGB}{232,246,232}
+\providecolor{CATgray}{RGB}{160,160,160}
+\providecolor{CATsoftgray}{RGB}{246,246,246}
+
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex,line cap=round,line join=round]
+\path[use as bounding box] (-0.4,-3.0) rectangle (20.7,3.45);
+\tikzset{n/.style={circle,draw=black,line width=0.55pt,minimum size=6mm,inner sep=0pt,font=\scriptsize},
+         a/.style={circle,draw=CATgreen,fill=CATsoftgreen,line width=0.75pt,minimum size=6mm,inner sep=0pt},
+         gedge/.style={CATgreen,line width=0.62pt},
+         bedge/.style={black,line width=0.42pt},
+         gedgearr/.style={-Latex,CATgreen,line width=0.62pt},
+         gedgedash/.style={-Latex,CATgray,dashed,line width=0.40pt}}
+
+\node[font=\large\bfseries] at (2.5,3.10) {Experts};
+\node[font=\large\bfseries] at (9.1,3.10) {Layer-wise};
+\node[font=\large\bfseries] at (16.9,3.10) {Conv block};
+
+% Experts
+\begin{scope}[shift={(0,0)}]
+  \foreach \i/\y in {1/1.10,2/0,3/-1.10}{\node[n] (x\i) at (0.40,\y) {$x_\i$};}
+  \node[n] (g) at (1.60,0) {$g$};
+  \node[n] (y) at (5.05,0) {$y$};
+  \foreach \i in {1,2,3}{\draw[-Latex,line width=0.42pt] (x\i)--(g);}  
+  \foreach \idx/\cy/\sel in {1/1.55/1,2/0.55/0,3/-0.45/1,4/-1.45/0}{
+    \ifnum\sel=1
+      \draw[draw=CATgreen,fill=CATsoftgreen,line width=0.72pt,rounded corners=2pt] (2.48,\cy-0.36) rectangle (3.62,\cy+0.36);
+      \foreach \yy in {\cy+0.17,\cy,\cy-0.17}{\node[circle,draw=CATgreen,line width=0.42pt,minimum size=2.5mm,inner sep=0pt] at (2.72,\yy) {};}
+      \foreach \yy in {\cy+0.15,\cy-0.15}{\node[circle,draw=CATgreen,line width=0.42pt,minimum size=2.5mm,inner sep=0pt] at (3.35,\yy) {};}
+      \foreach \a in {\cy+0.17,\cy,\cy-0.17}{\foreach \b in {\cy+0.15,\cy-0.15}{\draw[CATgreen,line width=0.28pt] (2.72,\a)--(3.35,\b);}}
+    \else
+      \draw[draw=CATgray,fill=CATsoftgray,line width=0.48pt,rounded corners=2pt] (2.48,\cy-0.36) rectangle (3.62,\cy+0.36);
+      \foreach \yy in {\cy+0.17,\cy,\cy-0.17}{\node[circle,draw=CATgray!70,line width=0.38pt,minimum size=2.5mm,inner sep=0pt] at (2.72,\yy) {};}
+      \foreach \yy in {\cy+0.15,\cy-0.15}{\node[circle,draw=CATgray!70,line width=0.38pt,minimum size=2.5mm,inner sep=0pt] at (3.35,\yy) {};}
+      \foreach \a in {\cy+0.17,\cy,\cy-0.17}{\foreach \b in {\cy+0.15,\cy-0.15}{\draw[CATgray!55,line width=0.22pt] (2.72,\a)--(3.35,\b);}}
+    \fi }
+  \draw[gedgearr] (g)--(2.48,1.55); \draw[gedgearr] (g)--(2.48,-0.45);
+  \draw[gedgedash] (g)--(2.48,0.55); \draw[gedgedash] (g)--(2.48,-1.45);
+  \draw[gedgearr] (3.62,1.55)--(y); \draw[gedgearr] (3.62,-0.45)--(y);
+  \draw[gedgedash] (3.62,0.55)--(y); \draw[gedgedash] (3.62,-1.45)--(y);
+  \node[font=\large,text=CATgreen] at (3.05,-2.55) {$A^t$};
+\end{scope}
+
+% Layer-wise
+\begin{scope}[shift={(6.35,0)}]
+  \foreach \i/\y in {1/1.05,2/0,3/-1.05}{\node[n] (x\i) at (0,\y) {$x_\i$};}
+  \foreach \j/\y in {1/1.40,2/0.47,3/-0.47,4/-1.40}{
+    \node[n] (hA\j) at (1.70,\y) {};
+    \node[n] (hB\j) at (3.35,\y) {};
+    \node[n] (hC\j) at (5.00,\y) {};
+  }
+  \foreach \k/\y in {1/0.55,2/-0.55}{\node[n] (yy\k) at (6.55,\y) {$y_\k$};}
+  \foreach \i in {1,2,3}{\foreach \j in {1,2,3,4}{\draw[bedge] (x\i)--(hA\j);}}
+  \foreach \j in {1,2,3,4}{\foreach \k in {1,2,3,4}{\draw[gedge] (hA\j)--(hB\k);}}
+  \foreach \j in {1,2,3,4}{\foreach \k in {1,2,3,4}{\draw[bedge] (hB\j)--(hC\k);}}
+  \foreach \j in {1,2,3,4}{\foreach \k in {1,2}{\draw[bedge] (hC\j)--(yy\k);}}
+  \draw[CATgreen,dashed,line width=0.58pt,rounded corners=2pt] (1.34,-1.82) rectangle (3.71,1.82);
+  \node[font=\large,text=CATgreen] at (2.55,-2.55) {$A^t$};
+\end{scope}
+
+% Conv block -- sparse path only
+\begin{scope}[shift={(14.05,-0.05)}]
+  % input map
+  \draw[line width=0.55pt] (0,-0.38) rectangle (0.26,0.48);
+  \draw[line width=0.55pt] (0.26,0.48)--(0.43,0.62)--(0.17,0.62)--(0,0.48);
+  \draw[line width=0.55pt] (0.26,-0.38)--(0.43,-0.24)--(0.43,0.62);
+  \node[font=\large] at (0.13,-1.18) {$X$};
+
+  % first bank inactive filters
+  \foreach \x in {1.20,1.78}{
+    \draw[CATgray,line width=0.50pt] (\x,-0.20) rectangle ++(0.16,0.62);
+    \draw[CATgray,line width=0.50pt] (\x+0.16,0.42)--(\x+0.28,0.53)--(\x+0.12,0.53)--(\x,0.42);
+    \draw[CATgray,line width=0.50pt] (\x+0.16,-0.20)--(\x+0.28,-0.09)--(\x+0.28,0.53);
+  }
+  % first bank selected
+  \draw[CATgreen,line width=0.72pt] (1.49,-0.22) rectangle ++(0.16,0.66);
+  \draw[CATgreen,line width=0.72pt] (1.65,0.44)--(1.77,0.56)--(1.61,0.56)--(1.49,0.44);
+  \draw[CATgreen,line width=0.72pt] (1.65,-0.22)--(1.77,-0.10)--(1.77,0.56);
+  \draw[CATgreen,dashed,line width=0.62pt,rounded corners=2pt] (1.43,-0.34) rectangle (1.83,0.60);
+  \node[font=\scriptsize,text=CATgreen] at (1.57,-0.60) {$W_1$};
+
+  % architectural data flow into the filter bank (black); green indicates selected filters only
+  \draw[-Latex,line width=0.50pt] (0.43,0.10)--(1.16,0.10);
+  % selected W1 output to selected W2 input
+  \draw[-Latex,CATgreen,line width=0.64pt] (1.77,0.10)--(3.30,0.10);
+
+  % second bank inactive filters
+  \foreach \x in {3.05,3.63}{
+    \draw[CATgray,line width=0.50pt] (\x,-0.20) rectangle ++(0.16,0.62);
+    \draw[CATgray,line width=0.50pt] (\x+0.16,0.42)--(\x+0.28,0.53)--(\x+0.12,0.53)--(\x,0.42);
+    \draw[CATgray,line width=0.50pt] (\x+0.16,-0.20)--(\x+0.28,-0.09)--(\x+0.28,0.53);
+  }
+  % second bank selected
+  \draw[CATgreen,line width=0.72pt] (3.34,-0.22) rectangle ++(0.16,0.66);
+  \draw[CATgreen,line width=0.72pt] (3.50,0.44)--(3.62,0.56)--(3.46,0.56)--(3.34,0.44);
+  \draw[CATgreen,line width=0.72pt] (3.50,-0.22)--(3.62,-0.10)--(3.62,0.56);
+  \draw[CATgreen,dashed,line width=0.62pt,rounded corners=2pt] (3.28,-0.34) rectangle (3.68,0.60);
+  \node[font=\scriptsize,text=CATgreen] at (3.42,-0.60) {$W_2$};
+
+  % selected W2 output into the residual addition; skip path is architectural flow, not a selected parameter bank
+  \draw[-Latex,CATgreen,line width=0.64pt] (3.62,0.10)--(4.36,0.10);
+  \draw[line width=0.50pt] (0.43,-0.70)--(4.62,-0.70)--(4.62,-0.05);
+  \node[circle,draw=black,line width=0.64pt,minimum size=7mm,inner sep=0pt] (plus) at (4.80,-0.05) {$+$};
+  \draw[-Latex,CATgreen,line width=0.64pt] (4.36,0.10)--(plus);
+  \draw[-Latex,line width=0.64pt] (plus)--(5.34,-0.05);
+
+  % output map
+  \draw[line width=0.55pt] (5.42,-0.38) rectangle (5.68,0.48);
+  \draw[line width=0.55pt] (5.68,0.48)--(5.85,0.62)--(5.59,0.62)--(5.42,0.48);
+  \draw[line width=0.55pt] (5.68,-0.38)--(5.85,-0.24)--(5.85,0.62);
+  \node[font=\large] at (5.55,-1.18) {$Y$};
+  \node[font=\large,text=CATgreen] at (2.85,-2.55) {$A^t$};
+\end{scope}
+\end{tikzpicture}
+\endgroup

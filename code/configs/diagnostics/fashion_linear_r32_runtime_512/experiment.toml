@@ -1,0 +1,8 @@
+extends = ["../../paper-suite/fashion_linear/cat_ar0p1_lre_r32_random_gradient_cpp/seed0/experiment.toml"]
+
+[experiment]
+name = "fashion_linear_r32_runtime_512_current"
+
+[training]
+max_steps = 512
+validation_max_batches = 2

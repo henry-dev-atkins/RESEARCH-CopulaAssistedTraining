@@ -1,0 +1,67 @@
+[CAT]
+active_ratio = 1.0
+closure = "gradient"
+compute_level = "cpp_kernel"
+enabled = true
+warmup_steps = 0
+
+[CAT.estimator]
+name = "zero"
+
+[CAT.selector]
+name = "random_sparse_architectural"
+unit = "resnet_natural_component"
+
+[data]
+batch_size = 512
+dataset = "CIFAR10"
+eval_batch_size = 512
+num_workers = 4
+pin_memory = true
+prepared_manifest = "data/manifest.json"
+root = "data"
+
+[data.subset]
+train_examples = 2048
+val_examples = 512
+selection = "first_after_seeded_shuffle"
+
+[experiment]
+device = "cuda"
+name = "cifar10_resnet18_all_active_zero_practical_cat_20261016_224511_standalone"
+seed = 0
+
+[model]
+activation = "relu"
+bias = true
+hidden_dims = [64, 128, 256, 512]
+input_dim = 3072
+name = "cifar_resnet18"
+output_dim = 10
+
+[optimizer]
+grad_clip_norm = 0.0
+learning_rate = 0.1
+rule = "sgd"
+weight_decay = 0.0
+grad_clip_scope = "none"
+weight_decay_mode = "none"
+weight_decay_scope = "none"
+
+[training]
+allow_tf32 = false
+deterministic_algorithms = false
+epochs = 100
+loss = "cross_entropy"
+max_steps = 4
+validation_max_batches = 2
+
+[optimizer.lr_schedule]
+kind = "constant"
+
+[training.precision]
+policy = "fp32"
+
+[use_case]
+name = "cifar10_resnet18"
+protocol_id = "cifar10_resnet18"

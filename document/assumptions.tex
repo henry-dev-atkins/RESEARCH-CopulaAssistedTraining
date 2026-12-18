@@ -1,0 +1,803 @@
+% ============================================================================
+% REVISED ASSUMPTIONS
+% ============================================================================
+% Labels are preserved so that existing \ref{assump:...} references continue
+% to work.  The substantive edits are:
+%   - consistent use of F_D^t and F_{\mathrm{obs}}^t;
+%   - explicit nesting and previsibility of the observed filtration;
+%   - the exact conditional independence required for Monte Carlo cross terms;
+%   - finite second moments separated from the Gaussian special case;
+%   - g^t_{\mathrm{model}} used for the pseudo-true model-class target;
+%   - step-size notation made compatible with both \eta_t and \eta^t.
+% ============================================================================
+
+\section{Assumptions}
+\statusspecification
+The assumptions below form a registry.
+They are invoked per result and are not asserted simultaneously.
+Each theorem, proposition, corollary, or estimator-specific result must cite the subset it uses.
+Distribution-specific and estimator-specific assumptions apply only in their named regimes.
+
+
+\begin{assumption}[Smoothness / optional PL]
+\label{assump:smoothness}%\label{assump:A1}
+The population loss
+\[
+    \mathcal L:\mathbb R^d\to\mathbb R
+\]
+is $L$-smooth:
+\[
+    \|\nabla\mathcal L(\theta')-\nabla\mathcal L(\theta)\|_2
+    \le
+    L\|\theta'-\theta\|_2
+\]
+for all $\theta,\theta'\in\mathbb R^d$.
+The objective is bounded below by $\mathcal L_\star> -\infty$.
+
+When invoked, $\mathcal L$ also satisfies the Polyak--Lojasiewicz inequality with constant $\mu>0$:
+\[
+    \|\nabla\mathcal L(\theta)\|_2^2
+    \ge
+    2\mu\bigl(\mathcal L(\theta)-\mathcal L_\star\bigr).
+\]
+\end{assumption}
+
+
+\begin{assumption}[Step size control]
+\label{assump:control_step_size}%\label{assump:A2}
+Gradient steps use either a constant step size
+\[
+    0<\eta\le\frac1L,
+\]
+or a diminishing sequence $(\eta_t)_{t\ge0}$ satisfying
+\[
+    0<\eta_t\le\frac1L,
+    \qquad
+    \eta_t\to0,
+    \qquad
+    \sum_{t=0}^{\infty}\eta_t=\infty,
+    \qquad
+    \sum_{t=0}^{\infty}\eta_t^2<\infty,
+\]
+when a diminishing-step stochastic-approximation result invokes this regime.
+Constant-step finite-horizon and neighbourhood results use only the constant-step condition specified above.
+
+Sections using superscript step notation may write the same quantity as $\eta^t$.
+\end{assumption}
+
+
+\begin{assumption}[Heavy-tailed moment control]
+\label{assump:heavy_tailed}%\label{assump:A3}
+Let $(F_D^t)_{t\ge0}$ be the complete filtration from Assumption~\ref{assump:filter}.
+Let $\mathcal B_t$ denote the current sampled example or minibatch.
+Write
+\[
+    G^t
+    =
+    \nabla\ell(\theta^t;\mathcal B_t),
+\]
+\[
+    \mathbb E\!\left[
+        G^t
+        \,\middle|\,
+        F_D^{t-1}
+    \right]
+    =
+    \nabla_D\mathcal L(\theta^t),
+\]
+and
+\[
+    Z^t
+    :=
+    G^t-\nabla_D\mathcal L(\theta^t).
+\]
+Assume $(Z^t)$ is a vector martingale-difference sequence:
+\[
+    \mathbb E\!\left[
+        Z^t
+        \,\middle|\,
+        F_D^{t-1}
+    \right]
+    =
+    0.
+\]
+Assume, for some $\kappa\in(0,2]$,
+\[
+    \sup_t
+    \mathbb E\|Z^t\|_2^{2+\kappa}
+    <
+    \infty.
+\]
+The choice $\kappa=2$ gives the fourth-moment condition used for root-$t$ covariance concentration.
+\end{assumption}
+
+
+\begin{assumption}[Multivariate-normal and Gaussian-copula regimes]
+\label{assump:gaussian_copula}%\label{assump:A4}
+At iteration $t$, the workbook may invoke one of two distinct regimes.
+
+\emph{Multivariate-normal regime:}
+\[
+    G_D^t\mid F_D^{t-1}
+    \sim
+    \mathcal N(\mu_D^t,\Sigma^t),
+\]
+with the relevant active covariance block uniformly positive definite:
+\[
+    \lambda_{\min}(\Sigma^t_{A^tA^t})\ge\lambda_0>0.
+\]
+In this regime, the standard Gaussian conditional-mean and conditional-covariance formulas are exact in the original gradient coordinates.
+
+\emph{Gaussian-copula regime:} the probability-scale variables have a Gaussian copula with correlation matrix $R^t$, continuous marginals $F_i^t$, and uniformly positive-definite active correlation block. Gaussian conditioning is exact in the latent Gaussian scale. Returning to arbitrary original-space marginals requires the corresponding inverse marginal transforms and, for conditional means, integration or Monte Carlo evaluation. The ordinary covariance formula is not asserted to be the exact original-space conditional mean outside the multivariate-normal regime.
+\end{assumption}
+
+
+\begin{assumption}[Lipschitz location/scale and controlled iterate motion]
+\label{assump:Lipschitz}%\label{assump:A6}
+The location $\mu(\theta)\in\mathbb R^d$ and marginal scales $\sigma_i(\theta)$ satisfy
+\[
+    |\sigma_i(\theta')-\sigma_i(\theta)|
+    \le
+    L_\sigma\|\theta'-\theta\|_2,
+\]
+\[
+    \sigma_{\max}:=\sup_{\theta,i}\sigma_i(\theta)<\infty,
+    \qquad
+    \|\mu(\theta')-\mu(\theta)\|_2
+    \le
+    L_\mu\|\theta'-\theta\|_2.
+\]
+Let
+\[
+    \Delta_\theta^t:=\|\theta^t-\theta^{t-1}\|_2.
+\]
+When average local-drift control is invoked, assume
+\[
+    \frac1t\sum_{s=1}^t\Delta_\theta^s\to0.
+\]
+This implies small average one-step motion.
+It does not by itself imply convergence to a fixed covariance target.
+When convergence of the iterate or a continuous covariance target is required, invoke the stronger summable-motion condition
+\[
+    \sum_{s=1}^{\infty}\Delta_\theta^s<\infty.
+\]
+All covariance-drift statements name the matrix norm and the randomness with respect to which any expectation is taken.
+\end{assumption}
+
+
+\begin{assumption}[Finite second moments / best linear predictor when invoked]
+\label{assump:best_linear_predictor}%\label{assump:A7}
+The random gradient has finite second moments:
+\[
+    \mathbb E\|G_D^t\|_2^2<\infty
+\]
+for every iteration $t$.
+Consequently, the conditional expectations and conditional variances used by CAT are well defined in $L^2$.
+
+For a general joint law, the covariance-based linear formula denotes the best linear predictor.
+It equals the exact conditional mean in the multivariate-normal regime of Assumption~\ref{assump:gaussian_copula}.
+Gaussian-copula models with arbitrary marginals require latent-scale transformation and original-scale integration or Monte Carlo evaluation.
+\end{assumption}
+
+
+\begin{assumption}[Monte Carlo independence and i.i.d. sampling]
+\label{assump:monte_carlo_iid}%\label{assump:A8}
+Suppose CAT evaluates the fitted conditional gradient using $n_t$ conditional draws
+\[
+    G^{t,(1)}_{S^t},
+    \ldots,
+    G^{t,(n_t)}_{S^t}.
+\]
+Conditional on
+\[
+    F_{\mathrm{obs}}^{t-1},
+    \qquad
+    G^t_{A^t},
+    \qquad
+    \widehat P_t,
+\]
+the draws are i.i.d. from
+\[
+    \widehat P_t\!\left(
+        G^t_{S^t}
+        \,\middle|\,
+        G^t_{A^t}
+    \right).
+\]
+They satisfy
+\[
+    \mathbb E\!\left[
+        G^{t,(j)}_{S^t}
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1},
+        G^t_{A^t},
+        \widehat P_t
+    \right]
+    =
+    \widehat g^t_{S^t\mid A^t}(G^t_{A^t}).
+\]
+
+The draws use fresh algorithmic randomness and, conditional on
+\[
+    F_{\mathrm{obs}}^{t-1},
+    \qquad
+    G^t_{A^t},
+    \qquad
+    \widehat P_t,
+\]
+are independent of the current realised inactive gradient $G^t_{S^t}$ and of the data used to fit $\widehat P_t$.
+
+Therefore, for
+\[
+    \widehat g^t_{S^t}
+    :=
+    \frac1{n_t}
+    \sum_{j=1}^{n_t}
+    G^{t,(j)}_{S^t},
+\]
+the conditional sampling variance is
+\[
+\begin{split}
+    &\operatorname{Var}\!\left(
+        \widehat g^t_{S^t}
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1},
+        G^t_{A^t},
+        \widehat P_t
+    \right)
+    \\
+    &\qquad=
+    \frac1{n_t}
+    \operatorname{Var}_{\widehat P_t}\!\left(
+        G^t_{S^t}
+        \,\middle|\,
+        G^t_{A^t}
+    \right).
+\end{split}
+\]
+\end{assumption}
+
+
+\begin{assumption}[Fixed-target covariance averaging when invoked]
+\label{assump:conditional_cov_stable}%\label{assump:A9}
+Let
+\[
+    \Sigma^t
+    :=
+    \mathbb E\!\left[Z^t{Z^t}^{\top}\mid F_D^{t-1}\right].
+\]
+For results that explicitly study convergence to a fixed covariance target, assume there exists a positive-semidefinite matrix $\Sigma_\star$ and a deterministic sequence $R^t\downarrow0$ such that
+\[
+    \left\|
+        \frac1t\sum_{i=1}^t(\Sigma^i-\Sigma_\star)
+    \right\|_F
+    \le R^t,
+\]
+or the same relation holds in probability.
+This fixed-target assumption is separate from the local covariance-drift bounds used as tracking motivation.
+\end{assumption}
+
+
+\begin{assumption}[Bounded gradients for running moments]
+\label{assump:bound_grad_moments}%\label{assump:A15}
+Population gradients satisfy
+\[
+    \|\nabla_D\mathcal L(\theta^t)\|_2
+    \le
+    G_{\max}
+    <
+    \infty,
+\]
+when this boundedness is required to control running moment or covariance recursions.
+\end{assumption}
+
+
+\begin{assumption}[Full and observed filtrations; adaptivity]
+\label{assump:filter}%\label{assump:A16}
+Let $\omega_t$ collect the algorithmic randomness generated at iteration $t$.
+
+Define the complete filtration by
+\[
+    F_D^t
+    :=
+    \sigma\!\left(
+        \theta^0,
+        \mathcal B_1,\ldots,\mathcal B_t,
+        \omega_1,\ldots,\omega_t
+    \right).
+\]
+Equivalently, $F_D^t$ contains the complete gradient history
+\[
+    G_D^1,\ldots,G_D^t
+\]
+together with all algorithmic randomness revealed by the end of iteration $t$.
+
+Define the observed CAT filtration by
+\[
+    F_{\mathrm{obs}}^t
+    :=
+    \sigma\!\left(
+        \theta^0,
+        \{A^s,G^s_{A^s},\widehat g^s_{S^s},\omega_s\}_{s\le t}
+    \right).
+\]
+Thus $F_{\mathrm{obs}}^t$ contains the exact coordinates actually observed by CAT, the CAT estimates produced from those observations, and the algorithmic randomness retained by the implementation.
+
+Because every observed quantity is generated from the complete training history,
+\[
+    F_{\mathrm{obs}}^t
+    \subseteq
+    F_D^t
+\]
+for every $t$.
+
+Before the current stochastic gradient $G^t$ is observed, the iterate $\theta^t$, active/observed set $A^t$, inactive/unobserved set
+\[
+    S^t
+    =
+    D\setminus A^t,
+\]
+Monte Carlo budget $n_t$, fitted model $\widehat P_t$, and all estimator hyper-parameters are $F_{\mathrm{obs}}^{t-1}$-measurable.
+
+In particular, selection and estimation decisions do not use the current unobserved coordinates $G^t_{S^t}$.
+\end{assumption}
+
+\begin{assumption}[Strong convexity for parameter distance]
+\label{assump:strong_convexity}
+When a parameter-distance conclusion is invoked, $\mathcal L$ has a unique minimiser $\theta^\star$ and is $\mu_{\mathrm{sc}}$-strongly convex for some $\mu_{\mathrm{sc}}>0$:
+\[
+    \mathcal L(\theta')
+    \ge
+    \mathcal L(\theta)
+    +
+    \left\langle
+        \nabla\mathcal L(\theta),
+        \theta'-\theta
+    \right\rangle
+    +
+    \frac{\mu_{\mathrm{sc}}}{2}
+    \|\theta'-\theta\|_2^2
+\]
+for all $\theta,\theta'\in\mathbb R^d$.
+Consequently,
+\[
+    \mathcal L(\theta)-\mathcal L_\star
+    \ge
+    \frac{\mu_{\mathrm{sc}}}{2}
+    \|\theta-\theta^\star\|_2^2.
+\]
+This assumption is not required for smooth-objective stationarity or PL function-value convergence.
+\end{assumption}
+
+\subsection{Selector-specific assumptions}
+
+\begin{assumption}[Non-negative expected inactive alignment]
+\label{assump:nonnegative_inactive_alignment}
+Whenever a selector theorem invokes an active-only lower bound for the complete CAT alignment, assume that the estimated inactive update has non-negative expected alignment with the true inactive gradient:
+\[
+    \mathbb E_{A^t}\!\left[
+        \frac{
+            \left\langle
+                \nabla_{S^t}\mathcal L(\theta^t),
+                \widehat g^t_{S^t}
+            \right\rangle
+        }{
+            \|\nabla_D\mathcal L(\theta^t)\|_2^2
+        }
+    \right]
+    \ge 0.
+\]
+Here \(\mathbb E_{A^t}\) averages only over selector randomisation, with the pre-step iterate and fitted estimator held fixed.
+When \(\|\nabla_D\mathcal L(\theta^t)\|_2=0\), the displayed ratio is defined as zero.
+This is an explicit sufficient assumption for the affected selector rates.
+It is not claimed to follow from the selector alone.
+\end{assumption}
+
+
+\begin{assumption}[Asymptotic linearity]
+\label{assump:asymptotic_linearity}%\label{assump:A18}
+For each $g_{A^t}$, let
+\[
+    g^t_{\mathrm{model}}(g_{A^t})
+\]
+denote the pseudo-true conditional gradient induced by the chosen fitted model class for the observable conditional-gradient target.
+
+Assume
+\[
+\begin{split}
+    &\widehat g^t_{S^t\mid A^t}(g_{A^t})
+    -
+    g^t_{\mathrm{model}}(g_{A^t})
+    \\
+    &\qquad=
+    \frac1t
+    \sum_{s=1}^t
+    \Psi_s(g_{A^t})
+    +
+    r^t(g_{A^t}),
+\end{split}
+\]
+where
+\[
+    \mathbb E\!\left[
+        \Psi_s(g_{A^t})
+        \,\middle|\,
+        F_{\mathrm{obs}}^{s-1}
+    \right]
+    =
+    0,
+\]
+\[
+    \sup_{s,t}
+    \mathbb E\!\left[
+        |\Psi_s(G^t_{A^t})|^2
+    \right]
+    <
+    \infty,
+\]
+and
+\[
+    \mathbb E\!\left[
+        |r^t(G^t_{A^t})|^2
+    \right]
+    =
+    o(t^{-1}).
+\]
+This representation records the estimator-specific linearisation when it is available.
+The generic CAT theory carries $\varepsilon_{\mathrm{est}}(t,A^t,S^t)$ symbolically.
+A concrete rate is introduced only by a separately stated estimator-specific result with valid adaptivity and effective-sample-size conditions.
+\end{assumption}
+
+
+\begin{assumption}[Location--scale margins over a stationary copula]
+\label{assump:margins_stationary_copula}%\label{assump:A19}
+There is a sequence of standardised draws $Z^t=(Z_1^t,\ldots,Z_d^t)$ such that, conditional on $F_D^{t-1}$,
+\[
+    \mathbb E[Z^t\mid F_D^{t-1}]=0,
+    \qquad
+    \operatorname{Corr}(Z^t\mid F_D^{t-1})=r,
+    \qquad
+    \operatorname{diag}(r)=\mathbf1_d,
+\]
+where the standardised conditional law, and hence its copula, is time invariant in the stationary-dependence special case.
+The stochastic gradient admits
+\[
+    G_D^t
+    =
+    \mu^t(\theta^t)+\sigma^t Z^t,
+    \qquad
+    \sigma^t:=\operatorname{diag}\!\left(\sigma_1(\theta^t),\ldots,\sigma_d(\theta^t)\right).
+\]
+The draws $Z^t$ need not be the same random variable across iterations.
+Each scale is $L_\sigma$-Lipschitz and uniformly bounded by $\sigma_{\max}$ as in Assumption~\ref{assump:Lipschitz}.
+\end{assumption}
+
+
+\begin{assumption}[A finite training regime]
+\label{assump:finite_training}%\label{assump:A20}
+A maximum training step
+\[
+    T
+    <
+    \infty
+\]
+exists whenever a proof requires finite summation bounds.
+\end{assumption}
+
+
+\subsection{Special Cases}
+
+\begin{assumption}[RFF target regularity]
+\label{assump:rff_target_rkhs}
+Let $m^t\in\{0,1\}^d$ be the active-coordinate mask and define the fixed-dimensional mask-aware input
+\[
+    X^t
+    :=
+    \bigl(m^t\odot G^t,\,m^t\bigr)
+    \in
+    \mathbb R^{2d},
+\]
+where unavailable coordinates in $m^t\odot G^t$ are zero only as an input encoding.
+The observable conditional-gradient target
+\[
+    x\longmapsto
+    \mathbb E\!\left[G^t\mid F_{\mathrm{obs}}^{t-1},X^t=x\right]
+\]
+lies in the vector-valued RKHS approximated by the random Fourier features, with uniformly bounded RKHS norm:
+\[
+    \sup_t
+    \left\|
+        \mathbb E\!\left[G^t\mid F_{\mathrm{obs}}^{t-1},X^t=\cdot\right]
+    \right\|_{\mathcal H}
+    \le
+    B_{\mathrm{RFF}}
+    <
+    \infty.
+\]
+This is the regularity condition used to obtain the random-feature approximation term in the RFF convergence theorem; the production update restricts the prediction to $S^t$ and restores the exact coordinates in $A^t$.
+\end{assumption}
+
+
+\begin{assumption}[RFF bounded feature map]
+\label{assump:rff_bounded_feature_map}
+For the random Fourier feature map $\phi(\cdot)$ used on the mask-aware input $X^t$,
+\[
+    \|\phi(x)\|_2
+    \le
+    1
+\]
+for all $x\in\mathbb R^{2d}$.
+\end{assumption}
+
+
+\begin{assumption}[RFF surrogate strong convexity]
+\label{assump:rff_strong_convexity}
+The surrogate regression loss in the $m_{\mathrm{RFF}}$-dimensional RFF space is $\mu_{\mathrm{RFF}}$-strongly convex for some $\mu_{\mathrm{RFF}}>0$.
+\end{assumption}
+
+\begin{assumption}[RFF bounded stochastic regression noise]
+\label{assump:rff_bounded_noise}
+Let $W_{\mathrm{RFF}}^\star$ denote the population minimiser of the RFF surrogate objective and define
+\[
+    \zeta^t
+    :=
+    \nabla_{W_{\mathrm{RFF}}}\ell_{\mathrm{RFF}}(W_{\mathrm{RFF}}^\star;G^t)
+    -
+    \nabla_{W_{\mathrm{RFF}}}\mathcal J_{\mathrm{RFF}}(W_{\mathrm{RFF}}^\star).
+\]
+Assume
+\[
+    \mathbb E\!\left[
+        \zeta^t
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    =
+    0,
+\]
+and
+\[
+    \sup_t
+    \mathbb E\|\zeta^t\|_2^2
+    \le
+    \sigma_{\mathrm{RFF}}^2
+    <
+    \infty.
+\]
+\end{assumption}
+
+
+\begin{assumption}[KRLS RKHS inclusion]
+\label{assump:klrs_rkhs}
+For the sparse mask-aware input $X^t=(m^t\odot G^t,m^t)$, the vector-valued conditional mean
+\[
+    x
+    \longmapsto
+    \mathbb E\!\left[G^t\mid F_{\mathrm{obs}}^{t-1},X^t=x\right]
+\]
+lies in the RKHS induced by kernel $k$.
+Each output coordinate is trained only on iterations at which that coordinate is observed exactly.
+Any stated rate additionally requires the corresponding exact-observation counts to diverge.
+\end{assumption}
+
+
+\begin{assumption}[KRLS spectral and approximation quantities]
+\label{assump:klrs_eigen_decay_approx}
+Kernel eigenvalues may satisfy
+\[
+    \lambda_i=O(i^{-p}),\qquad p>\frac12.
+\]
+Separately, for the dictionary-induced subspace $\mathcal H_{m_{\mathrm{dict}}}$, define the approximation floor
+\[
+    a_{m_{\mathrm{dict}}}^2
+    :=
+    \inf_{f\in\mathcal H_{m_{\mathrm{dict}}}}
+    \|f-g^\star_{S\mid A}\|_{L^2(P_A)}^2.
+\]
+A concrete decay rate for $a_{m_{\mathrm{dict}}}^2$ requires an additional target/source and dictionary-coverage condition and is stated only when such a condition is invoked.
+\end{assumption}
+
+
+\begin{assumption}[KRLS bounded kernel and regularisation]
+\label{assump:klrs_bound_and_reg}
+The kernel is bounded:
+\[
+    k(x,x)
+    \le
+    \kappa^2,
+\]
+and ridge regularisation
+\[
+    \lambda
+    >
+    0
+\]
+is used in the solver, ensuring well-conditioned updates.
+\end{assumption}
+
+
+
+\subsubsection{Vine-copula}
+\label{app:vine-assumptions}
+
+\begin{assumption}[Local simplified vine-copula gradient law]
+\label{ass:vine-law}
+At iteration \(t\), conditional on \(F_D^{t-1}\), each gradient coordinate \(G_i^t\) has a continuous marginal CDF \(F_i^t\).
+Define
+\[
+    U_i^t:=F_i^t(G_i^t).
+\]
+The copula density of \(U_D^t\) is represented by a simplified regular vine
+\[
+    \mathcal V^t
+    =
+    (T_1^t,\ldots,T_{d-1}^t)
+\]
+with density
+\[
+    c_{\mathcal V^t}(u_D)
+    =
+    \prod_{m=1}^{d-1}
+    \prod_{e\in E_m^t}
+    c_e^t
+    \left(
+        u_{j_e\mid Q_e},
+        u_{k_e\mid Q_e};
+        \vartheta_e^t
+    \right).
+\]
+For each edge \(e=(j_e,k_e\mid Q_e)\), the pair-copula density \(c_e^t\) is positive and differentiable on the relevant domain, and its \(h\)-functions and inverse \(h\)-functions exist.
+The conditioning set is denoted \(Q_e\subseteq D\) to avoid conflict with the document's full index set \(D\).
+\end{assumption}
+
+\begin{assumption}[Vine conditional mean integrability]
+\label{ass:vine-integrability}
+For every active set \(A^t\) used by CAT,
+\[
+    \mathbb{E}
+    \left[
+        \left\|
+            G_{S^t}^t
+        \right\|_2
+        \mid
+        G_{A^t}^t
+    \right]
+    <
+    \infty.
+\]
+Thus
+\[
+    m_{S^t\mid A^t}^{t,\mathcal V}
+    \left(
+        g_{A^t}^t
+    \right)
+    :=
+    \mathbb{E}_{\mathcal V^t}
+    \left[
+        G_{S^t}^t
+        \mid
+        G_{A^t}^t=g_{A^t}^t
+    \right]
+\]
+is well defined.
+\end{assumption}
+
+\begin{assumption}[Vine conditional simulation]
+\label{ass:vine-simulation}
+For every active set \(A^t\) used by CAT, the fitted vine model can sample
+\[
+    U_{S^t}^{t,m}
+    \sim
+    C_{\widehat{\mathcal V}^t}
+    \left(
+        \cdot
+        \mid
+        U_{A^t}=\widehat u_{A^t}^t
+    \right),
+    \qquad
+    m=1,\ldots,M_t.
+\]
+\end{assumption}
+
+
+\subsubsection{Student-\(t\)}
+\label{app:student-t-assumptions}
+
+\begin{assumption}[Local Student-\(t\) gradient law]
+\label{ass:local-student-t}
+At iteration \(t\), conditional on \(F_D^{t-1}\), the stochastic gradient satisfies
+\[
+    G_D^t
+    \mid
+    F_D^{t-1}
+    \sim
+    t_{\nu_t}
+    \left(
+        \mu_D^t,
+        \Omega^t
+    \right),
+\]
+where
+\[
+    \mu_D^t
+    =
+    \mathbb{E}
+    \left[
+        G_D^t
+        \mid
+        F_D^{t-1}
+    \right]
+    =
+    \nabla_D\mathcal L(\theta^t),
+\]
+\[
+    \nu_t>2,
+    \qquad
+    \Omega^t\succ0.
+\]
+The covariance matrix is
+\[
+    \Sigma^t
+    :=
+    \operatorname{Var}
+    \left(
+        G_D^t
+        \mid
+        F_D^{t-1}
+    \right)
+    =
+    \frac{\nu_t}{\nu_t-2}\Omega^t.
+\]
+For the active set \(A^t\), assume
+\[
+    \Omega_{A^tA^t}^t\succ0
+    \qquad
+    \text{equivalently}
+    \qquad
+    \Sigma_{A^tA^t}^t\succ0.
+\]
+\end{assumption}
+
+\begin{assumption}[Objective lower bound for distribution-specific results]
+\label{ass:smooth-objective}
+The objective smoothness condition is Assumption~\ref{assump:smoothness}.
+In addition, the objective $\mathcal L$ is bounded below by $\mathcal L_\star>-\infty$.
+\end{assumption}
+
+\begin{assumption}[Exact Student-\(t\)-CAT update]
+\label{ass:exact-student-t-cat}
+The exact Student-\(t\)-CAT inactive estimator is
+\[
+    \widehat g_{S^t}^{\star,t,\mathrm{St}}
+    =
+    \mathbb{E}
+    \left[
+        G_{S^t}^t
+        \mid
+        G_{A^t}^t=g_{A^t}^t,
+        F_D^{t-1}
+    \right],
+\]
+and the full exact Student-\(t\)-CAT update vector is
+\[
+    \widetilde g_D^{\star,t,\mathrm{St}}
+    =
+    \mathcal I_{A^t,S^t}
+    \left(
+        g_{A^t}^t,
+        \widehat g_{S^t}^{\star,t,\mathrm{St}}
+    \right).
+\]
+The corresponding random update vector is
+\[
+    \widetilde G_D^{\star,t,\mathrm{St}}
+    =
+    \mathbb{E}
+    \left[
+        G_D^t
+        \mid
+        G_{A^t}^t,
+        F_D^{t-1}
+    \right].
+\]
+\end{assumption}

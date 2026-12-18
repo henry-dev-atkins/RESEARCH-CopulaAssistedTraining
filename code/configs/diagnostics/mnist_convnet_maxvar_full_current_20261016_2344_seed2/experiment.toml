@@ -1,0 +1,4 @@
+extends = ["../../paper-suite/mnist_convnet/cat_ar0p1_lre_max_var_gradient_cpp/seed2/experiment.toml"]
+
+[experiment]
+name = "mnist_convnet_maxvar_full_current_20261016_2344_seed2"

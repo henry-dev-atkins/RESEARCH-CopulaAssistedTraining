@@ -1,0 +1,13 @@
+extends = ["../../../../../../../paper-suite/linear_mnist/cat_ar0p1_lre_max_var_gradient_cpp/seed0/experiment.toml"]
+
+[CAT]
+closure = "None"
+compute_level = "dense"
+
+[experiment]
+name = "diagnostics_hyperparameter_sweeps_linear_mnist_max_var_rank_r32_seed0"
+seed = 0
+
+[CAT.estimator.lowrank]
+r_max = 32
+

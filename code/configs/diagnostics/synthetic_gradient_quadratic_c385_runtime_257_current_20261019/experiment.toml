@@ -1,0 +1,7 @@
+extends = ["../../paper-suite/synthetic_gradient_quadratic/historical_mean/seed0/experiment.toml"]
+
+[experiment]
+name = "synthetic_gradient_quadratic_c385_runtime_257_current_20261019"
+
+[training]
+max_steps = 257

@@ -1,0 +1,5 @@
+extends = ["../../diagnostics/fashion_mlp_runtime_32/experiment.toml"]
+
+[experiment]
+name = "fashion_mlp_runtime_32_seed1"
+seed = 1

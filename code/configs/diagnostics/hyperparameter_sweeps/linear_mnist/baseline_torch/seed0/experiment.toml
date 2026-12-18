@@ -1,0 +1,5 @@
+extends = ["../../../../../paper-suite/linear_mnist/baseline_torch/seed0/experiment.toml"]
+
+[experiment]
+name = "diagnostics_hyperparameter_sweeps_linear_mnist_baseline_torch_seed0"
+seed = 0

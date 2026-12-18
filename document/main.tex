@@ -1,0 +1,225 @@
+\documentclass[8pt]{extarticle}
+
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{newtxtext,newtxmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[toc,page]{appendix}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage[noend]{algpseudocode}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage[table]{xcolor}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{makecell}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{authblk}
+\usepackage{thmtools}
+\usepackage{placeins}
+\usepackage{standalone}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\usepackage[numbers]{natbib}
+\usepackage{xparse}
+\usepackage[letterpaper,top=0.7in,bottom=0.75in,left=0.5in,right=0.5in,columnsep=0.2in]{geometry}
+\usepackage[bookmarksdepth=3]{hyperref}
+\usepackage{rotating}
+
+\usetikzlibrary{arrows.meta,calc,positioning,fit,backgrounds}
+\usepgfplotslibrary{fillbetween}
+\pgfplotsset{compat=1.18}
+
+\newcommand{\fitmath}[1]{\resizebox{\columnwidth}{!}{$#1$}}
+\newcommand{\latexcode}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\CATstatuslabel}[2]{\par\smallskip\noindent\colorbox{#1!14}{\textbf{\scriptsize #2}}\quad}
+\newcommand{\statusproved}{\CATstatuslabel{green}{PROVED RESULT}}
+\newcommand{\statusconditional}{\CATstatuslabel{orange}{CONDITIONAL RESULT}}
+\newcommand{\statusdiagnostic}{\CATstatuslabel{blue}{DIAGNOSTIC}}
+\newcommand{\statushypothesis}{\CATstatuslabel{purple}{HYPOTHESIS}}
+\newcommand{\statusspecification}{\CATstatuslabel{cyan}{IMPLEMENTATION / DEFINITION SPECIFICATION}}
+\newcommand{\statusschematic}{\CATstatuslabel{gray}{SCHEMATIC --- NOT EMPIRICAL}}
+\newcommand{\statushistorical}{\CATstatuslabel{brown}{HISTORICAL / SUPERSEDED EVIDENCE}}
+\newcommand{\statusplanned}{\CATstatuslabel{yellow}{PLANNED / NOT YET MEASURED}}
+\newcommand{\statusfuture}{\CATstatuslabel{gray}{FUTURE WORK}}
+\newif\ifCATworkbook
+\CATworkbooktrue
+\newcommand{\CATworkbooknote}[1]{\ifCATworkbook\par\smallskip\statusfuture #1\fi}
+\newcommand{\CATRES}{\ifCATworkbook\texttt{<RES>}\else\textit{pending}\fi}
+\newsavebox{\CATalgbox}
+\newlength{\CATpanelheight}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\newtheorem{assumption}{Assumption}
+\renewcommand\theassumption{A\arabic{assumption}}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{definition}[theorem]{Definition}
+\renewcommand{\listtheoremname}{List of Results and Assumptions}
+
+\NewDocumentCommand{\assumpref}{m}{Assumption~\ref{assump:#1}}
+\DeclareMathOperator{\Var}{Var}
+
+\renewcommand{\thesection}{\arabic{section}}
+\renewcommand{\thesubsection}{\thesection.\arabic{subsection}}
+\renewcommand{\thesubsubsection}{\thesubsection.\arabic{subsubsection}}
+
+\begin{document}
+
+\title{CAT Workbook}
+\author[1]{Henry Atkins}
+
+
+\maketitle
+\pagenumbering{arabic}
+
+
+\tableofcontents
+\listoftheorems
+\listofalgorithms
+
+
+
+\newpage
+
+\section{Preamble}
+
+\subsection{Wish List}
+\begin{enumerate}
+    \item \textbf{\checkmark Closure INSIDE $A^t$.} Make it clear throughout the doc that $A^t$ is the selection of closed groups, where relevant, not some 'desired' subset which is then edited for real closure.
+    Basically make it clear that all selection methods must consider closure in the FLOP saving case. \checkmark
+
+    \item \textbf{\checkmark Deconflate MVN and Gauss-Copula} Gaussian copula and multivariate Gaussian are being conflated. \checkmark
+
+    \item \textbf{\checkmark Master equation and tracking surface.}
+    The stochastic, population-error, and reconstruction approaches are separated in Section~\ref{sec:cat_analysis}.
+    Proposition~\ref{prop:practical_cat_bias_variance} records practical fitting and tracking error without assigning a universal rate.
+    \checkmark
+
+    \item \textbf{\checkmark Value-of-information.} cost--benefit analysis.
+
+    \item \textbf{\checkmark Selection Gain Subset.} Selection-gain only considers the $A^t$ gain, not the estimated $S^t$.
+
+    \item \textbf{\checkmark Minor accumulate Errors.}
+
+    \item \textbf{\checkmark Major  accumulate Errors.}
+
+    \item \textbf{\checkmark Reconstruction vs Population Error.}
+    Use $e_{\mathrm{rec}}^t$ for the realised-gradient reconstruction residual and $e_{\mathrm{pop}}^t$ for the realised population-gradient residual.
+    Use $\operatorname{MSE}_{\mathrm{rec}}^t$ and $\operatorname{MSE}_{\mathrm{pop}}^t$ for the corresponding conditional mean-squared errors.
+    The bridge and stochastic theorems are given in Section~\ref{sec:cat_analysis}.
+    \checkmark
+
+    \item \textbf{\checkmark Missing-data and exact-observation updates.} Section~\ref{subsec:observation_protocol} now enforces exact-observation-only estimator learning.  Masked counts and updates are specified for the implemented covariance, LRE, RFF and KRLS surfaces; broader missing-data mechanisms remain future work. \checkmark
+
+    \item \textbf{\checkmark Dynamic warm-up refactor.} Equation~\ref{eq:warmup_ready_rule} combines post-update covariance stability, cross-fitted prediction quality, persistence, exact-observation coverage, and minimum/maximum warm-up limits, while remaining explicitly heuristic. \checkmark
+
+    \item \textbf{\checkmark Noise shape, not just reduction.} Proposition~\ref{prop:conditional_stochasticity_interpolation} preserves a chosen fraction $r_{\mathrm{noise}}^t$ of conditional residual stochasticity while leaving the conditional mean unchanged. \checkmark
+
+    \item \textbf{\checkmark Markov-blanket distribution.} Proposition~\ref{prop:gaussian_markov_blanket_completion} gives the exact Gaussian precision-matrix blanket and conditional formula. \checkmark
+
+    \item \textbf{\checkmark Our LRE implementation.} Section~\ref{sec:implementation_low_rank} now specifies exact pairwise updates, PSD refresh, rank truncation, diagonal residual, coverage/identifiability conditions, a conditional consistency transfer result, and complete symbolic update/evaluation costs. \checkmark
+
+    \item \textbf{\checkmark Closure-correct diagram.} Figure~\ref{fig:closure_correct_cat_surface} shows selection from already closed executable units, exact active observation, exact-only state learning and inactive conditional completion. \checkmark
+
+    \item \textbf{\checkmark Update Gaussian to the stochastic master layer.} Corollary~\ref{cor:mvn_stochastic_cat} maps exact MVN-CAT bias and variance into the matched-SGD one-step, smooth and PL results. \checkmark
+
+    \item \textbf{\checkmark Diversity and changing active sets.} The diversity result is now explicitly a fixed-block conditioning theorem; it holds $D_A$ and $\Sigma_{SA}$ fixed and makes no monotonic claim across changing active sets or Schur complements. \checkmark
+
+    \item Integrate feedback from NeurIPS
+
+    \item \textbf{\checkmark Selection gain is not online.} The population score is retained as an oracle diagnostic, while Proposition~\ref{prop:proxy_value_selector} supplies a measurable proxy objective and a uniform-error regret bound. \checkmark
+
+    \item \textbf{\checkmark Distributions: simple regimes.} Exact linear-conditional, latent Gaussian, approximate latent, block-conditional and Kronecker regimes are stated in Section~\ref{sec:gaussian_implementation}. \checkmark
+
+    \item \textbf{\checkmark Biased SGD / relative bias.} Corollary~\ref{cor:relative_bias_cat} converts CAT conditional bias and variance into explicit alignment, second-moment and step-size conditions for the global smooth and PL stochastic results. \checkmark
+
+    \item \textbf{\checkmark Gradient-target taxonomy.} Section~\ref{sec:gradient_notation} now distinguishes the realised stochastic gradient, population gradient, window average, optimiser-transformed update and dense parameter trajectory; the convergence layer uses only the declared target. \checkmark
+
+    \item \textbf{\checkmark PRIDE decomposition.} Theorem~\ref{theorem:PRIDE_one_step_descent} separates local-SGD drift, CAT completion error, estimator-state mismatch and averaging residual, with a same-frequency local-SGD comparator. \checkmark
+
+    \item \textbf{\checkmark Quantum/VQC completion.} Section~\ref{subsec:quantum_cat_completion} defines bounded shot outcomes, parameter-shift gradient variance, inactive conditional completion, exact-only model learning and cumulative shot accounting including dense warm-up and classical overhead. \checkmark
+
+    \item \textbf{\checkmark TIGER denominator uncertainty.} Proposition~\ref{prop:tiger_denominator_perturbation} bounds the adaptive-update perturbation from first- and second-moment error, with both general and positive-variance forms. \checkmark
+
+    \item \textbf{\checkmark Vine status consistency.} Section~\ref{subsec:vine-cat} is now the authoritative provisional construction; the foundations section defers to it and its validity/rate claims remain explicitly conditional. \checkmark
+
+    \item \textbf{\checkmark Algorithm 1 warm-up surface.} Algorithm~\ref{alg:copula_assisted^training} now includes dense warm-up, post-update stopping evaluation, exact-only state updates and the post-warm-up CAT transition. \checkmark
+
+    \item \textbf{\checkmark Appendix A surface.} The appendix begins directly with the stationary-standardised-dependence justification and its tracking boundary; no empty generic appendix heading remains. \checkmark
+
+    \item \textbf{Related-work boundary and citations (partially complete).} The four relationship labels are now defined, Dropout is no longer called an exact CAT special case, and the blanket omitted-coordinate novelty sentence is narrowed.  Primary-source verification of every named method and bibliography completeness remains open.
+\end{enumerate}
+
+\subsubsection{Experiments}
+\begin{enumerate}
+    \item \textbf{\checkmark Baselines.} Experiments~v2 now includes last-exact, moving-window exact mean, exact-observation EMA and maximum-lookback exact mean controls alongside ZeroEstimator. \checkmark
+
+    \item \textbf{Real CAT Experiments.} We cannot currently claim speed-ups on actual NNs.
+
+    \item \textbf{\checkmark Parameter-trajectory metric.} Experiments~v2 now defines aligned checkpoints, the relative $\ell_2$ trajectory error and its RMS aggregation across checkpoints. \checkmark
+
+    \item \textbf{Numerical/configuration reconciliation.} Return to the stored plots, logs and configuration files and resolve the following before treating the affected evidence as authoritative:
+    \begin{itemize}
+        \item In \texttt{experiments\_v0.tex}, the wall-time prose reports slope $0.582$ and $R^2=0.998$, while \texttt{figures/Nature\_sub/panelB\_exe\_vs\_time.pdf} prints slope $0.553$ and $R^2=0.968$.
+        \item The ZERO--LRE paragraph says five repeats, its caption says three, and the displayed final accuracies are $52.1000\pm1.5361$ versus $32.8167\pm0.2967$. Reconcile the claimed ``about 40\%'' improvement with $19.28$ percentage points or approximately $58.8\%$ relative improvement.
+        \item The momentum prose identifies $0.9$, while \texttt{LRE\_Ablation\_Overview.pdf} uses $0.1$ and $0.99$ and labels the worst configuration as momentum $0.99$, $A_t=0.01$.
+        \item The MLP labelled underparameterised, $[784,84,10]$, has roughly $66{,}790$ affine parameters, while the model labelled overparameterised, $[784,1,2,7,10]$, has roughly $890$; verify whether the labels or architectures are reversed.
+        \item The global learning-rate schedule states a cosine minimum of $10^{-5}$ and then a minimum of $10\%$ of the initial rate; choose the configuration actually used and update both statements.
+        \item In the CAT overview near the estimator summary, the simplified PL recursion uses $1-\eta\mu\gamma$, whereas Equation~\ref{eq:master_one_step_convergence} has contraction coefficient $1-2\mu\eta_t[(1-L\eta_t)\mathbb E[\gamma^t]+L\eta_t/2]$; decide whether the overview is an explicitly labelled approximation or should reproduce the full coefficient.
+        \item Check the discussion adjoining Figure~\ref{fig:fig_C1_real_gradient_R2} so the held-out real-gradient conditional-prediction $R^2$ diagnostic is not conflated with the synthetic loss-versus-budget experiment.
+        \item Assumption~\ref{assump:bound_grad_moments} uses ``for some $\kappa\in(0,2]$'', while Proposition~\ref{theorem:covariance_convergence_to_empirical} uses ``for some $\kappa>0$''; verify the intended moment condition and keep the assumption, result and proof identical.
+        \item Assumption~\ref{assump:conditional_cov_stable} and Proposition~\ref{theorem:covariance_convergence_to_true} use related drift quantities; decide the authoritative definition, norm and randomness, then use it consistently.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{How To Use This Document}
+This is not a chronological story.
+It is a messy amalgamation of many ideas and proofs, all of which build to the general theme.
+It would never be published in this current large, messy, unfocused format, but this document serves as the working source of truth for all assumptions, theorems and experiments I have conducted.
+It acts as a store of the work and directions I am pursuing.
+Start at Section~\ref{sec:copula_assisted_training}.
+If a definition or argument is unclear, consult the foundations in Section~\ref{sec:foundations}.
+The experimental suite from v0, v1, v2 and v3 progressively increase in complexity.
+v0 was a proof-of-concept implementation for convergence testing, simulating sparse computation by masking the gradient output.
+v1 then improved this to diagnostic Rao--Blackwell and conditional estimation measurement.
+v2 and v3 are the real thing: kernel implementations and resource savings across compute.
+This is intentionally a work-in-progress workbook.
+However, we hold ourselves to peer-review standards.
+The usage of AI is limited to LaTeX compiling/writing as well as code implementation.
+We extensively reviewed and monitored its contributions throughout and all work is our own.
+
+\subsection{Contributions}
+
+\begin{enumerate}
+    \item Generalise Stochastic Compute Graph Estimator \cite{credit_assignment_Weber} and Selection \cite{est_prop_grad_stoch_neuron} methods beyond RL and non-differentiable applications.
+\end{enumerate}
+
+\newpage
+\input{introduction}
+\input{notation_index}
+\input{foundations}
+\input{related_work}
+\input{copula_assisted_training}
+\input{limitations}
+\input{applications}
+\input{experiments_v0}
+\input{experiments_v1}
+\input{experiments_v2}
+%\newpage
+\bibliographystyle{plain}
+\bibliography{references}
+
+\appendix
+\newpage
+\input{appendix}
+\newpage
+\input{assumptions}
+\newpage
+\input{proofs}
+
+\end{document}

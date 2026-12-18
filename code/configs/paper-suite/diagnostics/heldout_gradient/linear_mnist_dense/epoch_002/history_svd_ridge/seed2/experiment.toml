@@ -1,0 +1,23 @@
+
+[diagnostic]
+kind = "heldout_gradient"
+
+[diagnostic.heldout_gradient]
+active_ratio = 0.1
+estimator = "history_svd_ridge"
+history_length = 256
+holdout_gradient_count = 256
+rank = 16
+ridge = 1e-06
+selector = "fixed_linear_row"
+snapshot_epoch = 2
+work_gradient_count = 256
+
+[experiment]
+device = "cuda"
+name = "heldout_linear_mnist_snapshot_epoch2_history_svd_ridge_seed2"
+seed = 2
+
+[use_case]
+name = "heldout_linear_mnist"
+protocol_id = "heldout_linear_mnist"

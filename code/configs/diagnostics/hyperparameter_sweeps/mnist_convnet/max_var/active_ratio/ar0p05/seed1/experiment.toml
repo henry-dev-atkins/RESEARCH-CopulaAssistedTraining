@@ -1,0 +1,10 @@
+extends = ["../../../../../../../paper-suite/mnist_convnet/cat_ar0p1_lre_max_var_gradient_cpp/seed1/experiment.toml"]
+
+[CAT]
+active_ratio = 0.05
+closure = "gradient"
+compute_level = "cpp_kernel"
+
+[experiment]
+name = "diagnostics_hyperparameter_sweeps_mnist_convnet_max_var_active_ratio_ar0p05_seed1"
+seed = 1

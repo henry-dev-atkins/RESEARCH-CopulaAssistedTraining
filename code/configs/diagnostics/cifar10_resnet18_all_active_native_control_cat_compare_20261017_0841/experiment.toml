@@ -1,0 +1,16 @@
+extends = ["../../paper-suite/cifar10_resnet18/cat_all_active_lre_random_gradient_cpp/seed0/experiment.toml"]
+
+[experiment]
+name = "cifar10_resnet18_all_active_native_control_cat_compare_20261017_0841"
+
+[data]
+num_workers = 0
+
+[data.subset]
+train_examples = 2048
+val_examples = 512
+selection = "first_after_seeded_shuffle"
+
+[training]
+max_steps = 4
+validation_max_batches = 1

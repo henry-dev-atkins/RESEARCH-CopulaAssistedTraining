@@ -1,0 +1,77 @@
+
+[control]
+kind = "baseline_torch"
+
+[CAT]
+enabled = false
+[data]
+batch_size = 8
+dataset = "GLUE"
+eval_batch_size = 8
+num_workers = 4
+pin_memory = true
+prepared_manifest = "data/manifest.json"
+root = "data"
+
+[experiment]
+device = "cuda"
+name = "bert_glue_full_sst2_dense_conditional_adam_seed0"
+seed = 0
+
+[model]
+activation = "gelu"
+bias = true
+hidden_dims = [3072]
+input_dim = 768
+name = "bert_base_uncased"
+output_dim = 2
+
+[optimizer]
+grad_clip_norm = 1.0
+learning_rate = 0.0002
+rule = "conditional_adam"
+weight_decay = 0.01
+adam_bias_correction = true
+beta1 = 0.9
+beta2 = 0.999
+eps = 0.0001
+grad_clip_scope = "exact_plus_estimated_stream"
+weight_decay_mode = "decoupled"
+weight_decay_scope = "declared_parameter_group"
+
+[protocol]
+card_id = "bert_glue_full"
+checkpoint = "google-bert/bert-base-uncased"
+checkpoint_revision = "86b5e0934494bd15c9632b12f734a8a67f723594"
+class_count = 2
+dataset_id = "nyu-mll/glue"
+dataset_revision = "cd696e28db6a60fe07ef14fb22f3b8d1b4615671"
+head_dropout = 0.1
+max_sequence_length = 128
+padding = "max_length"
+primary_quality_metric_id = "validation_accuracy"
+secondary_quality_metric_ids = ["validation_cross_entropy", "validation_exp_cross_entropy"]
+task = "sst2"
+trainable_scope = "all"
+
+[training]
+allow_tf32 = false
+deterministic_algorithms = false
+epochs = 25
+loss = "cross_entropy"
+max_steps = 0
+validation_max_batches = 0
+
+[optimizer.lr_schedule]
+final_learning_rate = 0.0
+kind = "linear_warmup_fraction_linear_decay"
+start_learning_rate = 0.0
+warmup_fraction = 0.1
+
+[training.precision]
+policy = "fp32"
+
+[use_case]
+name = "bert_glue_full"
+protocol_id = "bert_glue_full"
+

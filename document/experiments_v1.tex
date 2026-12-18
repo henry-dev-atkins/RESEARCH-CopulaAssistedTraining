@@ -1,0 +1,198 @@
+\section{Experiments v1}
+\statushistorical
+This section records the historical v1 NeurIPS diagnostic suite and is retained for provenance. It is not the current end-to-end systems specification.
+
+Experiments submitted to NeurIPS 2026.
+
+
+We conduct diagnostic experiments to test the feasibility of the presented assumptions: conditional predictability, graph-closure-dependent cost reduction and estimator learnability.
+
+\paragraph{Rao--Blackwell identity.}
+In synthetic stochastic-gradient models with quadratic, variance and weak dependence, exact CAT (warm-up $\in [32, 64, 128, 256, 512, 1024]$ steps) satisfies
+\[
+    V_{\mathrm{SGD}}
+    =
+    V_{\mathrm{CAT}}
+    +
+    \mathcal V_{\mathrm{RB}}(A^t),
+    \quad
+    V_{\mathrm{SGD}} = tr(Var(G^t | \theta^t))
+    \quad
+    V_{\mathrm{CAT}} = tr(Var(\hat g^t_{RB} | \theta^t)).
+\]
+Across checkpoints, Figure \ref{fig:Diagnostic_feasibility_results_A} shows that the maximum relative residual is $3.7\times 10^{-3}$ and the median is $1.8\times 10^{-4}$, validating the variance identity.
+
+\paragraph{Graph-closed execution.}
+In Figure \ref{fig:Diagnostic_feasibility_results_B}, a toy 16-expert MLP benchmark compares full backward, mask-after-backward, and graph-closed active-expert execution to measure execution cost (rather than dataset training accuracy).
+Mask-after-backward remains near full-backward time, while graph-closed execution scales with the active expert fraction.
+At $1/16$ active experts, graph-closed execution is about $5.3\times$ faster than full backward.
+
+\paragraph{Learnability of Gradient Structure}
+In synthetic stochastic-gradient models with quadratic, variance and weak dependence, CAT configurations make more progress than zero-fill under the same exact-coordinate budget, and Learned CAT with warm-up\(=1024\) closely tracks the ideal conditional update.
+This diagnostic measures exact-coordinate budget, not wall-clock speedup.
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{figures/NeurIPS_sub/fig_A3_loss_vs_budget_no_inset.pdf}
+    \caption{\textbf{Gradient Structure Learnability} Across Quadratic (LHS), Variance (Center) and Weak (RHS) gradient structures, learned CAT matches ideal CAT.}
+    \label{fig:placeholder}
+\end{figure}
+Figure \ref{fig:fig_C1_real_gradient_R2} shows that all CAT configurations outperform a mean imputation and a zero fill, however the random selection method outperforms the architectural method significantly.
+It is possible that diversity and lower staleness contributes to this outcome, however deeper analysis is needed.
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{figures/NeurIPS_sub/fig_C1_real_gradient_R2.pdf}
+    \caption{
+    \textbf{Held-out real-gradient conditional dependence.}
+    For each frozen checkpoint, the conditional estimator is fitted on training-split full gradients and evaluated on held out gradients \(R^2_{\mathrm{hold}}\) against the training-split mean-fill baseline.
+    }
+    \label{fig:fig_C1_real_gradient_R2}
+\end{figure}
+
+
+\begin{figure}[t]
+  \centering
+
+  \begin{subfigure}[t]{0.5\linewidth}
+    \centering
+    \includegraphics[width=\linewidth, height=0.2\textheight]{figures/NeurIPS_sub/fig_A1_variance_identity.pdf}
+    \caption{}
+    \label{fig:Diagnostic_feasibility_results_A}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.5\linewidth}
+    \centering
+    \includegraphics[width=\linewidth, height=0.2\textheight]{figures/NeurIPS_sub/fig_B1_closure_cost.pdf}
+    \caption{}
+    \label{fig:Diagnostic_feasibility_results_B}
+  \end{subfigure}
+
+  \caption{
+  \textbf{Diagnostic feasibility results.}
+  \textbf{(A) Exact CAT satisfies the Rao--Blackwell variance identity.}
+  Across three synthetic stochastic-gradient configurations and three fixed-\(\theta\) checkpoints per configuration, the measured variance reduction \(V_{\mathrm{SGD}}-V_{\mathrm{CAT}}\) closely matches the conditional variance gain \(\mathcal V_{\mathrm{RB}}(A^t)\).
+  Axes are zoomed around the observed variance range.
+  \textbf{(B) Graph-closure determines compute savings.}
+  Masking gradients after a full backward pass remains near full-backward time, whereas graph-closed active-expert execution scales with the active expert fraction.
+  Times are median step times normalised by full backward at the same active fraction; error bars show half the normalised within-run IQR over measured steps.
+  }
+  \label{fig:Diagnostic_feasibility_results}
+\end{figure}
+
+
+
+
+
+\subsection{Diagnostic Feasibility Experiments}
+\label{sec:experiments}
+
+Our experiments are diagnostic rather than production-scale benchmarks.
+They test three feasibility conditions implied by CAT:
+(i) exact conditional completion satisfies the Rao--Blackwell variance identity;
+(ii) learned conditional completion can be evaluated under an exact-coordinate budget; and
+(iii) partial-gradient acquisition reduces executed work only when the active set is graph-closed.
+
+\paragraph{Rao--Blackwell identity.}
+We evaluate three synthetic stochastic-gradient configurations: variance-only, quadratic, and weak-dependence.
+Each configuration is evaluated at three fixed-\(\theta\) checkpoints, giving nine checkpoint evaluations in total.
+At each checkpoint, we estimate
+\[
+    V_{\mathrm{SGD}}
+    :=
+    \operatorname{tr}\operatorname{Var}(G^t\mid\theta^t),
+    \qquad
+    V_{\mathrm{CAT}}
+    :=
+    \operatorname{tr}\operatorname{Var}(\widehat g^t_{\mathrm{CAT}}\mid\theta^t),
+\]
+from Monte Carlo synthetic gradient samples.
+The Rao--Blackwell gain
+\[
+    \mathcal V_{\mathrm{RB}}(A^t)
+\]
+is estimated as the conditional inactive-gradient residual variance after conditional mean completion.
+The resulting estimates satisfy
+\[
+    V_{\mathrm{SGD}}
+    \approx
+    V_{\mathrm{CAT}}
+    +
+    \mathcal V_{\mathrm{RB}}(A^t),
+\]
+with maximum relative residual
+\[
+    \frac{
+    |V_{\mathrm{SGD}}-V_{\mathrm{CAT}}-\mathcal V_{\mathrm{RB}}(A^t)|
+    }{
+    V_{\mathrm{SGD}}
+    }
+    =
+    3.7\times 10^{-3},
+\]
+and median relative residual \(1.8\times 10^{-4}\).
+
+\paragraph{Graph-closed execution.}
+We benchmark a toy \(16\)-expert MLP microbenchmark under three execution modes: full backward, mask-after-backward, and graph-closed active-expert execution.
+The active expert fractions are
+\[
+    |A^t|/|D|
+    \in
+    \{1/16,1/8,1/4,1/2,1\}.
+\]
+For each mode and active fraction, we report median step time normalised by the full-backward median step time at the same active fraction:
+\[
+    T_{\mathrm{norm}}(m,f)
+    :=
+    \frac{
+    \operatorname{median}_{s}\, T_s(m,f)
+    }{
+    \operatorname{median}_{s}\, T_s(\mathrm{full},f)
+    }.
+\]
+The plotted error bars show half the normalised interquartile range over measured steps within the run, not repeat-to-repeat variation.
+The benchmark uses random inputs and labels inside the step loop, so it should be interpreted as a toy execution microbenchmark rather than a dataset training result.
+
+\subsubsection{Real-Gradient Conditional Predictability}
+For the real-gradient diagnostic, we freeze the parameters at a checkpoint \(\theta\) and collect full minibatch gradients
+\[
+    g_D^t
+    =
+    \nabla_\theta \mathcal L(\theta;B^t),
+    \qquad
+    t=1,\dots,N.
+\]
+We split the sample indices into a fitting set \(\mathcal W\) and a held-out set \(\mathcal H\), with $\mathcal W\cap\mathcal H=\emptyset$.
+For a fixed active set \(A\subset D\) and inactive set \(S=D\setminus A\), the CAT estimator is fitted using only$\{g_D^t:t\in\mathcal W\}$.
+At evaluation time, only the active held-out gradient \(g_A^t\) is revealed to the estimator; the inactive gradient \(g_S^t\) is used only for scoring.
+
+For the MVN CAT estimator fitted on \(\mathcal W\), prediction on held-out samples is
+\[
+    \widehat g_{S}^{t,\mathrm{CAT}}
+    =
+    \widehat\mu^{\mathcal W}_{S}
+    +
+    \widehat\Sigma^{\mathcal W}_{SA}
+    \left(
+        \widehat\Sigma^{\mathcal W}_{AA}
+        +
+        \lambda I
+    \right)^{-1}
+    \left(
+        g_A^t-\widehat\mu^{\mathcal W}_{A}
+    \right),
+    \qquad
+    t\in\mathcal H.
+\]
+We report held-out conditional-prediction score
+\[
+    R^2_{\mathrm{hold}}(A)
+    =
+    1-
+    \frac{
+    \sum_{t\in\mathcal H}
+    \|g_S^t-\widehat g_S^t(A)\|_2^2
+    }{
+    \sum_{t\in\mathcal H}
+    \|g_S^t-\widehat\mu_S^{\mathcal W}\|_2^2
+    }.
+\]
+The denominator is the training-split mean-fill baseline evaluated on held-out gradients.
+Thus \(R^2_{\mathrm{hold}}(A)>0\) means that CAT predicts inactive held-out gradients better than mean-fill, while \(R^2_{\mathrm{hold}}(A)<0\) means it is worse than mean-fill.

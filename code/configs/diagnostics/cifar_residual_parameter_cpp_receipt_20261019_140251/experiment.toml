@@ -1,0 +1,7 @@
+extends = ["../../paper-suite/cifar10_resnet18/lr_0p001_cat_ar0p1_lre_random_parameter_cpp/seed0/experiment.toml"]
+
+[experiment]
+name = "cifar_residual_parameter_cpp_receipt_20261019_140251"
+
+[training]
+max_steps = 33

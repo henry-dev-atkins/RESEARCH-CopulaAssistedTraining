@@ -1,0 +1,8 @@
+extends = ["../../paper-suite/fashion_convnet/cat_all_active_lre_random_gradient_cpp/seed0/experiment.toml"]
+
+[experiment]
+name = "fashion_convnet_allactive_lre_runtime_120_current_20261019"
+
+[training]
+max_steps = 120
+validation_max_batches = 2

@@ -1,0 +1,8 @@
+extends = ["../../test-suite/transformer_wikitext2/baseline_cpp/experiment.toml"]
+
+[experiment]
+name = "transformer_wikitext2_all_active_12_native_control"
+
+[training]
+deterministic_algorithms = true
+max_steps = 12

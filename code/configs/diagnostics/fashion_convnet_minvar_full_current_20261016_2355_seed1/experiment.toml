@@ -1,0 +1,4 @@
+extends = ["../../paper-suite/fashion_convnet/cat_ar0p1_lre_min_var_gradient_cpp/seed1/experiment.toml"]
+
+[experiment]
+name = "fashion_convnet_minvar_full_current_20261016_2355_seed1"

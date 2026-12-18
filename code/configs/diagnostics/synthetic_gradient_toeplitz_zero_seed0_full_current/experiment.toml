@@ -1,0 +1,4 @@
+extends = ["../../paper-suite/synthetic_gradient_toeplitz/zero/seed0/experiment.toml"]
+
+[experiment]
+name = "synthetic_gradient_toeplitz_zero_seed0_full_current"

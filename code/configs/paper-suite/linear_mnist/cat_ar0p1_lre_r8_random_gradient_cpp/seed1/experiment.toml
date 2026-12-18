@@ -1,0 +1,93 @@
+
+[CAT]
+active_ratio = 0.1
+closure = "gradient"
+compute_level = "cpp_kernel"
+enabled = true
+warmup_steps = 32
+
+[CAT.distribution]
+name = "gaussian_mvn"
+
+[CAT.estimator]
+name = "lowrank_diagonal"
+
+[CAT.estimator.lowrank]
+eig_abs_tol = 1e-12
+eig_tol = 0.0001
+projection_ridge = 1e-06
+r_max = 8
+reference_atol = 1e-06
+reference_rtol = 1e-05
+residual_abs_tol = 1e-12
+residual_rel_tol = 0.001
+symmetry_atol = 1e-10
+
+[CAT.estimator.psd]
+cond_var_abs_tol = 1e-10
+cond_var_rel_tol = 1e-06
+condition_fail = 1000000000000.0
+condition_warn = 100000000.0
+d_max = 1000000.0
+d_min = 1e-08
+jitter_initial = 1e-06
+jitter_max = 0.01
+jitter_multiplier = 10.0
+on_failure = "rescue"
+project_small_matrices = true
+solve_clamp_fraction_fail = 0.5
+solve_clamp_fraction_warn = 0.05
+
+[CAT.selector]
+name = "random_sparse_architectural"
+unit = "linear_row"
+
+[data]
+batch_size = 256
+dataset = "MNIST"
+eval_batch_size = 512
+num_workers = 0
+pin_memory = true
+prepared_manifest = "data/manifest.json"
+root = "data"
+
+[experiment]
+device = "cuda"
+name = "mnist_linear_cat_ar0p1_lre_r8_random_gradient_cpp_seed1"
+seed = 1
+
+[model]
+activation = "none"
+bias = true
+hidden_dims = []
+input_dim = 784
+name = "linear_classifier"
+output_dim = 10
+
+[optimizer]
+grad_clip_norm = 0.0
+learning_rate = 1.0
+rule = "momentum"
+weight_decay = 0.0
+grad_clip_scope = "none"
+momentum = 0.9
+weight_decay_mode = "none"
+weight_decay_scope = "none"
+
+[training]
+allow_tf32 = false
+deterministic_algorithms = false
+epochs = 10
+loss = "cross_entropy"
+max_steps = 0
+validation_max_batches = 0
+
+[optimizer.lr_schedule]
+kind = "constant"
+
+[training.precision]
+policy = "fp32"
+
+[use_case]
+name = "linear_mnist"
+protocol_id = "mnist_linear"

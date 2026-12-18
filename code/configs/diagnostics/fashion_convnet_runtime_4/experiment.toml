@@ -1,0 +1,19 @@
+extends = ["../../test-suite/fashion_convnet/reference_condition/experiment.toml"]
+
+[experiment]
+name = "fashion_convnet_runtime_4"
+
+[CAT]
+active_ratio = 0.1
+warmup_steps = 2
+
+[data.subset]
+selection = "first_after_seeded_shuffle"
+train_examples = 1024
+val_examples = 256
+
+[training]
+max_steps = 4
+
+[training.precision]
+policy = "fp32"

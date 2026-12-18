@@ -1,0 +1,15 @@
+extends = ["../../test-suite/cifar10_loss_sampling/reference_condition/experiment.toml"]
+
+[experiment]
+name = "cifar10_loss_sampling_runtime_64_current"
+
+[CAT]
+warmup_steps = 16
+
+[data.subset]
+train_examples = 512
+val_examples = 256
+selection = "first_after_seeded_shuffle"
+
+[training]
+max_steps = 64

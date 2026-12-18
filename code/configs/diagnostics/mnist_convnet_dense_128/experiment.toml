@@ -1,0 +1,15 @@
+extends = ["../../test-suite/mnist_convnet/baseline_torch/experiment.toml"]
+
+[experiment]
+name = "mnist_convnet_dense_128"
+
+[data.subset]
+selection = "first_after_seeded_shuffle"
+train_examples = 8192
+val_examples = 512
+
+[training]
+max_steps = 128
+
+[training.precision]
+policy = "fp32"

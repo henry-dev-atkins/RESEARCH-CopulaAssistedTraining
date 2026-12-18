@@ -1,0 +1,7 @@
+extends = ["../../../paper-suite/cifar10_resnet18/lr_0p1_cat_ar0p1_lre_random_gradient_cpp/seed0/experiment.toml"]
+
+[experiment]
+name = "cifar_resnet_matched_closure_33_gradient"
+
+[training]
+max_steps = 33

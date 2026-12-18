@@ -1,0 +1,7 @@
+extends = ["../../../../paper-suite/synthetic_heavy_tail_copula/cat_ar0p5_zero_random_flat_parameter_none_dense/seed0/experiment.toml"]
+
+[experiment]
+name = "heavy_tail_snapshot_zero"
+
+[training]
+max_steps = 256

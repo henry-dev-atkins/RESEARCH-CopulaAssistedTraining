@@ -1,0 +1,10 @@
+extends = ["../federated_runtime_144_mixed_current_20261015/experiment.toml"]
+
+[experiment]
+name = "federated_runtime_144_valid_mixed_20261016"
+
+[CAT]
+warmup_steps = 32
+
+[training]
+max_steps = 144

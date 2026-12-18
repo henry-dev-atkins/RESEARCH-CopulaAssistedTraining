@@ -1,0 +1,7 @@
+extends = ["../snapshot_gaussian/experiment.toml"]
+
+[experiment]
+name = "heavy_tail_snapshot_gaussian_two_boundaries"
+
+[training]
+max_steps = 512

@@ -1,0 +1,4 @@
+extends = ["../../../../../configs/test-suite/non_gaussian/vine_d8_synthetic/reference_condition/experiment.toml"]
+
+[training]
+max_steps = 2304

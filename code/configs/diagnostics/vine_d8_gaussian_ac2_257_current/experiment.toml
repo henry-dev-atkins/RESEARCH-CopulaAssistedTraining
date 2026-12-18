@@ -1,0 +1,7 @@
+extends = ["../../paper-suite/vine_d8_synthetic/cat_ac2_gaussian_lre_random_sparse_architectural_vine_d8_window_none_dense/seed0/experiment.toml"]
+
+[experiment]
+name = "vine_d8_gaussian_ac2_257_current"
+
+[training]
+max_steps = 257

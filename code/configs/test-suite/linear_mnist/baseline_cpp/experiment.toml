@@ -1,0 +1,57 @@
+
+[CAT]
+enabled = false
+[control]
+compute_level = "cpp_kernel"
+kind = "baseline_cpp"
+
+[data]
+batch_size = 256
+dataset = "MNIST"
+eval_batch_size = 512
+num_workers = 0
+pin_memory = true
+prepared_manifest = "data/manifest.json"
+root = "data"
+
+[experiment]
+device = "cuda"
+name = "mnist_linear_baseline_cpp_seed0"
+seed = 0
+
+[model]
+activation = "none"
+bias = true
+hidden_dims = []
+input_dim = 784
+name = "linear_classifier"
+output_dim = 10
+
+[optimizer]
+grad_clip_norm = 0.0
+learning_rate = 1.0
+rule = "momentum"
+weight_decay = 0.0
+grad_clip_scope = "none"
+momentum = 0.9
+weight_decay_mode = "none"
+weight_decay_scope = "none"
+
+[training]
+allow_tf32 = false
+deterministic_algorithms = false
+epochs = 10
+loss = "cross_entropy"
+max_steps = 32
+validation_max_batches = 2
+
+[optimizer.lr_schedule]
+kind = "constant"
+
+[training.precision]
+policy = "fp32"
+
+[use_case]
+name = "linear_mnist"
+protocol_id = "mnist_linear"
+

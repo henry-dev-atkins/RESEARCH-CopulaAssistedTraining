@@ -1,0 +1,18 @@
+extends = ["../../../test-suite/mnist_convnet/reference_condition/experiment.toml"]
+
+[experiment]
+name = "mnist_convnet_all_active_r32_full_current_20261017_seed0"
+seed = 0
+
+[CAT]
+active_ratio = 1.0
+warmup_steps = 0
+
+[CAT.estimator.lowrank]
+r_max = 32
+
+[data]
+num_workers = 0
+
+[training]
+max_steps = 2350

@@ -1,0 +1,4 @@
+extends = ["../../paper-suite/student_mnist49/cat_ar0p5_student_t_copula_random_sparse_architectural_linear_row_gradient_cpp/seed1/experiment.toml"]
+
+[experiment]
+name = "student_mnist49_student_t_50pct_seed1_current"

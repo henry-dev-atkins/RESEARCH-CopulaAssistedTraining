@@ -1,0 +1,12 @@
+extends = ["../../../../../../paper-suite/linear_mnist/cat_ar0p1_lre_random_gradient_cpp/seed0/experiment.toml"]
+
+[CAT]
+closure = "None"
+compute_level = "dense"
+
+[experiment]
+name = "diagnostics_hyperparameter_sweeps_linear_mnist_learning_rate_lr_0p01_seed0"
+seed = 0
+
+[optimizer]
+learning_rate = 0.01

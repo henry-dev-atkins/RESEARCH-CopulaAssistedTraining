@@ -1,0 +1,8 @@
+extends = ["../../paper-suite/synthetic_binary_vqc120/full_parameter_shift/seed1/experiment.toml"]
+
+[experiment]
+name = "synthetic_binary_vqc120_baseline_seed1_1_current"
+
+[training]
+max_steps = 1
+validation_max_batches = 1

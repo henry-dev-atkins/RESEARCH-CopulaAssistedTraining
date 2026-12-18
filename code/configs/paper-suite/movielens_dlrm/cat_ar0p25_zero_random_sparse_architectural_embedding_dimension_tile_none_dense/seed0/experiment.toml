@@ -1,0 +1,64 @@
+
+[CAT]
+active_ratio = 0.25
+closure = "None"
+compute_level = "dense"
+enabled = true
+warmup_steps = 32
+
+
+[CAT.estimator]
+name = "zero"
+
+[CAT.selector]
+name = "random_sparse_architectural"
+unit = "embedding_dimension_tile"
+
+[data]
+batch_size = 256
+dataset = "MovieLens100K"
+eval_batch_size = 256
+num_workers = 4
+pin_memory = true
+prepared_manifest = "data/manifest.json"
+root = "data"
+
+[experiment]
+device = "cuda"
+name = "movielens100k_dlrm_lite_cat_ar0p25_zero_random_sparse_architectural_embedding_dimension_tile_none_dense_seed0"
+seed = 0
+
+[model]
+activation = "relu"
+bias = true
+hidden_dims = [64, 128, 64]
+input_dim = 943
+name = "dlrm_lite"
+output_dim = 1682
+
+[optimizer]
+grad_clip_norm = 0.0
+learning_rate = 0.001
+rule = "sgd"
+weight_decay = 0.0
+grad_clip_scope = "none"
+weight_decay_mode = "none"
+weight_decay_scope = "none"
+
+[training]
+allow_tf32 = false
+deterministic_algorithms = false
+epochs = 100
+loss = "binary_cross_entropy_with_logits"
+max_steps = 0
+validation_max_batches = 0
+
+[optimizer.lr_schedule]
+kind = "constant"
+
+[training.precision]
+policy = "fp32"
+
+[use_case]
+name = "movielens_dlrm"
+protocol_id = "movielens_dlrm"

@@ -1,0 +1,4 @@
+extends = ["../transformer_wikitext2_tensor_level_step6_current/experiment.toml"]
+
+[experiment]
+name = "transformer_wikitext2_lre_tensor_step6_symmetryfix_current"

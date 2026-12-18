@@ -1,0 +1,8 @@
+extends = ["../cifar10_kd_teacher_probe_current_20261016_222842/experiment.toml"]
+
+[experiment]
+name = "cifar10_kd_teacher_probe_current_20261016_222947"
+
+[training]
+epochs = 2
+max_steps = 200

@@ -1,0 +1,7 @@
+extends = ["../snapshot_baseline/experiment.toml"]
+
+[experiment]
+name = "heavy_tail_snapshot_baseline_two_boundaries"
+
+[training]
+max_steps = 512

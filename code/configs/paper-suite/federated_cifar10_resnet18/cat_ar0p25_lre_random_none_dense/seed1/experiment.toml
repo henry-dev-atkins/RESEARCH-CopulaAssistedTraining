@@ -1,0 +1,106 @@
+
+[CAT]
+active_ratio = 0.25
+closure = "None"
+compute_level = "dense"
+enabled = true
+warmup_steps = 32
+
+[CAT.distribution]
+name = "gaussian_mvn"
+
+[CAT.estimator]
+name = "lowrank_diagonal"
+
+[CAT.estimator.lowrank]
+eig_abs_tol = 1e-12
+eig_tol = 0.0001
+projection_ridge = 1e-06
+r_max = 16
+reference_atol = 1e-06
+reference_rtol = 1e-05
+residual_abs_tol = 1e-12
+residual_rel_tol = 0.001
+symmetry_atol = 1e-10
+
+[CAT.estimator.psd]
+cond_var_abs_tol = 1e-10
+cond_var_rel_tol = 1e-06
+condition_fail = 1000000000000.0
+condition_warn = 100000000.0
+d_max = 1000000.0
+d_min = 1e-08
+jitter_initial = 1e-06
+jitter_max = 0.01
+jitter_multiplier = 10.0
+on_failure = "rescue"
+project_small_matrices = true
+solve_clamp_fraction_fail = 0.5
+solve_clamp_fraction_warn = 0.05
+
+[CAT.selector]
+name = "random_sparse_architectural"
+unit = "resnet_natural_component"
+
+[data]
+batch_size = 128
+dataset = "CIFAR10"
+eval_batch_size = 128
+num_workers = 4
+pin_memory = true
+prepared_manifest = "data/manifest.json"
+root = "data"
+
+[experiment]
+device = "cuda"
+name = "federated_cifar10_resnet18_cat_ar0p25_lre_random_none_dense_seed1"
+seed = 1
+
+[federated]
+client_count = 4
+clients_per_round = 4
+local_steps_per_round = 32
+serialization = "indexed_fp32"
+
+[model]
+activation = "relu"
+bias = true
+hidden_dims = [64, 128, 256, 512]
+input_dim = 3072
+name = "cifar_resnet18"
+output_dim = 10
+
+[optimizer]
+grad_clip_norm = 0.0
+learning_rate = 0.1
+rule = "sgd"
+weight_decay = 0.0
+grad_clip_scope = "none"
+weight_decay_mode = "none"
+weight_decay_scope = "none"
+
+[protocol]
+barrier_steps = [32, 64, 96, 98]
+card_id = "federated_cifar10_resnet18"
+examples_per_client = 12500
+local_batch_size = 128
+local_steps_per_epoch = 98
+message_header_bytes = 32
+partition_rule = "example_id_mod_client_count"
+[training]
+allow_tf32 = false
+deterministic_algorithms = true
+epochs = 100
+loss = "cross_entropy"
+max_steps = 0
+validation_max_batches = 0
+
+[optimizer.lr_schedule]
+kind = "constant"
+
+[training.precision]
+policy = "fp32"
+
+[use_case]
+name = "federated_cifar10_resnet18"
+protocol_id = "federated_cifar10_resnet18"

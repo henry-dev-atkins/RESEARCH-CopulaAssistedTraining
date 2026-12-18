@@ -1,0 +1,9 @@
+schema_version = "1.1"
+
+[validation]
+kind = "instrumentation_penalty"
+case = "quantum_vqc_vine_252__full_control"
+paired_repetitions = 7
+untimed_setup_repetitions = 2
+order = "alternating"
+max_penalty_fraction = 0.02

@@ -1,0 +1,64 @@
+
+[CAT]
+active_ratio = 0.1
+closure = "None"
+compute_level = "dense"
+enabled = true
+warmup_steps = 256
+
+
+[CAT.estimator]
+name = "zero"
+
+[CAT.selector]
+name = "random"
+unit = "flat_parameter"
+
+[data]
+batch_size = 1
+dataset = "SyntheticGradientQuadratic64"
+eval_batch_size = 512
+num_workers = 4
+pin_memory = true
+prepared_manifest = "data/manifest.json"
+root = "data"
+
+[experiment]
+device = "cuda"
+name = "synthetic_gradient_quadratic_zero_seed2"
+seed = 2
+
+[model]
+activation = "identity"
+bias = false
+hidden_dims = []
+input_dim = 64
+name = "synthetic_update_target_64"
+output_dim = 64
+
+[optimizer]
+grad_clip_norm = 0.0
+learning_rate = 0.01
+rule = "sgd"
+weight_decay = 0.0
+grad_clip_scope = "none"
+weight_decay_mode = "none"
+weight_decay_scope = "none"
+
+[training]
+allow_tf32 = false
+deterministic_algorithms = false
+epochs = 1
+loss = "direct_generated_update"
+max_steps = 2304
+validation_max_batches = 0
+
+[optimizer.lr_schedule]
+kind = "constant"
+
+[training.precision]
+policy = "fp32"
+
+[use_case]
+name = "synthetic_gradient"
+protocol_id = "synthetic_gradient_quadratic"

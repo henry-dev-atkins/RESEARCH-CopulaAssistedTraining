@@ -1,0 +1,16 @@
+extends = ["../../paper-suite/mnist_convnet/cat_all_active_lre_random_gradient_cpp/seed0/experiment.toml"]
+
+[experiment]
+name = "mnist_convnet_all_active_practical_cat_20261017_0852"
+
+[data]
+num_workers = 0
+
+[data.subset]
+train_examples = 8192
+val_examples = 2048
+selection = "first_after_seeded_shuffle"
+
+[training]
+max_steps = 32
+validation_max_batches = 4

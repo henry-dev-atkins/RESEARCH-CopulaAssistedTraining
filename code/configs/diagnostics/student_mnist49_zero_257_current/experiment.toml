@@ -1,0 +1,8 @@
+extends = ["../../paper-suite/student_mnist49/cat_ar0p1_zero_random_sparse_architectural_linear_row_gradient_cpp/seed0/experiment.toml"]
+
+[experiment]
+name = "student_mnist49_zero_full_current"
+
+[training]
+max_steps = 0
+

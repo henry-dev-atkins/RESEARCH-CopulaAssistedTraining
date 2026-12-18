@@ -1,0 +1,84 @@
+
+[CAT]
+enabled = false
+[control]
+compute_level = "cpp_kernel"
+kind = "baseline_cpp"
+
+[data]
+batch_size = 32
+dataset = "WikiText-2"
+eval_batch_size = 32
+num_workers = 0
+pin_memory = true
+prepared_manifest = "data/manifest.json"
+root = "data"
+
+[experiment]
+device = "cuda"
+name = "moe_wikitext2_lr_0p001_baseline_cpp_seed1"
+seed = 1
+
+[model]
+activation = "gelu"
+bias = true
+hidden_dims = [256, 1024, 4]
+input_dim = 15000
+name = "wikitext2_moe"
+output_dim = 15000
+
+[optimizer]
+grad_clip_norm = 1.0
+learning_rate = 0.001
+rule = "adamw"
+weight_decay = 0.01
+adam_bias_correction = true
+beta1 = 0.9
+beta2 = 0.95
+eps = 1e-08
+grad_clip_scope = "exact_plus_estimated_stream"
+weight_decay_mode = "decoupled"
+weight_decay_scope = "declared_parameter_group"
+
+[protocol]
+card_id = "moe_wikitext2"
+d_model = 256
+dataset_config = "wikitext-2-raw-v1"
+dataset_id = "Salesforce/wikitext"
+dataset_revision = "b08601e04326c79dfdd32d625aee71d232d685c3"
+dropout = 0.1
+expert_count = 4
+expert_width = 1024
+ffn_width = 1024
+head_count = 8
+layer_count = 6
+layernorm_eps = 1e-05
+moe_layers = [3, 6]
+sequence_length = 128
+test_rows = 4358
+tied_embeddings = true
+top_k = 2
+train_rows = 36718
+validation_rows = 3760
+vocabulary_size = 15000
+
+[training]
+allow_tf32 = false
+deterministic_algorithms = false
+epochs = 100
+loss = "next_token_cross_entropy"
+max_steps = 0
+validation_max_batches = 0
+
+[optimizer.lr_schedule]
+kind = "linear_warmup_epochs_cosine"
+min_learning_rate = 1e-05
+warmup_epochs = 5
+warmup_start_factor = 0.001
+
+[training.precision]
+policy = "fp16_mixed_static"
+
+[use_case]
+name = "moe_wikitext2"
+protocol_id = "moe_wikitext2"

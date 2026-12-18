@@ -1,0 +1,529 @@
+\section{Experiments v0}
+\statushistorical
+This section records the historical v0 diagnostic implementation and evidence. It is retained for provenance and is not the active end-to-end CAT systems suite.
+\subsection{Code}
+\subsubsection{Algorithmic FLOP accounting}
+We want to acknowledge a limitation of the presented work; that implementing a fully optimised, kernel level version of CAT that yields wall-clock \& FLOP savings was prohibitively expensive in terms of both engineering effort and compute budget.
+Focusing on the algorithmic details, we adopted an explicit FLOP accounting scheme, which we now describe.
+
+\subsubsection{Implementation}
+This research implementation is written in \verb|PyTorch 2.8.0_cu129| and the optimiser inherits the standard \verb|torch.optim.Optimizer| API.
+The implementation computes full gradients via the autograd backward pass and then selects the active set updates from this flattened gradient vector.
+Therefore, the theoretical speedups from avoiding full gradient computation are \emph{not} realised in this implementation.
+We focus on exposing the algorithmic details of CAT in a clear, Python implementation and track FLOPs, compute and memory according to explicit calculation of necessary operations.
+This also allows direct access to the true gradients, which we exploit to quantify the error decomposition in Figure \ref{fig:assumptions_testing}.
+
+The \verb|LowRankEstimator| (LRE) is implemented as a separate class inheriting from an abstract base class \verb|Estimator|.
+This interface defines two main methods: \verb|update| to incorporate newly observed gradients on the active set and \verb|estimate| to impute the sample set gradients from the active set.
+The LRE maintains an online low-rank plus diagonal approximation to the covariance of the gradient, with a factor \verb|cov| $\in \mathbb{R}^{d \times r_{\max}}$ and a diagonal variance vector \verb|D| $\in \mathbb{R}^d$, and supports several reduction methods (SVD, Newton-Schulz, and QR) for keeping the rank bounded by \verb|r_max|.
+Diagonal entries are clamped to \verb|[D_min, D_max]| and the estimator includes residual-based truncation, eigenvalue thresholding, and constant-gradient detection to maintain numerical stability following the MVN-based Schur-complement estimator.
+
+The CAT optimiser class is parameterised by the model parameters, learning rate, active set fraction \verb|At| (stored internally as a count of active coordinates), estimator type (typically \verb|LowRankEstimator| but in general any implementation of the \verb|Estimator| ABC), a selection strategy \verb|Selector in {RANDOM, MIN_VAR, MAX_VAR}|, a learning-rate adaptation flag \verb|[None, "Adam", "ConditionalAdam"]|, the number of warm-up steps, and a dictionary of estimator keyword arguments.
+During the warm-up phase the optimiser reduces to standard GD/SGD or Adam on the full parameter vector and the estimator is updated with full observations.
+After warm-up, each step samples an active set of size $\lfloor a^t d \rfloor$, updates the LRE on this subset, and uses the learned low-rank covariance to impute the remaining coordinates, recovering a full-length update that \textit{acts like} full gradient descent while using the conditional estimator internally.
+
+Selection is performed either uniformly at random, or greedily using the current variance estimates from the LRE.
+The \verb|Selector.MIN_VAR| and \verb|Selector.MAX_VAR| options sort parameters by their estimated variance to prioritise either low variance (more certain) or high-variance (more variable) coordinates, respectively.
+The associated sort cost is explicitly tracked as part of the FLOP accounting.
+For learning-rate adaptation, \verb|"Adam"| reuses the LRE’s exponential moving average of the gradient and diagonal variances as Adam's first and second moments, adding only $\mathcal{O}(d)$ extra FLOPs.
+The \verb|"ConditionalAdam"| variant uses the full conditional second moment implied by the low-rank plus diagonal covariance model to form a conditional Adam update, again with explicit FLOP counting for the additional matrix operations.
+A \verb|ZeroEstimator| is also implemented for ablations, corresponding to random block coordinate descent with zero imputation on the inactive set.  It coincides with unconditional-mean imputation only when the relevant mean is zero.
+
+To facilitate the FLOP analyses reported in the main text, the \verb|step| method of the optimiser returns a dictionary containing the selection, update, estimation, and learning rate adaptation costs.
+These costs only count the additional CAT specific arithmetic; the cost of the PyTorch backward pass used to obtain full gradients is treated as a shared baseline across all optimisers and is not included in the reported CAT FLOPs.
+Additional checks for finite values, variance clamping, tolerance thresholds and device transfers (CPU/GPU) are implemented for robustness and logging and are not included in these historical arithmetic counters. Their cost and necessity are implementation-dependent and must be included in any production resource ledger.
+
+
+
+
+\subsubsection{Real FLOP Comparisons}
+To assess whether the algorithmic counter is informative for one implemented MLP sweep, we compare it with Nsight Compute arithmetic counters and CUDA-event step time.
+To do this, a simple MLP model configured with  four ReLU-activated hidden blocks of widths $(1024,512,256,128)$ followed by a linear classification head (input $28{\times}28$ flattened to $784$, output $10$ classes) is trained on MNIST data with batch size $512$ and the AdamW optimiser (learning rate $10^{-3}$, $\beta=(0.9,0.95)$, weight decay $10^{-2}$).
+The standard algorithmic FLOPs are measured as usual; we also record NCU-observed arithmetic counters through NVIDIA's Nsight Compute interface.
+A simple benchmark is run for runtime considerations, and this is not extended to the other implementations for two main reasons.
+Firstly, Nsight is dependent entirely on NVIDIA GPUs, which limits the reproducibility of this specific experiment and we do not want to limit the other runs.
+Equally, the MLP is easy to implement a true backpropagation on, however PyTorch does not support the partial-autograd of more complex architectures.
+We use layer-wise selection by iterating through \textsc{[head-only; layer3+head; layer2+layer3+head; layer1+layer2+layer3+head; and full backpropagation]} active parameters.
+We record algorithmic FLOPs from our standard method, NCU-observed arithmetic counts from GPU performance counters, and step time measured by CUDA events.
+The arithmetic counts are collected by instrumenting the training step with NVTX ranges (\texttt{FORWARD}, \texttt{BACKWARD}, \texttt{OPTIMIZER}) and profiling with NCU while filtering kernels by NVTX range.
+We disable AMP and TF32 and set \texttt{torch.backends.cudnn.benchmark=False} to avoid ambiguity from tensor-core execution and to improve determinism.
+We treat a fused multiply-add as two FLOPs (FMA$=2$) as we did for algorithmic-FLOPs, and when tensor cores are enabled in separate ablations we report tensor-core activity explicitly rather than silently remapping counters.
+
+\textbf{Results}
+Within this MLP sweep, the algorithmic-FLOP and NCU-observed arithmetic counters have a positive linear relationship ($R^2 = 0.994$). This supports the proxy for the profiled implementation and range; it is not a proof that the same mapping holds across architectures, precisions, fused kernels, or backends.
+The small difference between the fitted line and the expected y=x in Figure \ref{fig:FLOP_method_validation_A} is due to bookkeeping kernels which do not scale with dimension.
+In the same sweep, CUDA-event runtime is correlated with the observed arithmetic counter; the fitted relation reported in the prose has slope $0.582$ and $R^2 = 0.998$ for that run configuration. Figure~\ref{fig:FLOP_method_validation_B} should be read as a scoped diagnostic rather than a universal FLOP-to-time conversion.
+The small wall-time intercept reflects constant stepwise overhead and profiler measurement granularity.
+Our validation focuses on ratios across the sweep rather than absolute FLOP counts.
+The diagnostic shows that the constructed counter tracks NCU-observed arithmetic across this sweep. Any later use as a proxy must retain this scope and should be paired with backend-specific counters, kernel attribution, precision conventions, and wall-clock measurements.
+\begin{figure}[t]
+    \centering
+    \begin{subfigure}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/Nature_sub/panelA_algo_vs_exe.pdf}
+        \caption{}
+        \label{fig:FLOP_method_validation_A}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/Nature_sub/panelB_exe_vs_time.pdf}
+        \caption{}
+        \label{fig:FLOP_method_validation_B}
+    \end{subfigure}
+
+    \caption{\textbf{Validating the use of algorithmic-FLOPs metric.}
+    (A) Algorithmic vs hardware counted executed-FLOP ratios in the backward region across an active-set sweep.
+    (B) Executed backward FLOP ratios vs CUDA-event step-time ratios.
+    Lines show least-squares fits and all values are normalised to full backpropagation in the (1, 1) position.}
+    \label{fig:FLOP_method_validation}
+\end{figure}
+
+
+
+
+
+
+
+
+\subsection{Experiments}
+
+All runs listed here use a learning rate schedule of 5 epochs of linear growth from 0.001$\times$ to 1$\times$ the base learning rate followed by cosine annealing with a minimum of $1\times 10 ^{-5}$ unless stated otherwise.
+Batch size is 512, and learning rate is, unless stated otherwise: AdamW: $1 \times 10^{-4}$, SGD: $1 \times 10^{-1}$, CAT: $1 \times 10^{-2}$, Adam-CAT: $1 \times 10^{-3}$, TIGER: $1 \times 10^{-3}$.
+These learning rates were found by an order of magnitude grid search with a ResNet-18 model on the CIFAR-10 dataset for each optimiser with 3 repeats.
+We use cosine annealing with a minimum of 10\% the initial value, and a warm-up of 5 epochs with start value of $1e^{-5}$.
+
+
+
+
+\paragraph{Conventions and Notation.}
+We count floating point operations (FLOPs) by treating a multiply-add as two FLOPs.
+All counts are for a single optimisation step.
+We write:
+\begin{itemize}
+    \item $B$ for the batch size,
+    \item $m, n$ for the input and output dimensions of a linear layer,
+    \item $d$ for the total number of trainable parameters in the model,
+    \item $d_\ell$ for the number of parameters in layer $\ell$,
+    \item $|A|$ (or $|A_\ell|$) for the size of the active set in CAT at a given step,
+    \item $r$ (or $r_\ell$) for the low-rank dimension used by the covariance / copula estimator,
+    \item $L$ for the sequence length (for attention-based models).
+\end{itemize}
+We ignore bias terms and inexpensive element-wise nonlinearities when they do not change the asymptotics and only contribute a small constant factor.
+
+\paragraph{Per-layer baseline FLOPs.}
+For each layer type that appears in our experiments we use standard formulas.
+
+\begin{itemize}
+    \item \textbf{Linear layer.}
+    Consider a linear layer with input $x \in \mathbb{R}^{B \times m}$, weights $W \in \mathbb{R}^{m \times n}$ and output $y = xW$.
+    The forward pass cost is
+    \[
+        \mathrm{Fwd}_{\text{lin}}(m,n,B)
+        \approx 2 B m n.
+    \]
+    The backward pass computes gradients with respect to the weights and the inputs:
+    \[
+        \nabla_W L = x^\top \nabla_y L \quad\text{and}\quad
+        \nabla_x L = \nabla_y L  W^\top,
+    \]
+    each requiring a matrix multiplication of cost $\approx 2 B m n$, so that
+    \[
+        \mathrm{Bwd}_{\text{lin}}(m,n,B)
+        \approx 4 B m n.
+    \]
+
+    \item \textbf{Convolutional layer.}
+    For a 2D convolution with batch size $B$, input channels $C_{\text{in}}$, output channels $C_{\text{out}}$, kernel size $K_h \times K_w$, stride $1$ (for simplicity), group size $g$ and output spatial dimensions $H_{\text{out}} \times W_{\text{out}}$, the forward pass cost is approximated as
+    \[
+        \mathrm{Fwd}_{\text{conv}} \approx
+        2 B H_{\text{out}} W_{\text{out}} C_{\text{out}} \frac{C_{\text{in}}}{g} K_h K_w.
+    \]
+    Computing gradients with respect to weights and inputs requires two convolution-like operations of similar complexity, so we approximate the backward cost as
+    \[
+        \mathrm{Bwd}_{\text{conv}} \approx 2 \mathrm{Fwd}_{\text{conv}}.
+    \]
+
+    \item \textbf{Self-attention block.}
+    For a self-attention layer with sequence length $L$, hidden dimension $d_{\text{model}}$ and $h$ heads, we use a standard decomposition into:
+    \begin{itemize}
+        \item projections to $Q, K, V$: matrix multiplications of cost $O(B L d_{\text{model}}^2)$,
+        \item attention scores and weighted sums: cost $O(B h L^2 d_{\text{head}})$ with $d_{\text{head}} = d_{\text{model}}/h$,
+    \end{itemize}
+    leading to a forward cost of the form
+    \[
+        \mathrm{Fwd}_{\text{att}}(B,L,d_{\text{model}},h)
+        \approx c_1 B L d_{\text{model}}^2 + c_2 B h L^2 d_{\text{head}},
+    \]
+    for explicit constants $c_1, c_2$ determined by the exact implementation.
+    The backward cost is again approximated as a constant factor multiple of the forward cost.
+
+    \item \textbf{Other layers.}
+    Batch normalisation, layer normalisation, embeddings and simple element-wise activations have well known linear scaling costs and contribute only a small fraction of the total FLOPs in our models.
+    We include them in the implementation-level accounting but omit their explicit formulas here for brevity.
+\end{itemize}
+
+\paragraph{CAT-specific per-layer FLOPs.}
+CAT uses the same forward pass as the baseline optimiser and is therefore ignored.
+The backward pass is modified by (i) computing exact gradients only for an active subset of parameters, and (ii) updating and querying a low-rank covariance / copula estimator to impute the remaining coordinates.
+
+At a given step, with active set $A$ and rank $r$, we conceptually decompose the CAT cost per layer $\ell$ as
+\[
+    \mathrm{Bwd}^{(\ell)}_{\text{CAT}}
+    =
+    \mathrm{Bwd}^{(\ell)}_{\text{active}}
+    +
+    \mathrm{Overhead}^{(\ell)}_{\text{CAT}},
+\]
+where:
+\begin{itemize}
+    \item $\mathrm{Bwd}^{(\ell)}_{\text{active}}$ is the cost of backpropagating through the layer restricted to the active parameters (this is obtained from the baseline backward formula by replacing $d_\ell$ with $|A_\ell|$ or, equivalently, by scaling the dominant term by $|A_\ell|/d_\ell$);
+    \item $\mathrm{Overhead}^{(\ell)}_{\text{CAT}}$ captures the cost of maintaining the low-rank estimator and computing conditional expectations.
+\end{itemize}
+In our implementation we model the overhead with simple symbolic expressions of the form
+\[
+    \mathrm{Overhead}^{(\ell)}_{\text{CAT}}
+    \approx
+    \underbrace{O\!\big(d_\ell r_\ell^2 + r_\ell^3\big)}_{\text{rank-$r_\ell$ covariance / copula update}}
+    +
+    \underbrace{O\!\big(d_\ell r_\ell + |A_\ell| r_\ell\big)}_{\text{conditional mean and variance for $A_\ell$}},
+\]
+where the exact constants depend on the chosen factorisation and solver.
+These overheads may be subdominant when $r_\ell \ll d_\ell$ and $|A_\ell| \ll d_\ell$, but this is implementation- and hardware-dependent and is not inferred from the asymptotic expressions alone.
+
+\paragraph{Model-level FLOPs per step.}
+Given per-layer formulas, the total per-step FLOP cost of a given optimisation method is obtained by summing over layers and adding optimiser-state updates.
+
+For a baseline optimiser such as SGD or AdamW we write
+\[
+    \mathrm{FLOPs}_{\text{baseline}}
+    =
+    \sum_{\ell}
+    \Big(
+        \mathrm{Fwd}^{(\ell)}_{\text{full}}
+        +
+        \mathrm{Bwd}^{(\ell)}_{\text{full}}
+    \Big)
+    +
+    \mathrm{Optim}_{\text{baseline}}(d),
+\]
+where $\mathrm{Optim}_{\text{baseline}}(d)$ is the cost of updating the optimiser state.
+For example, vanilla SGD with momentum performs a constant number of scalar operations per parameter, so $\mathrm{Optim}_{\text{SGD}}(d) = O(d)$.
+AdamW maintains two moments and performs a slightly larger constant number of operations per parameter, so $\mathrm{Optim}_{\text{AdamW}}(d) = O(d)$ with a larger constant.
+
+For CAT we replace the full backward cost with the CAT-specific cost and add the overhead of the estimator:
+\[
+    \mathrm{FLOPs}_{\text{CAT}}
+    =
+    \sum_{\ell}
+    \Big(
+        \mathrm{Fwd}^{(\ell)}_{\text{full}}
+        +
+        \mathrm{Bwd}^{(\ell)}_{\text{CAT}}
+    \Big)
+    +
+    \mathrm{Optim}_{\text{baseline}}(|A|)
+    +
+    \mathrm{Estimator}(d, r),
+\]
+where:
+\begin{itemize}
+    \item $\mathrm{Optim}_{\text{baseline}}(|A|)$ denotes the cost of the underlying optimiser restricted to the active coordinates,
+    \item $\mathrm{Estimator}(d, r)$ aggregates the per-layer low-rank update / query overheads of order $O(dr^2 + r^3)$ and $O(dr + |A|r)$ discussed above.
+\end{itemize}
+
+For each experimental configuration we instantiate these formulas with the actual layer dimensions $(m, n)$, convolutional shapes, $d_\ell$, $|A_\ell|$ and $r_\ell$ used by the model.
+The per-step FLOP cost is then multiplied by the number of optimisation steps to obtain an approximate total compute budget for that run.
+All ``FLOP-normalised'' comparisons in the main text and appendix (e.g.\ CAT vs AdamW at equalised compute) are based on these symbolic counts.
+
+\paragraph{Interpretation and limitations.}
+This accounting scheme is deliberately simple and transparent.
+It does not capture every implementation detail (kernel fusion, caching, hardware-specific optimisations), and it ignores constant-factor differences due to minor operations.
+However, it provides a consistent basis for comparing methods:
+\begin{itemize}
+    \item full-gradient baselines correspond to $|A|=d$; an all-active CAT path still includes any selector, estimator, bookkeeping, and dispatch overhead that the implementation executes;
+    \item CAT reduces the dominant backward cost approximately in proportion to $|A|/d$ while incurring additional low-rank overheads that are explicit in $d$ and $r$;
+    \item in the limit $|A| \to d$ and large $r$, the CAT cost smoothly approaches the baseline cost, ensuring that our accounting does not artificially favour CAT in regimes where it should not help.
+\end{itemize}
+We emphasise that these FLOP estimates are used \emph{only} to normalise and interpret experimental results; they are not a substitute for a fully optimised, low-level implementation with direct wall-clock measurement, which we leave to future systems work.
+
+
+
+
+\subsubsection{Error Decomposition}
+To quantify the error terms, we save gradient update steps through training on MNIST, CIFAR-10 and  datasets on MLP, CNN and ResNet architectures.
+These saved updates are treated as a training set for the proposed LRE method with active set size of 10\%, a fixed 50-step warm-up and two rank options of 4 and 16.
+Figure \ref{fig:assumptions_testing} displays each of these metrics, and takes 1 hour to run on retail hardware.
+We track the MSE, MAE and bias--variance decomposition on estimated parameters.
+A potential drawback to the CAT framework is that model distributions may drift and an online learning procedure may not capture these complex dynamics.
+The top row of the figure shows approximately stable empirical error throughout training, with only the under-parameterised MLP model exhibiting a positive trend. This is evidence of stability over the measured trajectory, not proof that the estimator has captured all distributional drift.
+The approximately stable sample bias and variance are consistent with a persistent model-mismatch component, but do not identify or prove that all changing dynamics have been captured.
+The reported bias--variance decomposition is variance-dominated on this diagnostic, while the measured sample bias is near zero at the reported scale. This does not establish exact unbiasedness or a zero-mean error assumption.
+To test for Gaussianity we track the skewness and excess kurtosis of the true gradients.
+The measured sample skewness is near zero, while excess kurtosis indicates heavy tails. These diagnostics motivate testing symmetric heavy-tailed models but do not by themselves justify a zero-mean error theorem.
+For accuracy and direct convergence testing we track the MSE and MAE of our online diagonal term, as well as tracing the mean of each.
+For all architectures, the low rank model has smaller diagonal MSE than the high-rank model.
+Intuitively, adding more ranks gives flexibility in correlation modelling, but with only a few hundred steps of warm-up data it also increases estimation noise in the diagonal entries.
+In any case, the diagonal error is several orders of magnitude smaller than the estimated error, meaning that most error comes from the low rank projection.
+Rank utilisation shows how saturated the low rank representation becomes, showing how well it can absorb new directions into its approximation.
+As one would expect, we reach maximum utilisation early in the training process.
+In summary, the LRE exhibits near-zero empirical bias on these diagnostics, with errors dominated by rank-limited approximation and heavy-tailed residual variation. This is empirical evidence rather than a proof of conditional unbiasedness.
+
+
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.95\linewidth]{figures/Nature_sub/multi_arch_lre_error_tiles.png}
+    \caption{Estimator error metrics. Top row displays estimation error, with the sides showing the MSE/MAE of the imputation. The middle shows the bias and variance of the imputation. The middle row quantifies the diagonal error, with MSE/MAE plots representing the estimation accuracy and the true values also plotted. The bottom row shows the shapes of the distribution, and quantifies how well the LRE learns them. Rank utilisation shows how saturated the estimator gets, with residual statistics showing any misspecification errors and the final RHS shows the final accuracy of any calculation based on the architecture type.}
+    \label{fig:assumptions_testing}
+\end{figure}
+
+
+\subsubsection{Ablations}
+These runs train a ResNet-18 model on CIFAR-10 datasets with many configurations of CAT.
+Unless specified, we use 100 epochs, 10 warm-up steps and 5 repeats per run.
+
+\noindent \textbf{Unconditional Estimation}
+To make a direct comparison, we show how the zero-fill baseline converges; it coincides with an unconditional-mean fill only in the zero-mean special case.
+Specifically, an estimator which places zero change during a step, and is functionally identical to Random Block Coordinate Descent.
+We use a learning rate of 0.1 and active set size of 10\% and random selection.
+For the CAT method, a $r_{max} = 20$ and a warm-up of 100 steps.
+Figure \ref{fig:ablation_unconditional} shows that LRE-CAT outperforms the zero-fill baseline by ~40\% over 5 repeats.
+\begin{figure}
+    \centering
+    \includegraphics[width=0.95\linewidth]{figures/Nature_sub/RBCD_zero_vs_lre_comparison.pdf}
+    \caption{ResNet-18 on CIFAR data with three repeats comparing the zero-fill baseline with CAT.}
+    \label{fig:ablation_unconditional}
+\end{figure}
+
+\noindent \textbf{LRE Parameters}
+We investigate the impact of $A^t$ and momentum on Accuracy on the ResNet-18 and CIFAR-10 experiment.
+Figure \ref{fig:ablation_selection} represents a clear outperformance at larger momentum values, although this is less obvious at the smaller active set sizes, as the worst performing run had $a^t = 0.01$ and 0.9 momentum.
+\begin{figure}
+    \centering
+    \includegraphics[width=0.95\linewidth]{figures/Nature_sub/LRE_Ablation_Overview.pdf}
+    \caption{ResNet-18 on CIFAR data with three repeats which compare the momentum parameterisation of CAT.}
+    \label{fig:LRE_Ablation_Overview}
+\end{figure}
+
+\noindent \textbf{Active Set Selection Method}
+We compare random parameter selection against variance maximisation and minimisation.
+With an active set size of 10\%, learning rate of 0.1 and $r_{max} = 10$, we train ResNet-18 models on CIFAR-10 or 100 epochs in back sizes of 512.
+The top-right tile in Figure \ref{fig:LRE_Ablation_Overview} shows poor performance for the minimum-variance selector.  Minimum marginal variance is not equivalent to weak correlation or low conditional informativeness, so this diagnostic is reported as a selector outcome rather than evidence for either interpretation.
+Choosing a variance maximising selection method appears to reduce the conditional error term significantly.
+The \verb|MAX_VAR| configuration in Figure \ref{fig:ablation_selection} has the best reported mean outcome among these selector diagnostics; the figure does not by itself establish a significance test or that marginal variance is a general measure of conditional informativeness.
+\begin{figure}
+    \centering
+    \includegraphics[width=0.95\linewidth]{figures/Nature_sub/ablation_selection.pdf}
+    \caption{ResNet-18 on CIFAR data with three repeats which compare variance based selection methods.}
+    \label{fig:ablation_selection}
+\end{figure}
+
+
+\noindent \textbf{Warm-up}
+We trained the ResNet-18 model on the CIFAR-10 dataset for 3 repeats with active set size 10\%, $r_{max} = 16$ and learning rate 0.1.
+\begin{table}[tbp]
+    \centering
+    \begin{tabular}{c|c|c}
+      Warm-up  &  Final Val Accuracy (\%)\\
+      2     & 55.72 $\pm$ 1.15 \\
+      20    & 55.44 $\pm$ 0.84 \\
+      200   & 55.64 $\pm$ 0.37 \\
+    \end{tabular}
+    \caption{Ablation of warm-up parameters on the ResNet-18 and CIFAR-10 configuration.}
+    \label{tab:tab_ablation_warmup}
+\end{table}
+
+
+
+
+\subsubsection{MLP on F/MNIST}
+To compare training on over- and under-parameterised models, we train MLP's on MNIST and FMNIST datasets.
+For this, we train with CAT configuration of: active set size 10\%, learning rate 0.0001, 20 Epochs, 100 warm-up steps, 0 momentum, and $r_{max} = 16$.
+The underparameterised model has 1 thousand parameters from a three ReLu-separated layers of [784, 84, 10] sizes while the overparameterised MLP had five ReLu layers of size [784, 1, 2, 7, 10].
+
+\subsubsection{ResNet-18 on CIFAR-10}
+\textbf{TIGER and other Adaptions}
+Implementing the Adam and TIGER adaptations inside the CAT framework required recycling estimator attributes.
+In all experiments we use the standard CAT optimiser as the base update, and switch on adaptive learning–rate variants via a flag in the same implementation.
+CAT(Adam) reuses the first and second moment statistics already maintained by the low-rank estimator (\textsc{estimator.mean} and diagonal D) to apply an Adam style update on the CAT gradient estimate, with no extra state and only $\mathcal{O}(n)$ additional FLOPs per step.
+CAT(TIGER) (known as CAT-ConditionalAdam in the code) further exploits the LRE model $UU^\top+\mathrm{diag}(D)$: for parameters whose gradients are estimated rather than observed, it augments the squared conditional mean with the conditional variance computed from the low-rank model, yielding a properly calibrated second moment for the Adam denominator.
+Both variants share the same active/observed-set and inactive/unobserved-set selection, warm-up, and update code as standard CAT, and differ only in how the Adam second moment is constructed, so that any change in accuracy or FLOP counts comes purely from the adaptive learning rate mechanism rather than from changes to the underlying CAT estimator.
+In both cases, for numerical stability we clamp the diagonal between [$10^{-6}, 10^{3}$].
+We also implement eigenvalue thresholding during covariance reduction and Residual tolerance checks to prevent degenerate updates.
+These operations are excluded from the historical arithmetic counter but may remain necessary in production; their realised cost is implementation-dependent.
+
+\textbf{Optimiser Benchmarking}
+To benchmark CAT against other optimisers, we trained the TIGER, CAT-Adam, Shampoo, K-FAC, AdamW, SGD and GaLore optimisers on three runs of ResNet-18 on the CIFAR-10 dataset for 100 epochs.
+In this experiment we track the backward and optimiser FLOPs, ignoring the forward FLOPs as they are identical across methods.
+\begin{table}[tbp]
+    \centering
+    \begin{tabular}{c|c|c|c}
+        Optimiser & Learning Rate & Key Hyperparameters & FLOP considerations \\
+        \hline
+        AdamW      & 1e-3                  & Default AdamW settings & first/second moment \\
+        SGD        & 1e-1 ($100\times$ base) & Higher LR typical for SGD & momentum \\
+        CAT (10\%) & 1e-2 ($10\times$ base)  &  \shortstack{$A_t = 0.1$\\ LRE estimator ($r_{\max}=8$, momentum$=0.9$)\\ MAX\_VAR selector\\ 100 warm-up steps\\ Adam-based LR adaptation} & \\
+        Shampoo    & 1e-3                  & \shortstack{momentum = 0.9\\ $\epsilon = 10^{-4}$\\update\_freq = 1\\precond\_decay = 0.99} & \shortstack{preconditioner matrix operations\\ update\_freq=1 means every step} \\
+        K-FAC      & 1e-3                  & \shortstack{momentum$=0.9$\\ stat\_decay$=0.95$\\ damping$=10^{-3}$\\ update\_freq$=1$} & \shortstack{Kronecker-factored curvature estimation\\ update\_freq=1} \\
+        GaLore     & 1e-3                  & \shortstack{rank$=16$\\ update\_proj\_gap$=50$\\ scale$=0.25$\\ std projection} & \shortstack{low-rank projection (rank=16)\\ projection updated every 50 steps}
+ \\
+    \end{tabular}
+    \label{tab:optimiser_config}
+\end{table}
+
+
+
+
+
+
+
+
+
+\subsubsection{Transformer on WikiText}
+In this experiment we train a decoder only Transformer model on the WikiText-2 (wikitext-2-raw-v1, HuggingFace \cite{huggingface_wikitext}) corpus for autoregressive language modelling.
+We use a 15,000 word lowercase, alphanumeric, whitespace split vocabulary with sequence length 128, and batch size 32.
+The model has 6 Transformer layers with 256 dimensional embeddings, 8 attention heads, 1024 dimensional feedforward layers, learned positional embeddings, pre LayerNorm, dropout 0.1, causal masking, and tied input output embeddings, with carefully scaled initialisations for the embeddings and LM head.
+We compare AdamW and the CAT optimiser under a fixed budget of 100 training epochs, both using \texttt{FP16} mixed precision, gradient clipping with \texttt{max\_norm = 1.0}, and the same cosine decay learning rate schedule.
+We use a $10\times$ higher learning rate for CAT and optimiser specific hyperparameters.
+For AdamW we use $\beta_1 = 0.9$ and $\beta_2 = 0.95$ with default weight decay, while CAT uses a low-rank estimator (LRE) with maximum rank $4$, an active ratio of $1\%$ of parameters per step, momentum $0.9$, Newton-Schulz updates, random parameter selection, $200$ warm-up steps, and the Adam configuration of learning rate adaptation.
+Three independent repeats per optimiser using different random seeds are run.
+We evaluate using cross entropy loss (ignoring padding tokens), next token prediction accuracy, and perplexity (the exponential of the validation loss).
+Figure \ref{fig:wikitext_transformer} displays the loss improvement that CAT finds, with clear late stage (Epoch 25 and 50 CAT and AdamW respectively) divergence in both cases.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.5\linewidth]{figures/Nature_sub/WikiText_Transformer_ValLoss_vs_CumulativeFLOPs.pdf}
+    \caption{Validation Loss vs log scaled Cumulative FLOPs for the WikiText-2 dataset with a Transformer.}
+    \label{fig:wikitext_transformer}
+\end{figure}
+
+\subsubsection{BERT on GLUE}
+In this experiment we fine-tune the  \verb|bert-base-uncased| model on a subset of the GLUE benchmark, evaluating on SST-2, MRPC, CoLA, and RTE tasks.
+We attach a single linear classification head on top of the pooled BERT representation and fine-tune all layers end-to-end, using the standard BERT WordPiece tokeniser with a maximum sequence length of 128 tokens,  \verb|max_length| padding, and truncation enabled.
+We compare AdamW and the proposed CAT optimiser under identical training conditions of 25 epochs and batch size 192, both using weight decay $0.01$, gradient clipping with \verb|max_norm = 1.0|, FP32 training, and a linear warm-up plus linear decay learning-rate schedule with warm-up ratio $0.1$ of the total training steps.
+For AdamW we use default hyperparameters $\beta_1 = 0.9$, $\beta_2 = 0.999$, and $\varepsilon = 10^{-8}$ with peak learning rate $2\times 10^{-5}$, while CAT uses an active ratio $A_t = 0.1$ (10\% of parameters per step), a low-rank estimator (LRE) with maximum rank $r_{\max} = 2$, momentum $0.9$, Newton-Schulz updates, a  \verb|Max_Var| parameter selector, and \textsc{Tiger} for conditional learning-rate adaptation, with peak learning rate $2\times 10^{-4}$.
+Models are trained with three independent repeats per optimiser and task, each using a different random seed.
+We evaluate using classification accuracy, cross-entropy loss, and perplexity $\exp(\text{loss})$ (clamped at $\exp(100)$).
+\begin{figure}
+    \centering
+    \includegraphics[width=0.5\linewidth]{figures/Nature_sub/flops_efficiency_glue_all_tasks.pdf}
+    \caption{Three repeats of BERT fine-tuning across a set of GLUE tasks.}
+    \label{fig:glue_bert}
+\end{figure}
+
+
+
+
+
+
+
+
+
+
+\subsubsection{Knowledge distillation with CAT on CIFAR-10}
+We study whether knowledge distillation (KD) reduces gradient variance sufficiently to support more aggressive CAT active-set ratios while preserving accuracy.
+We train a ResNet-34 teacher (adapted for $32{\times}32$ inputs by using a $3{\times}3$ first convolution with stride 1 and removing max-pooling) for 200 epochs on CIFAR-10, then distil into a ResNet-18 student with the same input adaptations.
+The student is trained for 100 epochs with batch size 512 and the standard cosine annealing (minimum learning rate $10^{-5}$), using three independent repeats with different seeds.
+For AdamW baselines we use learning rate $10^{-3}$, while CAT runs use learning rate $10^{-2}$ with a 200-step warm-up before activating sparse updates.
+KD uses temperature $T{=}4.0$, mixture weight $\alpha{=}0.5$, and label smoothing 0.1 on the label cross-entropy.
+The student objective is defined in the codebase.
+We compare (A) AdamW (no KD), (B) AdamW with KD, (C) CAT with $A_t{=}10\%$ (no KD), and CAT with KD through $a_t \in \{10\%, 5\%, 2\%\}$.
+We report validation accuracy curves versus epoch and versus cumulative algorithmic FLOPs, and summarise final accuracy as mean$\pm$std across repeats.
+FLOPs accounting includes teacher forward FLOPs only for KD (teacher frozen in \texttt{eval()} with no backward pass), and training the teacher is not considered in this FLOP accounting.
+
+\subsection{Loss-prioritised sampling with CAT on CIFAR-10}
+We test whether data efficiency (by sampling harder examples) and compute efficiency (sparse parameter updates via CAT) combine multiplicatively using a $2{\times}2$ design configuration: optimiser $\in\{\text{AdamW}, \text{CAT}\}$ crossed with sampling $\in\{\text{uniform}, \text{loss-prioritised}\}$.
+All methods train a CIFAR-10/ResNet-18 for 100 epochs with batch size 128, standard cosine annealing (minimum learning rate $10^{-5}$), label smoothing 0.1, and gradient clipping with $\texttt{max\_norm}{=}1.0$, using three repeats.
+AdamW uses learning rate $10^{-3}$, while CAT uses learning rate $10^{-2}$ with a 200-step warm-up before activating sparse updates (with $A_t{=}10\%$).
+Loss prioritised sampling maintains an EMA loss $\ell_i$ per example and samples with probability
+\[
+    p_i = \frac{(\ell_i+\epsilon)^\alpha}{\sum_j (\ell_j+\epsilon)^\alpha},
+\]
+with $\beta{=}0.9$ EMA decay, $\alpha{=}1.0$, and $\epsilon{=}10^{-3}$.
+To control bias, sampled examples receive importance weights
+\[
+    w_i = \left(\frac{1/N}{p_i}\right)^\gamma,
+\]
+with a $\gamma{=}0.5$ partial correction.
+We use bucketed sampling into five loss quantiles, sampled with probabilities $[0.05,0.10,0.20,0.25,0.40]$ from lowest to highest loss bin.
+We evaluate (A) AdamW with uniform, (B) AdamW with loss sampling, (C) CAT with uniform, and (D) CAT with loss sampling.
+
+\subsection{CAT-style embedding optimisation for recommendation (MovieLens-100K).}
+We evaluate CAT style sparsification in an embedding dominated recommender setting where memory bandwidth, rather than FLOPs, is the primary bottleneck.
+We use MovieLens-100K (80/20 split) and convert ratings to implicit feedback by labeling ratings $\geq 4.0$ as positive interactions and sampling an equal number of unobserved user-item pairs as negatives (1:1).
+The model is a DLRM-Lite architecture with user and item embedding tables of dimension 64, concatenated and passed through an MLP with hidden sizes $[128,64]$ (ReLU and dropout 0.1) to a binary logit trained with BCEWithLogitsLoss.
+Training uses 100 epochs, batch size 256, learning rate $10^{-3}$, and three repeats.
+We sparsify updates by selecting only a fraction $\rho \in \{1.0,0.5,0.25,0.125\}$ of embedding dimensions to update per step with a full update baseline.
+We quantify bandwidth by counting read/write bytes for the embedding vectors accessed in each batch:
+\[
+    \mathrm{Bytes} = 2(\mathrm{nnz\_users}+\mathrm{nnz\_items}) \cdot d_{\mathrm{emb}}\cdot \rho_{\mathrm{emb}}\cdot b,
+\]
+where $\mathrm{nnz\_users}$ and $\mathrm{nnz\_items}$ are the numbers of unique users/items in the batch, $d_{\mathrm{emb}}{=}64$, $b$ is bytes per element (e.g., 4 for FP32), and the factor 2 accounts for read and write.
+We report recommendation quality via AUC and NDCG@10, and efficiency via these as a function of cumulative embedding bytes.
+
+\subsection{Variational quantum circuits with CAT-style parameter selection.}
+We test CAT-style sparse gradient computation in variational quantum circuits (VQCs), where the dominant cost is measurement shots rather than FLOPs.
+We use a two-moons binary classification dataset (1000 points, 80/20 split, Gaussian noise $\sigma{=}0.1$) and a VQC simulator with 6 qubits and 20 layers.
+Each layer applies per-qubit $R_y$ and $R_z$ rotations with nearest-neighbour entanglement, with additional input-encoding weights, giving 252 trainable parameters.
+Gradients are computed via the parameter-shift rule, requiring two circuit evaluations per parameter, each estimated with $n_{\mathrm{shots}}{=}1000$ samples.
+Training uses 100 epochs, batch size 32, learning rate 0.01, and three repeats.
+We compare full-gradient training (all parameters shifted each step) against a historical selection-only diagnostic that computes gradients only for an active subset of parameters with fractions $A_t \in \{10\%, 5\%\}$, using 10 warm-up steps to initialise a variance EMA and then selecting the highest-variance parameters (MAX\_VAR).  Because this historical run does not conditionally complete inactive coordinates, it is not itself a complete CAT experiment; the planned quantum-CAT experiment uses Equation~\ref{eq:quantum_cat_completion} and includes the dense warm-up in cumulative shot accounting.
+Post-warm-up shot cost per step is tracked as $\mathrm{Shots/step} = 2|A_t|n_{\mathrm{shots}}$. Run-level savings additionally include the dense warm-up shots in Equation~\ref{eq:quantum_cumulative_shots}.
+We evaluate validation accuracy versus epoch and cumulative shots.
+
+
+
+
+\subsection{Distributed PRIDE on AWS}
+PRIDE applies CAT independently on each worker $w\in W$ and replaces per-step DDP synchronisation with infrequent averaging.
+Concretely, each worker maintains its own joint gradient model $G$ and parameters $\theta^t$.
+After warm-up, PRIDE synchronises only every $\mathrm{SF}$ steps, performing $\mathrm{AllReduceEstimator}(G)$ and $\mathrm{AllReduceParams}(\theta)$.
+A synchronisation transmits:
+\begin{enumerate}
+    \item parameters $\theta$, O($d$)
+    \item LRE diagonal $\Lambda_{\mathrm{diag}}$, O($d$)
+    \item LRE factor $U$, O($dr_{\max}$)
+    \item optional: moments $(m,v)$, O($2d$) for adaptive variants
+\end{enumerate}
+giving total communication $O\bigl(d(1+r_{\max})\bigr)$ (or $O\bigl(d(3+r_{\max})\bigr)$ with moments).
+Otherwise, each worker selects an active set $A_t\leftarrow \mathrm{SelectActiveSet}(\Lambda_{\mathrm{diag}},a_t)$, defines $S^t$, computes the partial gradient $g_{A^t}$, estimates the remaining coordinates $\hat g_{S^t}$, interleaves $\tilde g_t\leftarrow \mathcal I_{A^t,S^t}(g_{A^t},\hat g_{S^t})$, updates, and updates $\mathcal{G}$ as CAT did.
+The synchronisation schedule reduces the number of communication rounds by a factor of approximately $\mathrm{SF}$ relative to per-step synchronisation.  The payload of each PRIDE synchronisation is larger than a parameter-only average because it may also include estimator state and optimiser moments; this frequency effect is therefore distinct from any CAT-specific completion benefit.
+\begin{theorem}[PRIDE one-step descent with separated error sources]
+\label{theorem:PRIDE_one_step_descent}
+Let
+\[
+    d_{\mathrm{local}}^t
+    :=
+    \frac1W\sum_{w=1}^W\nabla\mathcal L(\theta^{t,(w)})
+    -\nabla\mathcal L(\bar\theta^t)
+\]
+be local-SGD/consensus drift.  Let $\bar e_{\mathrm{CAT}}^t$ be the averaged CAT population-gradient error evaluated with a synchronised reference estimator state, let $d_{\mathrm{state}}^t$ be the averaged difference caused by worker-local estimator states, and let $d_{\mathrm{avg}}^t$ be any inexact averaging/communication residual; exact AllReduce has $d_{\mathrm{avg}}^t=0$.  For $0<\eta\le1/L$,
+\begin{equation}
+\label{eq:pride_avg_descent}
+\begin{split}
+    \mathcal L(\bar\theta^{t+1})
+    \le{}&
+    \mathcal L(\bar\theta^t)
+    -
+    \frac{\eta}{2}\|\nabla\mathcal L(\bar\theta^t)\|_2^2
+    \\
+    &+
+    \frac{\eta}{2}
+    \|d_{\mathrm{local}}^t+\bar e_{\mathrm{CAT}}^t+d_{\mathrm{state}}^t+d_{\mathrm{avg}}^t\|_2^2.
+\end{split}
+\end{equation}
+This is proven in Appendix~\ref{proof:PRIDE}.
+\end{theorem}
+The same-frequency local-SGD comparator is obtained by setting $\bar e_{\mathrm{CAT}}^t=d_{\mathrm{state}}^t=d_{\mathrm{avg}}^t=0$ while retaining $d_{\mathrm{local}}^t$ and the same synchronisation frequency.  This separates a CAT-specific completion/state effect from the communication-frequency effect.  Larger $\mathrm{SF}$ reduces the number of communication rounds but generally increases the consensus-drift component.
+
+We implemented the PRIDE algorithm to run through DataBricks and AWS, training three repeats of ResNet-18 models on the CIFAR-10 dataset.
+We used a g4dn.12xlarge instance with four T4 GPUs.
+For PRIDE steps, we load the next batch onto the GPU and perform the forward pass to compute cross-entropy loss.
+Then, compute the training accuracy from logits and do the backward pass (standard autograd; as described above, we focus on algorithmic detail).
+We then step the CAT optimiser, which uses the low-rank estimator to form an adaptive update.
+During this, we trace FLOP counts for the active set selection, estimator update, conditional estimation, and learning-rate adaptation for the adaptive LR variant.
+We perform mid-epoch synchronisation every SYNC\_FREQ steps, which averages model parameters, estimator state, and optimiser moments whilst recording the communication bytes and time for this sync.
+We also synchronise at the end of each epoch, due to the validation step.
+
+

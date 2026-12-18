@@ -1,0 +1,213 @@
+\documentclass[tikz]{standalone}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{amsmath,amssymb, amsfonts, amsthm}
+
+\begin{document}
+\begin{tikzpicture}[
+  >=Latex,
+  font=\small,
+  nnnode/.style={circle,draw,thick,minimum size=8.5mm,inner sep=0pt},
+  lbl/.style={font=\scriptsize,inner sep=1pt}
+]
+
+% ---------------- A) Neural network ----------------
+\coordinate (L0) at (0,0);
+\node[nnnode] (x1) at ($(L0)+(0,0)$) {$x_1$};
+\node[nnnode] (x2) at ($(L0)+(0,2.2)$) {$x_2$};
+
+\node[nnnode] (h1) at ($(L0)+(2.3,0)$) {$+\,b^{(1)}_{1}$};
+\node[nnnode] (h2) at ($(L0)+(2.3,1.1)$) {$+\,b^{(1)}_{2}$};
+\node[nnnode] (h3) at ($(L0)+(2.3,2.2)$) {$+\,b^{(1)}_{3}$};
+
+\node[nnnode] (y)  at ($(L0)+(4.6,1.1)$) {$+\,b^{(2)}_{1}$};
+
+\tikzset{weightlabel/.style={lbl, sloped, allow upside down, pos=0.3, above=-0.5pt}}
+\foreach \S/\T/\L in {
+ x1/h1/{w^{(1)}_{1,1}},
+ x1/h2/{w^{(1)}_{2,1}},
+ x1/h3/{w^{(1)}_{3,1}},
+ x2/h1/{w^{(1)}_{1,2}},
+ x2/h2/{w^{(1)}_{2,2}},
+ x2/h3/{w^{(1)}_{3,2}}}{
+  \draw[thick] (\S) -- node[weightlabel] {$\L$} (\T);
+}
+\foreach \S/\L in {h1/{w^{(2)}_{1,1}}, h2/{w^{(2)}_{1,2}}, h3/{w^{(2)}_{1,3}}}{
+  \draw[thick] (\S) -- node[weightlabel] {$\L$} (y);
+}
+
+% ---------------- C) Parameter vector -------------------------------
+\coordinate (Psw) at ($(h3)+(30mm, -40mm)$);
+\def\pvw{1.20}\def\pvh{0.45}
+\draw[thick] (Psw) rectangle ++(\pvw, {13*\pvh});
+\foreach \k in {1,...,12} \draw ($(Psw)+(0,\k*\pvh)$) -- ++(\pvw,0);
+\node at ($(Psw)+(0.5*\pvw,12.5*\pvh)$) {$w^{(1)}_{1,1}$};
+\node at ($(Psw)+(0.5*\pvw,11.5*\pvh)$) {$w^{(1)}_{1,2}$};
+\node at ($(Psw)+(0.5*\pvw,10.5*\pvh)$) {$w^{(1)}_{2,1}$};
+\node at ($(Psw)+(0.5*\pvw, 9.5*\pvh)$) {$w^{(1)}_{2,2}$};
+\node at ($(Psw)+(0.5*\pvw, 8.5*\pvh)$) {$w^{(1)}_{3,1}$};
+\node at ($(Psw)+(0.5*\pvw, 7.5*\pvh)$) {$w^{(1)}_{3,2}$};
+\node at ($(Psw)+(0.5*\pvw, 6.5*\pvh)$) {$b^{(1)}_{1}$};
+\node at ($(Psw)+(0.5*\pvw, 5.5*\pvh)$) {$b^{(1)}_{2}$};
+\node at ($(Psw)+(0.5*\pvw, 4.5*\pvh)$) {$b^{(1)}_{3}$};
+\node at ($(Psw)+(0.5*\pvw, 3.5*\pvh)$) {$w^{(2)}_{1,1}$};
+\node at ($(Psw)+(0.5*\pvw, 2.5*\pvh)$) {$w^{(2)}_{1,2}$};
+\node at ($(Psw)+(0.5*\pvw, 1.5*\pvh)$) {$w^{(2)}_{1,3}$};
+\node at ($(Psw)+(0.5*\pvw, 0.5*\pvh)$) {$b^{(2)}_{1}$};
+
+% ---------------- D) Heatmap (main 17-col grid) + separate last column --------
+\coordinate (H0) at ($(Psw)+(\pvw+15mm,0)$);
+\def\nr{13}
+\def\s{\pvh}
+\def\ncMain{17}
+\def\sepGap{108mm}
+
+\tikzset{gridline/.style={line width=0.45pt, line cap=butt, line join=miter}}
+
+\newcommand{\fillcell}[2]{\fill[green!60!black] ($(H0)+({(#1-1)*\s},{(#2-1)*\s})$) rectangle ++(\s,\s);}
+\newcommand{\fillcol}[2]{\foreach \r in {#2} {\fillcell{#1}{\r}}}
+\newcommand{\filllast}[1]{\fill[green!60!black] ($(Hlast)+(0,{(#1-1)*\s})$) rectangle ++(\s,\s);}
+
+% Fills
+\foreach \r in {1,...,\nr} { \fillcell{1}{\r} }
+\foreach \r in {1,...,\nr} { \fillcell{2}{\r} }
+\foreach \r in {1,...,\nr} { \fillcell{3}{\r} }
+\fillcol{4}{12,9,6} \fillcol{5}{11,5,2} \fillcol{6}{10,7}
+\fillcol{7}{12,9,3} \fillcol{8}{10,6} \fillcol{9}{11,4}
+\fillcol{10}{9,7,3} \fillcol{11}{12,5} \fillcol{12}{10,4,1}
+\fillcol{13}{8,2} \fillcol{14}{11,6} \fillcol{15}{12,8,5}
+\fillcol{16}{9,3} \fillcol{17}{13,10,2}
+
+% Main grid
+\begin{scope}[shift={(H0)}]
+  \draw[gridline, step=\s] (0,0) grid (\ncMain*\s, \nr*\s);
+\end{scope}
+
+% Separate last column (col 18), mirroring col 17
+\coordinate (Hlast) at ($(H0)+(\ncMain*\s+\sepGap,0)$);
+\def\lastcolrows{13,10,2}
+\foreach \r in \lastcolrows { \fill[green!60!black] ($(Hlast)+(0,{(\r-1)*\s})$) rectangle ++(\s,\s); }
+\begin{scope}[shift={(Hlast)}]
+  \draw[gridline, step=\s] (0,0) grid (\s, \nr*\s);
+\end{scope}
+
+% --- lightly tint the WHITE targets in the separated column (exclude 13,10,2)
+\def\paleGreen{green!15}
+\foreach \r in {12,11,9,8,7,6,5,4,3,1}{
+  % fill the cell
+  \fill[\paleGreen]
+    ($ (Hlast) + (0,{(\r-1)*\s}) $) rectangle ++(\s,\s);
+  % redraw that cell's border so the grid lines stay on top
+  \draw[gridline]
+    ($ (Hlast) + (0,{(\r-1)*\s}) $) rectangle ++(\s,\s);
+}
+
+% ================= NEW (1): Sigma_T square above the gap ======================
+\def\CovWidth{12mm}
+\coordinate (GapSW) at ($(H0)+(\ncMain*\s + 85mm,\nr*\s + 72mm)$);
+\coordinate (GapNE) at ($(GapSW)+(\CovWidth,\CovWidth)$);
+\draw[thick] (GapSW) rectangle (GapNE);
+\node at ($(GapSW)!0.5!(GapNE)$) {$\Sigma_t$};
+
+% Midpoints of Σ_t edges
+\coordinate (SigmaCenter) at ($(GapSW)!0.5!(GapNE)$);
+\coordinate (SigmaWest)   at ($(GapSW |- SigmaCenter)$);
+\coordinate (SigmaEast)   at ($(GapNE |- SigmaCenter)$);
+\coordinate (SigmaNorth)  at ($(SigmaCenter |- GapNE)$); % top edge midpoint
+
+% ----- Fan-out (dashed) from NN into vector & across heatmap ------------------
+\coordinate (NNmid) at (y);
+\def\xleft{-27mm}
+\coordinate (A0) at ($(NNmid)+(\xleft,+16mm)$);
+\coordinate (A1) at ($(NNmid)+(\xleft,-16mm)$);
+\coordinate (Vtop) at ($(Psw)+(0,13*\pvh +  60mm)$);
+\coordinate (Vbot) at ($(Psw)+(0,-3mm)$);
+\draw[dashed,-{Latex[length=2mm]}] (A0) -- (Vtop);
+\draw[dashed,-{Latex[length=2mm]}] (A1) -- (Vbot);
+\coordinate (HeatRight) at ($(H0)+(\ncMain*\s,0)$);
+\draw[dashed,-{Latex[length=2mm]}] (Vtop) -- (HeatRight |- Vtop);
+\draw[dashed,-{Latex[length=2mm]}] (Vbot) -- (HeatRight |- Vbot);
+
+% ================= BLACK ARROWS: last main col -> left bus -> Σ_t =============
+\coordinate (HeatRightEdge) at ($(H0)+(\ncMain*\s,0)$);
+\def\busdx{6mm}
+\coordinate (BusBase) at ($(HeatRightEdge)+(\busdx,0)$);
+\draw[very thick]                        (BusBase) -- (BusBase |- SigmaWest);
+\draw[very thick,-{Latex[length=3mm]}]   (BusBase |- SigmaWest) -- (SigmaWest);
+
+% label the LEFT bus g_{A_t}
+\node at ($ (BusBase)!0.5!(BusBase |- SigmaWest) + (5mm, 0)$) {$g_{A_t}$};
+
+% feeders from main col 17 (rows 13,10,2)
+\def\srcCol{17}
+\coordinate (MainC13) at ($(H0)+(\srcCol*\s-\s/2,12.5*\s)$);
+\coordinate (MainC10) at ($(H0)+(\srcCol*\s-\s/2, 9.5*\s)$);
+\coordinate (MainC02) at ($(H0)+(\srcCol*\s-\s/2, 1.5*\s)$);
+\draw[thick,-{Latex[length=2mm]}] (MainC13) -- ($(BusBase |- MainC13)$);
+\draw[thick,-{Latex[length=2mm]}] (MainC10) -- ($(BusBase |- MainC10)$);
+\draw[thick,-{Latex[length=2mm]}] (MainC02) -- ($(BusBase |- MainC02)$);
+
+% label "A" on the LEFT covariance-arrow segment
+\node[lbl] at ($ (BusBase |- SigmaWest)!0.5!(SigmaWest) + (-10mm,3mm) $) {$\left[\nabla_{\theta^t} \mathcal{L}^t(\theta^t)\right]_{A_t}$};
+
+% ================ Right side: Σ_t -> right bus -> separated col (WHITE) =======
+\def\busdxR{6mm}
+\coordinate (RightBusBase) at ($(Hlast)+(\s+\busdxR,0)+(-10mm,0)$);
+\coordinate (RightBusTop)  at (RightBusBase |- SigmaEast);
+\draw[very thick,-{Latex[length=3mm]}] (SigmaEast) -- (RightBusTop);
+\draw[very thick]                       (RightBusTop) -- (RightBusBase);
+
+% label the RIGHT bus g_{S_t}
+\node at ($ (RightBusBase)!0.5!(RightBusTop)  - (5mm, 0)$) {$\hat g_{S_t}$};
+
+% label "B" on the RIGHT covariance-arrow segment
+\node[lbl] at ($ (SigmaEast)!0.5!(RightBusTop) + (8mm,3mm) $) {$\mathbb{E} \left[g^{t}_{S_t} \mid g^t_{A_t}\right]$};
+
+% feeders from RIGHT bus into WHITE cells (all except 13,10,2)
+\coordinate (InCellR12) at ($(Hlast)+(\s/2,11.5*\s)$);
+\coordinate (InCellR11) at ($(Hlast)+(\s/2,10.5*\s)$);
+\coordinate (InCellR09) at ($(Hlast)+(\s/2, 8.5*\s)$);
+\coordinate (InCellR08) at ($(Hlast)+(\s/2, 7.5*\s)$);
+\coordinate (InCellR07) at ($(Hlast)+(\s/2, 6.5*\s)$);
+\coordinate (InCellR06) at ($(Hlast)+(\s/2, 5.5*\s)$);
+\coordinate (InCellR05) at ($(Hlast)+(\s/2, 4.5*\s)$);
+\coordinate (InCellR04) at ($(Hlast)+(\s/2, 3.5*\s)$);
+\coordinate (InCellR03) at ($(Hlast)+(\s/2, 2.5*\s)$);
+\coordinate (InCellR01) at ($(Hlast)+(\s/2, 0.5*\s)$);
+\draw[thick,-{Latex[length=2mm]}] (RightBusBase |- InCellR12) -- (InCellR12);
+\draw[thick,-{Latex[length=2mm]}] (RightBusBase |- InCellR11) -- (InCellR11);
+\draw[thick,-{Latex[length=2mm]}] (RightBusBase |- InCellR09) -- (InCellR09);
+\draw[thick,-{Latex[length=2mm]}] (RightBusBase |- InCellR08) -- (InCellR08);
+\draw[thick,-{Latex[length=2mm]}] (RightBusBase |- InCellR07) -- (InCellR07);
+\draw[thick,-{Latex[length=2mm]}] (RightBusBase |- InCellR06) -- (InCellR06);
+\draw[thick,-{Latex[length=2mm]}] (RightBusBase |- InCellR05) -- (InCellR05);
+\draw[thick,-{Latex[length=2mm]}] (RightBusBase |- InCellR04) -- (InCellR04);
+\draw[thick,-{Latex[length=2mm]}] (RightBusBase |- InCellR03) -- (InCellR03);
+\draw[thick,-{Latex[length=2mm]}] (RightBusBase |- InCellR01) -- (InCellR01);
+
+
+
+% =================== Little loop above Σ_t with label "SVD" ===================
+% small rectangle above Σ_t
+\coordinate (LoopSW) at ($(SigmaNorth)+(-9mm,6mm)$);
+\coordinate (LoopNE) at ($(SigmaNorth)+( 9mm,16mm)$);
+\coordinate (LoopNW) at (LoopSW |- LoopNE);
+\coordinate (LoopSE) at (LoopNE |- LoopSW);
+
+\draw[thick] (LoopSW) rectangle (LoopNE);
+\node at ($(LoopSW)!0.5!(LoopNE)$) {SVD};
+
+% two neat arrows between Σ_t (top edge) and the loop
+% left: Σ_t -> SVD (into the loop)
+\coordinate (SigmaNorthL) at ($(SigmaNorth)+(-2mm,0)$);
+\coordinate (LoopBottomL) at (SigmaNorthL |- LoopSW);  % bottom of loop, same x
+\draw[thick,-{Latex[length=2mm]}] (SigmaNorthL) -- (LoopBottomL);
+
+% right: SVD -> Σ_t (out of the loop)
+\coordinate (SigmaNorthR) at ($(SigmaNorth)+( 2mm,0)$);
+\coordinate (LoopBottomR) at (SigmaNorthR |- LoopSW);  % bottom of loop, same x
+\draw[thick,-{Latex[length=2mm]}] (LoopBottomR) -- (SigmaNorthR);
+
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,111 @@
+
+[CAT]
+active_ratio = 1.0
+closure = "gradient"
+compute_level = "dense"
+enabled = true
+warmup_steps = 0
+
+[CAT.distribution]
+name = "gaussian_mvn"
+
+[CAT.estimator]
+name = "lowrank_diagonal"
+
+[CAT.estimator.lowrank]
+eig_abs_tol = 1e-12
+eig_tol = 0.0001
+projection_ridge = 1e-06
+r_max = 16
+reference_atol = 1e-06
+reference_rtol = 1e-05
+residual_abs_tol = 1e-12
+residual_rel_tol = 0.001
+symmetry_atol = 1e-10
+
+[CAT.estimator.psd]
+cond_var_abs_tol = 1e-10
+cond_var_rel_tol = 1e-06
+condition_fail = 1000000000000.0
+condition_warn = 100000000.0
+d_max = 1000000.0
+d_min = 1e-08
+jitter_initial = 1e-06
+jitter_max = 0.01
+jitter_multiplier = 10.0
+on_failure = "rescue"
+project_small_matrices = true
+solve_clamp_fraction_fail = 0.5
+solve_clamp_fraction_warn = 0.05
+
+[CAT.selector]
+name = "random_sparse_architectural"
+unit = "quantum_parameter"
+
+[data]
+batch_size = 32
+dataset = "synthetic_binary"
+eval_batch_size = 32
+num_workers = 4
+pin_memory = true
+prepared_manifest = "data/manifest.json"
+root = "data"
+
+[experiment]
+device = "cuda"
+name = "synthetic_binary_vqc120_cat_all_active_lre_random_sparse_architectural_gradient_dense_seed1"
+seed = 1
+
+[model]
+activation = "quantum_ry_rz"
+bias = false
+hidden_dims = [6, 10]
+input_dim = 2
+name = "vqc120"
+output_dim = 1
+[optimizer]
+grad_clip_norm = 0.0
+learning_rate = 0.01
+rule = "sgd"
+weight_decay = 0.0
+grad_clip_scope = "none"
+weight_decay_mode = "none"
+weight_decay_scope = "none"
+
+[protocol]
+angle_dtype = "float32"
+card_id = "synthetic_binary_vqc120"
+class0_mean = [-1.0, -1.0]
+class1_mean = [1.0, 1.0]
+class_examples = 500
+covariance = "identity"
+layers = 10
+parameter_count = 120
+parameters_per_qubit_layer = 2
+qubits = 6
+statevector_dtype = "complex64"
+train_examples = 800
+validation_examples = 200
+
+[quantum]
+backend = "vqc120_statevector_shots"
+shots_per_expectation = 1000
+parameter_shift = true
+
+[training]
+allow_tf32 = false
+deterministic_algorithms = false
+epochs = 100
+loss = "binary_cross_entropy"
+max_steps = 0
+validation_max_batches = 0
+
+[optimizer.lr_schedule]
+kind = "constant"
+
+[training.precision]
+policy = "fp32"
+
+[use_case]
+name = "synthetic_binary_vqc120"
+protocol_id = "synthetic_binary_vqc120"

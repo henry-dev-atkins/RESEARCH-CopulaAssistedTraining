@@ -1,0 +1,16 @@
+
+[experiment]
+name = "graph_closed_16expert_graph_closed_active_1of8_seed0"
+seed = 0
+device = "cuda"
+
+[diagnostic]
+kind = "graph_scaling"
+
+[graph_scaling]
+algorithm = "graph_closed"
+active_fraction = 0.125
+steps = 2048
+batch_size = 256
+
+

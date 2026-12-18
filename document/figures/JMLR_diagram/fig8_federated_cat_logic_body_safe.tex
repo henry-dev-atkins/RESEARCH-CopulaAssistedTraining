@@ -1,0 +1,80 @@
+% fig8_federated_cat_logic_body_safe.tex -- v6 cleaner layout
+\begingroup
+\providecolor{CATgreen}{RGB}{0,150,35}
+\providecolor{CATsoftgreen}{RGB}{232,246,232}
+\providecolor{CATblue}{RGB}{30,92,170}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex,line cap=round,line join=round]
+\path[use as bounding box] (-0.4,-0.8) rectangle (16.8,7.25);
+\tikzset{
+  nnnode/.style={circle,draw=black,line width=0.48pt,minimum size=4.0mm,inner sep=0pt},
+  active/.style={circle,draw=CATgreen,fill=CATsoftgreen,line width=0.72pt,minimum size=4.0mm,inner sep=0pt},
+  edge/.style={line width=0.34pt,black},
+  edgeA/.style={line width=0.56pt,CATgreen},
+  arr/.style={-Latex,line width=0.62pt,black},
+  barr/.style={-Latex,line width=0.62pt,CATblue,dashed},
+  server/.style={draw=black,line width=0.66pt,rounded corners=3pt,fill=white,minimum width=3.15cm,minimum height=3.25cm},}
+\node[font=\LARGE\bfseries] at (8.2,6.92) {Federated CAT logic};
+
+\newcommand{\DataIcon}[2]{\begin{scope}[shift={(#1,#2)},scale=0.80]
+  \draw[line width=0.48pt] (0,0) ellipse (0.30 and 0.09);
+  \draw[line width=0.48pt] (-0.30,0)--(-0.30,-0.50); \draw[line width=0.48pt] (0.30,0)--(0.30,-0.50);
+  \draw[line width=0.48pt] (-0.30,-0.17) arc[start angle=180,end angle=360,x radius=0.30,y radius=0.09];
+  \draw[line width=0.48pt] (-0.30,-0.34) arc[start angle=180,end angle=360,x radius=0.30,y radius=0.09];
+  \draw[line width=0.48pt] (0,-0.50) ellipse (0.30 and 0.09);\end{scope}}
+\newcommand{\ClientNN}[4]{\begin{scope}[shift={(#1,#2)},scale=0.72]
+  \coordinate (x1) at (0,0.50); \coordinate (x2) at (0,0); \coordinate (x3) at (0,-0.50);
+  \coordinate (h1) at (0.78,0.54); \coordinate (h2) at (0.78,0); \coordinate (h3) at (0.78,-0.54);
+  \coordinate (y1) at (1.50,0.34); \coordinate (y2) at (1.50,-0.34);
+  \foreach \x in {x1,x2,x3}{\foreach \h in {h1,h2,h3}{\draw[edge] (\x)--(\h);}}
+  \foreach \h in {h1,h2,h3}{\foreach \y in {y1,y2}{\draw[edge] (\h)--(\y);}}
+  \ifnum#3=1 \draw[edgeA] (x1)--(h1); \draw[edgeA] (x2)--(h1); \draw[edgeA] (h1)--(y1); \draw[edgeA] (x2)--(h3); \draw[edgeA] (x3)--(h3); \draw[edgeA] (h3)--(y2);\fi
+  \ifnum#3=2 \draw[edgeA] (x1)--(h1); \draw[edgeA] (x2)--(h2); \draw[edgeA] (x3)--(h3); \draw[edgeA] (h1)--(y1); \draw[edgeA] (h2)--(y1); \draw[edgeA] (h3)--(y2);\fi
+  \ifnum#3=3 \draw[edgeA] (x1)--(h1); \draw[edgeA] (x2)--(h2); \draw[edgeA] (h1)--(y1); \draw[edgeA] (h2)--(y2);\fi
+  \ifnum#3=4 \draw[edgeA] (x1)--(h1); \draw[edgeA] (x2)--(h1); \draw[edgeA] (x2)--(h3); \draw[edgeA] (x3)--(h3); \draw[edgeA] (h1)--(y1); \draw[edgeA] (h3)--(y2);\fi
+  \foreach \p in {x1,x2,x3,y1,y2}{\node[nnnode] at (\p) {};}
+  \ifnum#3=1 \node[active] at (h1) {}; \node[nnnode] at (h2) {}; \node[active] at (h3) {};\fi
+  \ifnum#3=2 \node[active] at (h1) {}; \node[active] at (h2) {}; \node[active] at (h3) {};\fi
+  \ifnum#3=3 \node[active] at (h1) {}; \node[active] at (h2) {}; \node[nnnode] at (h3) {};\fi
+  \ifnum#3=4 \node[active] at (h1) {}; \node[nnnode] at (h2) {}; \node[active] at (h3) {};\fi
+  \node[font=\normalsize,text=CATgreen,fill=white,inner sep=0.4pt] at (0.78,0.93) {$A_t^{(#4)}$};
+\end{scope}}
+\newcommand{\Client}[5]{% title, k, x, y, pattern
+  \node[font=\large\bfseries] at (#3,#4+1.18) {#1};
+  \node[font=\normalsize] at (#3-2.05,#4+0.14) {$D_{#2}$};
+  \DataIcon{#3-1.95}{#4-0.28}
+  \draw[black!40,dotted,line width=0.48pt] (#3-1.33,#4-0.78)--(#3-1.33,#4+0.46);
+  \node[font=\normalsize] at (#3-0.92,#4+0.02) {$\theta_t$};
+  \draw[arr] (#3-0.72,#4+0.02)--(#3-0.18,#4+0.02);
+  \ClientNN{#3-0.02}{#4+0.02}{#5}{#2}}
+
+% clients
+\Client{Client 1}{1}{2.90}{4.90}{1}
+\Client{Client 2}{2}{2.90}{1.25}{2}
+\Client{Client 3}{3}{13.50}{4.90}{3}
+\Client{Client 4}{4}{13.50}{1.25}{4}
+
+% server / estimator
+\node[server] (S) at (8.20,3.00) {};
+\node[font=\normalsize] at (8.20,4.22) {server / estimator};
+\node[circle,draw=black,line width=0.66pt,minimum size=8.3mm,inner sep=0pt,font=\Large] (sum) at (7.82,3.18) {$\Sigma$};
+\node[font=\scriptsize] at (7.25,3.58) {aggregate};
+\draw[arr] (sum)--(8.80,3.18) node[right,font=\Large] {$\widehat g_t$};
+\node[draw=black,line width=0.54pt,rounded corners=2pt,minimum width=1.22cm,minimum height=0.42cm,font=\small] (est) at (7.82,2.22) {estimator};
+\draw[arr] (sum)--(est) node[midway,right,font=\scriptsize] {complete};
+\draw[arr] (est)--(7.82,1.44) node[below,font=\Large] {$\theta_{t+1}$};
+
+% uploads (straight and uncluttered)
+\draw[arr] (4.48,4.70)--(6.55,3.58);
+\draw[arr] (4.48,1.45)--(6.55,2.35);
+\draw[arr] (13.08,4.70)--(9.85,3.58);
+\draw[arr] (13.08,1.45)--(9.85,2.35);
+\node[font=\small,fill=white,inner sep=0.6pt] at (8.20,0.55) {$u_t^{(k)}=(A_t^{(k)},g_{A_t}^{(k)})$};
+
+% broadcasts (simple, uncluttered)
+\draw[barr] (6.72,4.05) .. controls (5.70,5.05) and (4.55,5.45) .. (3.55,5.45);
+\draw[barr] (6.72,1.95) .. controls (5.70,1.00) and (4.55,0.62) .. (3.55,0.62);
+\draw[barr] (9.68,4.05) .. controls (10.70,5.05) and (11.85,5.45) .. (12.85,5.45);
+\draw[barr] (9.68,1.95) .. controls (10.70,1.00) and (11.85,0.62) .. (12.85,0.62);
+\node[font=\small,text=CATblue,fill=white,inner sep=0.8pt] at (8.20,5.82) {broadcast $\theta_{t+1},\widehat g_t$};
+\end{tikzpicture}
+\endgroup

@@ -1,0 +1,43 @@
+% fig3_training_loss_body_safe.tex -- v6 legend only
+\begingroup
+\pgfplotsset{compat=1.18}
+\definecolor{Warm}{RGB}{251,238,220}
+\definecolor{SGDGray}{RGB}{95,95,95}
+\definecolor{CATBlue}{RGB}{30,92,170}
+\definecolor{IdealGreen}{RGB}{0,130,35}
+\definecolor{MissRed}{RGB}{200,70,45}
+\definecolor{Guide}{RGB}{90,90,90}
+\begin{tikzpicture}
+\begin{axis}[
+  title={Training loss}, title style={font=\Large},
+  xlabel={training step / epoch}, ylabel={training loss},
+  xmode=log, ymode=log, xmin=1, xmax=1e6, ymin=1e-6, ymax=1,
+  axis line style={line width=0.55pt}, tick style={line width=0.45pt}, ticklabel style={font=\small}, label style={font=\normalsize},
+  legend style={draw=black!30, fill=white, font=\small, at={(0.72,0.78)}, anchor=center},
+  legend cell align=left, clip=false, axis on top=true, samples=240,
+]
+  \fill[Warm, opacity=0.75] (axis cs:1,1e-6) rectangle (axis cs:20,1);
+  \node[font=\small, text=black!55, anchor=west] at (axis cs:2.2,5e-6) {dense / full};
+
+  \addplot[SGDGray, line width=1.0pt, domain=1:1e6]
+    {x<=20 ? 0.70*pow(x,-1.34) : 1.25e-3 + (0.70*pow(20,-1.34)-1.25e-3)*pow(x/20,-0.72)};
+  \addlegendentry{SGD}
+  \addplot[MissRed, dashed, line width=1.0pt, domain=1:1e6]
+    {x<=20 ? 0.70*pow(x,-1.34) : 1.75e-4 + (0.70*pow(20,-1.34)-1.75e-4)*pow(x/20,-1.25)};
+  \addlegendentry{misspecified CAT}
+  \addplot[CATBlue, line width=1.0pt, domain=1:1e6]
+    {x<=20 ? 0.70*pow(x,-1.34) : 2.4e-5 + (0.70*pow(20,-1.34)-2.4e-5)*pow(x/20,-1.55)};
+  \addlegendentry{implemented CAT}
+  \addplot[IdealGreen, dashdotted, line width=1.0pt, domain=1:1e6]
+    {x<=20 ? 0.70*pow(x,-1.34) : 3.5e-6 + (0.70*pow(20,-1.34)-3.5e-6)*pow(x/20,-2.05)};
+  \addlegendentry{ideal CAT}
+
+  \addplot[Guide, densely dotted, line width=0.65pt, domain=20:1e6] {1.25e-3};
+  \addlegendentry{SGD floor}
+  \addplot[Guide, dash pattern=on 4pt off 1.6pt on 1pt off 1.6pt, line width=0.65pt, domain=20:1e6] {2.4e-5};
+  \addlegendentry{implemented bound}
+  \addplot[Guide, dashed, line width=0.65pt, domain=20:1e6] {3.5e-6};
+  \addlegendentry{ideal asymptote}
+\end{axis}
+\end{tikzpicture}
+\endgroup

@@ -1,0 +1,12 @@
+extends = ["../../test-suite/cifar10_resnet18/reference_condition/experiment.toml"]
+
+[experiment]
+name = "diagnostic_cifar10_resnet18_reference_subset_runtime_3"
+
+[data.subset]
+train_examples = 1536
+val_examples = 256
+selection = "first_after_seeded_shuffle"
+
+[training]
+max_steps = 3

@@ -1,0 +1,7 @@
+extends = ["../../paper-suite/mnist_mlp/cat_ar0p1_lre_random_gradient_cpp/seed0/experiment.toml"]
+
+[experiment]
+name = "mnist_mlp_lre_cpp_400_current"
+
+[training]
+max_steps = 400

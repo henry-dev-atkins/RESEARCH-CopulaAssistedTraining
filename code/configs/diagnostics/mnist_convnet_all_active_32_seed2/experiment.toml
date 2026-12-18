@@ -1,0 +1,5 @@
+extends = ["../../diagnostics/mnist_convnet_all_active_32/experiment.toml"]
+
+[experiment]
+name = "mnist_convnet_all_active_32_seed2"
+seed = 2

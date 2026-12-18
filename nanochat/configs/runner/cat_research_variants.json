@@ -1,0 +1,536 @@
+{
+  "defaults": {
+    "eval_every": 25,
+    "log_every": 25,
+    "save_every": 0,
+    "save_checkpoints": false
+  },
+  "variants": [
+    {
+      "id": "fraction_layer_a0p05",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.05,
+        "selector": "window",
+        "cat_closure": "layer",
+        "skip_inactive_layers": true,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "fraction_layer_a0p08",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.08,
+        "selector": "window",
+        "cat_closure": "layer",
+        "skip_inactive_layers": true,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "fraction_layer_a0p12",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.12,
+        "selector": "window",
+        "cat_closure": "layer",
+        "skip_inactive_layers": true,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "fraction_layer_a0p15",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.15,
+        "selector": "window",
+        "cat_closure": "layer",
+        "skip_inactive_layers": true,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "fraction_layer_a0p25",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.25,
+        "selector": "window",
+        "cat_closure": "layer",
+        "skip_inactive_layers": true,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "fraction_layer_a0p5",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.5,
+        "selector": "window",
+        "cat_closure": "layer",
+        "skip_inactive_layers": true,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "selector_window_matrix_a0p005",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.005,
+        "selector": "window",
+        "cat_closure": "matrix",
+        "warmup_steps": 2,
+        "refresh_interval": 0,
+        "skip_inactive_layers": false,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "selector_cyclic_matrix_a0p005",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.005,
+        "selector": "cyclic",
+        "cat_closure": "matrix",
+        "warmup_steps": 2,
+        "refresh_interval": 0,
+        "skip_inactive_layers": false,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "selector_random_matrix_a0p005",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.005,
+        "selector": "random",
+        "cat_closure": "matrix",
+        "warmup_steps": 2,
+        "refresh_interval": 0,
+        "skip_inactive_layers": false,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "selector_window_matrix_a0p01",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.01,
+        "selector": "window",
+        "cat_closure": "matrix",
+        "warmup_steps": 2,
+        "refresh_interval": 0,
+        "skip_inactive_layers": false,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "selector_cyclic_matrix_a0p01",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.01,
+        "selector": "cyclic",
+        "cat_closure": "matrix",
+        "warmup_steps": 2,
+        "refresh_interval": 0,
+        "skip_inactive_layers": false,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "selector_random_matrix_a0p01",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.01,
+        "selector": "random",
+        "cat_closure": "matrix",
+        "warmup_steps": 2,
+        "refresh_interval": 0,
+        "skip_inactive_layers": false,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "selector_window_matrix_a0p02",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.02,
+        "selector": "window",
+        "cat_closure": "matrix",
+        "warmup_steps": 2,
+        "refresh_interval": 0,
+        "skip_inactive_layers": false,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "selector_cyclic_matrix_a0p02",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.02,
+        "selector": "cyclic",
+        "cat_closure": "matrix",
+        "warmup_steps": 2,
+        "refresh_interval": 0,
+        "skip_inactive_layers": false,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "selector_random_matrix_a0p02",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.02,
+        "selector": "random",
+        "cat_closure": "matrix",
+        "warmup_steps": 2,
+        "refresh_interval": 0,
+        "skip_inactive_layers": false,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "selector_window_matrix_a0p05",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.05,
+        "selector": "window",
+        "cat_closure": "matrix",
+        "warmup_steps": 2,
+        "refresh_interval": 0,
+        "skip_inactive_layers": false,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "selector_cyclic_matrix_a0p05",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.05,
+        "selector": "cyclic",
+        "cat_closure": "matrix",
+        "warmup_steps": 2,
+        "refresh_interval": 0,
+        "skip_inactive_layers": false,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "selector_random_matrix_a0p05",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.05,
+        "selector": "random",
+        "cat_closure": "matrix",
+        "warmup_steps": 2,
+        "refresh_interval": 0,
+        "skip_inactive_layers": false,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "selector_window_matrix_a0p08",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.08,
+        "selector": "window",
+        "cat_closure": "matrix",
+        "warmup_steps": 2,
+        "refresh_interval": 0,
+        "skip_inactive_layers": false,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "selector_cyclic_matrix_a0p08",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.08,
+        "selector": "cyclic",
+        "cat_closure": "matrix",
+        "warmup_steps": 2,
+        "refresh_interval": 0,
+        "skip_inactive_layers": false,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "selector_random_matrix_a0p08",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.08,
+        "selector": "random",
+        "cat_closure": "matrix",
+        "warmup_steps": 2,
+        "refresh_interval": 0,
+        "skip_inactive_layers": false,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "selector_window_matrix_a0p1",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.1,
+        "selector": "window",
+        "cat_closure": "matrix",
+        "warmup_steps": 2,
+        "refresh_interval": 0,
+        "skip_inactive_layers": false,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "selector_cyclic_matrix_a0p1",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.1,
+        "selector": "cyclic",
+        "cat_closure": "matrix",
+        "warmup_steps": 2,
+        "refresh_interval": 0,
+        "skip_inactive_layers": false,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "selector_random_matrix_a0p1",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.1,
+        "selector": "random",
+        "cat_closure": "matrix",
+        "warmup_steps": 2,
+        "refresh_interval": 0,
+        "skip_inactive_layers": false,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "selector_window_matrix_a0p12",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.12,
+        "selector": "window",
+        "cat_closure": "matrix",
+        "warmup_steps": 2,
+        "refresh_interval": 0,
+        "skip_inactive_layers": false,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "selector_cyclic_matrix_a0p12",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.12,
+        "selector": "cyclic",
+        "cat_closure": "matrix",
+        "warmup_steps": 2,
+        "refresh_interval": 0,
+        "skip_inactive_layers": false,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "selector_random_matrix_a0p12",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.12,
+        "selector": "random",
+        "cat_closure": "matrix",
+        "warmup_steps": 2,
+        "refresh_interval": 0,
+        "skip_inactive_layers": false,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "optimiser_beta1_0",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.1,
+        "selector": "window",
+        "cat_closure": "layer",
+        "skip_inactive_layers": true,
+        "update_inactive": false,
+        "beta1": 0,
+        "beta2": 0.95
+      }
+    },
+    {
+      "id": "optimiser_default",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.1,
+        "selector": "window",
+        "cat_closure": "layer",
+        "skip_inactive_layers": true,
+        "update_inactive": false,
+        "beta1": 0.9,
+        "beta2": 0.95
+      }
+    },
+    {
+      "id": "optimiser_beta2_0p90",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.1,
+        "selector": "window",
+        "cat_closure": "layer",
+        "skip_inactive_layers": true,
+        "update_inactive": false,
+        "beta1": 0.9,
+        "beta2": 0.9
+      }
+    },
+    {
+      "id": "optimiser_beta2_0p99",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.1,
+        "selector": "window",
+        "cat_closure": "layer",
+        "skip_inactive_layers": true,
+        "update_inactive": false,
+        "beta1": 0.9,
+        "beta2": 0.99
+      }
+    },
+    {
+      "id": "estimator_default",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.1,
+        "selector": "window",
+        "cat_closure": "layer",
+        "skip_inactive_layers": true,
+        "beta1": 0.9,
+        "beta2": 0.95,
+        "update_inactive": true
+      }
+    },
+    {
+      "id": "estimator_rank4",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.1,
+        "selector": "window",
+        "cat_closure": "layer",
+        "skip_inactive_layers": true,
+        "beta1": 0.9,
+        "beta2": 0.95,
+        "update_inactive": true,
+        "rank": 4
+      }
+    },
+    {
+      "id": "estimator_beta0p8",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.1,
+        "selector": "window",
+        "cat_closure": "layer",
+        "skip_inactive_layers": true,
+        "beta1": 0.9,
+        "beta2": 0.95,
+        "update_inactive": true,
+        "cat_beta": 0.8
+      }
+    },
+    {
+      "id": "estimator_refresh64",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.1,
+        "selector": "window",
+        "cat_closure": "layer",
+        "skip_inactive_layers": true,
+        "beta1": 0.9,
+        "beta2": 0.95,
+        "update_inactive": true,
+        "refresh_interval": 64
+      }
+    },
+    {
+      "id": "estimator_float32",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.1,
+        "selector": "window",
+        "cat_closure": "layer",
+        "skip_inactive_layers": true,
+        "beta1": 0.9,
+        "beta2": 0.95,
+        "update_inactive": true,
+        "factor_dtype": "float32"
+      }
+    },
+    {
+      "id": "estimator_ridge0",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.1,
+        "selector": "window",
+        "cat_closure": "layer",
+        "skip_inactive_layers": true,
+        "beta1": 0.9,
+        "beta2": 0.95,
+        "update_inactive": true,
+        "cat_ridge": 0
+      }
+    },
+    {
+      "id": "estimator_floor1e8",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.1,
+        "selector": "window",
+        "cat_closure": "layer",
+        "skip_inactive_layers": true,
+        "beta1": 0.9,
+        "beta2": 0.95,
+        "update_inactive": true,
+        "variance_floor": 1e-8
+      }
+    }
+  ]
+}

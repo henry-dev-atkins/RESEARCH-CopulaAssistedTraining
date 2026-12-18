@@ -1,0 +1,19 @@
+extends = ["../../paper-suite/transformer_wikitext2/cat_ar0p1_lre_random_gradient_attention_head_cpp_kernel/seed0/experiment.toml"]
+
+[data]
+num_workers = 0
+
+[data.subset]
+train_examples = 32
+val_examples = 32
+selection = "first_after_seeded_shuffle"
+
+[experiment]
+name = "transformer_wikitext2_attention_head_cpp_step6_current"
+
+[CAT]
+warmup_steps = 2
+
+[training]
+max_steps = 6
+validation_max_batches = 1

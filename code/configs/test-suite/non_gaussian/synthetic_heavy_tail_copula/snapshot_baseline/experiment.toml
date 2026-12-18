@@ -1,0 +1,7 @@
+extends = ["../../../../paper-suite/synthetic_heavy_tail_copula/baseline_full_exact/seed0/experiment.toml"]
+
+[experiment]
+name = "heavy_tail_snapshot_baseline"
+
+[training]
+max_steps = 256

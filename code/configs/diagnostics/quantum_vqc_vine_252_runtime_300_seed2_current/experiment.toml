@@ -1,0 +1,7 @@
+extends = ["../quantum_vqc_vine_252_runtime_128_seed2_current/experiment.toml"]
+
+[experiment]
+name = "quantum_vqc_vine_252_runtime_300_seed2_current"
+
+[training]
+max_steps = 300

@@ -1,0 +1,10 @@
+extends = ["../../test-suite/cifar10_kd/reference_condition/experiment.toml"]
+
+[experiment]
+name = "cifar10_kd_runtime_50"
+
+[CAT]
+warmup_steps = 2
+
+[training]
+max_steps = 50

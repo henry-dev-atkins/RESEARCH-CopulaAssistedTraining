@@ -1,0 +1,12 @@
+extends = ["../../test-suite/cifar10_resnet18/baseline_torch/experiment.toml"]
+
+[experiment]
+name = "cifar10_resnet18_all_active_practical_dense_20261016_224144_retry"
+
+[data.subset]
+train_examples = 2048
+val_examples = 512
+selection = "first_after_seeded_shuffle"
+
+[training]
+max_steps = 4

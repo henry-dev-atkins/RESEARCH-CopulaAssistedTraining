@@ -1,0 +1,7 @@
+extends = ["../transformer_wikitext2_lre_64_data320_workers0_current/experiment.toml"]
+
+[experiment]
+name = "transformer_wikitext2_lre_64_data320_workers0_tensor_compare_current"
+
+[CAT]
+compute_level = "tensor"

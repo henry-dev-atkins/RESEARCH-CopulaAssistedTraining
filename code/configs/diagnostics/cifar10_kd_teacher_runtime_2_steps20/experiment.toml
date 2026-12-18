@@ -1,0 +1,8 @@
+extends = ["../cifar10_kd_teacher_runtime_2/experiment.toml"]
+
+[experiment]
+name = "cifar10_kd_teacher_runtime_2_steps20"
+
+[training]
+epochs = 20
+max_steps = 20

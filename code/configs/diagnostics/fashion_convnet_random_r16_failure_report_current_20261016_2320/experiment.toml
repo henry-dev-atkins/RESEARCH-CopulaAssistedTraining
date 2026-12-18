@@ -1,0 +1,4 @@
+extends = ["../../paper-suite/fashion_convnet/cat_ar0p1_lre_r16_random_gradient_cpp/seed0/experiment.toml"]
+
+[experiment]
+name = "fashion_convnet_random_r16_failure_report_current_20261016_2320"

@@ -1,0 +1,4 @@
+extends = ["../cat_ar0p1_lre_r16_random_gradient_cpp/experiment.toml"]
+
+[experiment]
+name = "mnist_mlp_cat_ar0p1_lre_random_gradient_cpp_kernel_bounded"

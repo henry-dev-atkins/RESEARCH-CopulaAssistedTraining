@@ -1,0 +1,7 @@
+extends = ["../../test-suite/federated_cifar10_resnet18/reference_condition/experiment.toml"]
+
+[experiment]
+name = "federated_reference_256_sparse_current"
+
+[training]
+max_steps = 256

@@ -1,0 +1,47 @@
+\section{Justification of Assumption~\ref{assump:margins_stationary_copula}}
+\label{app:justify_assump_margins_stationary_copula}
+Assumption~\ref{assump:margins_stationary_copula} is the stationary-standardised-dependence special case used by Theorem~\ref{thm:general_stationary-copula}.  It represents the gradient as
+\[
+    G^t
+    =
+    \mu(\theta^t)+\sigma^t Z^t,
+\]
+where the draws $Z^t$ may differ across iterations but share the same standardised conditional law and fixed correlation matrix $r$.  Marginal scales $\sigma^t$ may vary with the iterate, subject to the boundedness and Lipschitz conditions in Assumptions~\ref{assump:Lipschitz} and~\ref{assump:best_linear_predictor}.  This is a modelling regime rather than a consequence of objective smoothness.
+
+\noindent Theorem~\ref{thm:general_stationary-copula} uses this factorisation to establish the local covariance-target drift bound
+\[
+    \|\Sigma^t-\Sigma^{t-1}\|_{\mathrm{op}}
+    =
+    O(\Delta_\theta^t).
+\]
+This controls one-step movement of the target covariance.  It motivates a statistical tracking analysis, but does not by itself establish consistency or a small tracking error for a fitted covariance or copula estimator.
+
+\noindent A more general locally drifting dependence model replaces the fixed correlation matrix by $r^t_{\mathrm{corr}}$.  If
+\[
+    \|r^t_{\mathrm{corr}}-r^{t-1}_{\mathrm{corr}}\|_{\mathrm{op}}
+    \le
+    L_R\Delta_\theta^t,
+\]
+then the additional dependence-drift contribution is bounded by
+\[
+    \bigl\|\sigma^t
+    (r^t_{\mathrm{corr}}-r^{t-1}_{\mathrm{corr}})
+    \sigma^t\bigr\|_{\mathrm{op}}
+    \le
+    \sigma_{\max}^2 L_R\Delta_\theta^t.
+\]
+Consequently, Equation~\ref{eq:cov-drift-update-general} extends to
+\[
+    \|\Sigma^t - \Sigma^{t-1}\|_{\mathrm{op}}
+    \le
+    2\sigma_{\max}L_{\sigma}\|r\|_{\mathrm{op}}\Delta_\theta^t
+    +
+    \sigma_{\max}^2 L_R\Delta_\theta^t.
+\]
+The constant $L_R$ is architecture-, data-, and estimator-regime dependent and must be justified or measured for the setting in which this extension is invoked; it does not follow automatically from $L$-smoothness of the optimisation objective.
+
+\noindent If
+\[
+    \frac{1}{T}\sum_{t=1}^{T}\Delta_\theta^t\longrightarrow 0,
+\]
+then the corresponding average local covariance drift also vanishes under the displayed bounds.  This is weaker than convergence to a fixed covariance.  A fixed-target conclusion requires an additional condition, such as summable iterate motion or an explicit assumption that the target covariance converges.  Existing stationary-SGD models, for example~\cite{mandt2017sgd}, provide motivation for studying the fixed or locally stationary special case, but do not remove the need for an estimator-specific tracking argument in CAT.

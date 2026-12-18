@@ -1,0 +1,14 @@
+extends = ["../../diagnostics/transformer_wikitext2_all_active_12/experiment.toml"]
+
+[experiment]
+name = "transformer_wikitext2_lre_64_data320_current"
+
+[CAT]
+active_ratio = 0.01
+warmup_steps = 32
+
+[data.subset]
+train_examples = 320
+
+[training]
+max_steps = 64

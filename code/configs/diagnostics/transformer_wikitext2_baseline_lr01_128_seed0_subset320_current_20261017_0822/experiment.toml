@@ -1,0 +1,20 @@
+extends = ["../../test-suite/transformer_wikitext2/baseline_torch/experiment.toml"]
+
+[data]
+num_workers = 0
+
+[data.subset]
+train_examples = 320
+val_examples = 320
+selection = "first_after_seeded_shuffle"
+
+[experiment]
+name = "transformer_wikitext2_baseline_lr01_128_seed0_subset320_current_20261017_0822"
+
+[optimizer]
+learning_rate = 0.1
+
+[training]
+epochs = 20
+max_steps = 128
+validation_max_batches = 1

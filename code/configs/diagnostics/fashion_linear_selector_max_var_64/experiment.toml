@@ -1,0 +1,8 @@
+extends = ["../../paper-suite/fashion_linear/cat_ar0p1_lre_max_var_gradient_cpp/seed0/experiment.toml"]
+
+[experiment]
+name = "fashion_linear_selector_max_var_64"
+
+[training]
+max_steps = 64
+validation_max_batches = 2

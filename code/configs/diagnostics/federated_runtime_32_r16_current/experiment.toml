@@ -1,0 +1,7 @@
+extends = ["../../diagnostics/federated_runtime_32/experiment.toml"]
+
+[experiment]
+name = "federated_runtime_short_32_steps_r16_current"
+
+[CAT.estimator.lowrank]
+r_max = 16

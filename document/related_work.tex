@@ -1,0 +1,688 @@
+\section{Related Work}
+
+\subsection{Gradient Estimation, Reconstruction and Completion}
+Gradient estimators differ not only in their bias and variance, but also in what information is acquired before the estimator is formed.
+Coordinate sampling observes selected partial derivatives, gradient-sketch methods observe linear measurements of the gradient, and biased-gradient methods permit the resulting update to differ systematically from the full gradient. 
+CAT belongs to this broad family but makes a more specific design choice.
+
+\paragraph{Unbiased Coordinate-Sampling Estimators}
+Unbiased coordinate sampling constructs a stochastic estimate of a full gradient from one or more sampled partial derivatives \cite{theory_of_sgd}. 
+If coordinate$i$ is sampled with probability$p_i>0$,  a random active set$A^t$ with coordinate inclusion probabilities$\pi_j^t$, the estimator is coordinatewise unbiased. 
+The inactive coordinates are therefore zero in each realised update and their contribution is recovered only after expectation over the random selector. 
+Importance sampling changes the inclusion probabilities to reduce estimator variance, but it does not reconstruct the unobserved coordinates.
+CAT uses the observation differently and the expectations have two different roles. 
+
+Coordinate sampling averages over selector randomness to recover the full gradient in expectation, whereas CAT conditions on the realised active gradient to predict a dense current-step update. 
+Unbiased coordinate sampling consequently trades sparse acquisition for sampling variance while CAT trades sparse acquisition for conditional reconstruction error. 
+It is not generally an exact CAT special case because inverse-probability weighting modifies the acquired coordinates, whereas CAT's standard update preserves them exactly. 
+Active-only coordinate descent, is the cleaner zero-estimator CAT special case however an inverse-probability CAT selector aligns these methods more closely.
+
+\paragraph{SEGA and Gradient-Sketch Reconstruction}
+SEGA constructs a variance-reduced gradient estimator from random linear measurements of the current gradient. 
+This sketch-and-project estimator uses a current sketch and a persistent gradient state, with an unbiased correction under the stated oracle assumptions \cite{hanzely2018sega}.
+At iteration$t$, the gradient oracle returns a sketch of selections by coordinates, blocks, or more general linear measurements.
+SEGA maintains a dense state$h^t$, updates this state by a sketch-and-project operation online, and applies a random correction so that the final update is an unbiased estimator of$g_D^t$.
+SEGA and CAT therefore share a stronger structure than ordinary gradient sparsification through their transformations of sparse gradient measurement to a full dimensional update.
+
+However, their completion mechanisms are different.
+SEGA corrects a persistent gradient estimate using the geometry of the current sketch and an unbiased random relaxation. 
+Its estimate of an unobserved coordinate is principally inherited from the stored state, in a temporal model.
+CAT instead learns dependence between active and inactive gradient blocks and uses the realised$g_{A^t}^t$ as contemporaneous information about$G_{S^t}^t$. 
+SEGA exploits sketch consistency and temporal estimator state; CAT additionally targets cross-coordinate conditional predictability. 
+SEGA seeks an unbiased full-gradient estimator whose error is sampling variance, whereas an approximate CAT model may be biased and is governed by conditional reconstruction error.
+The methods suggest a direct hybrid. 
+A tracked estimate$h^t$ may provide CAT's prior mean, while the active gradient supplies a conditional correction.
+This is worth considering for future work.
+SEGA asks how a sequence of sketches can maintain an unbiased gradient estimate, while CAT asks what the current exact active block implies about the current inactive block.
+JacSketch also maintains variance-reduced information through structured Jacobian sketches, but does not fit CAT's conditional law for the inactive coordinates of the current parameter-gradient draw \cite{gower2021jacsketch}.
+\paragraph{Learned Full-Gradient Reconstruction}
+Recover-to-Forget (R2F) estimates full-model gradient directions from lower-cost LoRA-adapter gradients for language-model unlearning \cite{liu2025r2f}.
+Its decoder is trained using paired adapter and full-model gradient information from a proxy model and then transferred to a target model.
+This directly shares CAT's objective of predicting a costly gradient quantity from a cheaper gradient-related observation.
+However, R2F observes gradients in a low-rank adapter parameterisation and reconstructs directions for an unlearning objective.
+CAT instead selects exact parameter-gradient coordinates before the current minibatch draw and completes the inactive coordinates conditional on their observed current values and masked exact history.
+\paragraph{Pseudo Full Neighborhood Compensation}
+Pseudo Full Neighborhood Compensation (PFNC) uses historical gradients and partially cached node embeddings to compensate for missing gradient contributions and inaccurate sampled messages during minibatch graph-neural-network training \cite{zhou2025pfnc}.
+Its unobserved quantities are contributions associated with unsampled graph nodes and neighbourhood information.
+CAT instead leaves selected coordinates of one current model-gradient draw uncomputed and infers those coordinates from exact gradients observed in the same draw.
+PFNC therefore provides a closely related historical-compensation mechanism, but it does not implement the CAT observation partition.
+\paragraph{Gradient Prediction with Control Variates}
+Ciosek et al.\ combine inexpensive approximate full-gradient predictions with a smaller set of exact gradients to correct their population-gradient estimator by a control variate \cite{ciosek2025controlvariates}.
+The approximate predictions use a reduced-precision reverse-mode computation, and the reported cheap-forward resource comparison uses a simulated cost ledger.
+The exact and approximate evaluations differ principally across data examples, rather than across complementary coordinates of one current parameter-gradient draw.
+CAT instead preserves the exact current active coordinates and predicts the inactive coordinates, without an inherent control-variate correction.
+Randomly auditing some inactive coordinates could support such a correction, but this is a potential extension rather than a demonstrated CAT property.
+
+\paragraph{Biased and Inexact SGD}
+The standard stochastic-gradient model assumes an estimator$\widetilde g^t$ satisfying $\mathbb E\left[    \widetilde g^t    \,\middle|\,    \theta^t\right]=\nabla\mathcal L(\theta^t)$.
+Biased SGD relaxes this condition. 
+Adapting Equation \ref{eq:cat_conditional_bias} to get
+\[
+    \widetilde g^t
+    =
+    \nabla\mathcal L(\theta^t)
+    +
+    b^t
+    +
+    \xi^t,
+    \qquad
+    \mathbb E[\xi^t\mid\theta^t]=0,
+\]
+the vector$b^t$ represents systematic estimator error. 
+Convergence depends on the magnitude and alignment of this error. 
+Common assumptions bound the bias by $\|b^t\|^2\leq m\|\nabla\mathcal L(\theta^t)\|^2+\zeta^2$ with $m<1$.
+A non-zero$\zeta$ may impose an irreducible optimisation error floor.
+
+This theory is directly relevant to CAT because a learned conditional gradient is not generally unbiased. 
+CAT's error is, however, more structured than the generic biased-gradient model. 
+Since its active block is exact, all estimator error is confined to the inactive set.
+CAT's inactive-gradient error decomposes to two main terms (model error and conditional residual) as shown in Equation \ref{}.
+The first term is reducible through improved estimation of the CAT Distribution and Estimator. 
+The second is the uncertainty that remains even under the exact conditional model. 
+The two terms above are only a schematic grouping.
+The full realised-gradient reconstruction analysis also distinguishes information lost through partial observation, model misspecification, finite-fit estimation error, and possible Monte Carlo evaluation noise, in addition to the irreducible conditional residual.
+Reconstruction of one stochastic-gradient draw and error relative to the population gradient are different targets, so lower reconstruction error does not by itself establish an unbiased optimiser update.
+Recent biased-gradient stability and generalisation theory provides related background, but not a convergence theorem for the fitted CAT Estimator \cite{zeng2026biasedsgd}.
+
+Biased-SGD theory therefore supplies convergence conditions for CAT, while CAT supplies additional structure with which those conditions may be controlled. 
+In particular, the Selector may trade resource cost against a conditional-error criterion such as$\operatorname{tr}(\Sigma_{S^t\mid A^t})$, rather than selecting coordinates only by magnitude. 
+The resulting question is not merely whether CAT's estimator is biased, but whether its selector and learned dependence model keep the inactive-block error sufficiently small and sufficiently aligned with the true gradient to retain descent.
+
+
+\subsection{Stochastic Computation Graphs and Gradient Critics}
+The SCG literature relates to two different CAT components. 
+Gradient critics estimate downstream gradient quantities and correspond to the CAT Estimator. 
+Stochastic-gate methods estimate gradients with respect to a discrete selection decision and correspond to the learning rule used by the CAT Selector.
+
+\paragraph{Gradient Critics and Conditional Credit Assignment as Estimator}
+Decoupled Neural Interfaces learn synthetic gradients that replace a module's downstream learning signal, allowing parameter updates without waiting for the full downstream backward pass \cite{jaderberg2017dni}.
+Their predicted object is usually a downstream adjoint or error signal rather than the complementary coordinates of the current parameter-gradient vector.
+This establishes learned gradient prediction as an antecedent to CAT, while leaving CAT's active-coordinate observation and conditional completion protocol distinct.
+Gradient estimation replaces a gradient quantity that is unavailable (non-differentiable, high-variance, or expensive to evaluate) with a tractable stochastic/learned estimator \cite{grad_est_Schulman}. 
+Stochastic computation graphs (SCGs) provide a directed acyclic representation of the deterministic and stochastic dependencies from which such estimators may be derived.
+The separator, or horizon, used by gradient critics formalism is related to the closure requirement in Section~\ref{subsec:closure} \cite{credit_assignment_Weber}.
+In general, SCG gradient estimators are not resource saving because they require a full forward and backward pass.
+Gradient critics address this limitation by replacing a downstream sampled gradient, beyond a chosen separator, by a conditional estimate. 
+This can localise credit assignment and permit sparse model evaluation \cite{credit_assignment_Weber} similar to CAT.
+The mathematical mapping between credit-assigned SCG and CAT is 
+\[ 
+    \frac{d L_s}{d v} = G^t _{S^t} \quad C = (F^{t-1}_{obs}). 
+\]
+Where the former expectation may replace computation of that parameter.
+Placing the critic directly at a parameter-gradient block gives the closest mapping to CAT, through the latter expression.
+At the exact-estimator level, CAT is a block parameter-gradient critic.
+However, they place the critics at different model locations. 
+Gradient critics predict a downstream gradient and propagate the critic through the graph while CAT computes a model update on a sparse subset and then predicts the unobserved updates.
+The paper conditions critics on forward graph variables such as states or activations, whereas CAT additionally conditions on the current exact active gradient and the observed training history.
+Implementation diverges significantly, where critics are trained on estimated values CAT excludes estimations from online leaning through sparse updates, and CAT couples a selection mechanism directly to the critic. 
+CAT is the more general construction of parameter-gradient critics. 
+The parameter-gradient critic of \cite{credit_assignment_Weber} is recovered by selecting $A^t=\varnothing,^t=D$,
+restricting the critic information to the current parameter vector, and choosing the CAT Estimator as Equation \ref{eq:cat_conditional_mean}.
+Therefore, the paper's parameter critic is CAT with $A^t subsetneq \varnothing$ selector.
+However, CAT generalises to $\varnothing \subset A^t \subset D$ and conditions the estimation on the current sparse gradient.
+The gradient construction is also very different, with CAT's interleaving being replaced with a dense Jacobian pullback.
+CAT generalises the paper’s direct parameter-gradient critic, while the full paper and current CAT are general along different axes. 
+CAT's novel contributions are therefore the Selector, Distribution and Estimator components, active-gradient conditioning, exact-only observation protocol, and closure-aware resource design.
+These additions allow research to focus on the components, use case specialisation, and generalised resource savings beyond the existing work into reinforcement learning, and other stochastic or non-differentiable settings.
+ADA-GP alternates exact backpropagated gradients with learned layer-gradient predictions to reduce DNN training cost, providing an explicit systems predecessor for gradient substitution \cite{janfaza2023adagp}.
+FSL-SAGE uses auxiliary models to estimate server-side smashed-activation gradient feedback in federated split learning, reducing the need for sequential server feedback \cite{nair2025fslsage}.
+Both predict learning signals at architectural interfaces or layers, rather than an inactive parameter-coordinate block conditioned on a simultaneously observed exact active block.
+Consequently, the connection between gradient critics and CAT is a shared estimator pattern, not a proven strict inclusion of all graph-separator critics within the CAT update construction.
+
+
+
+\paragraph{Stochastic Gates as Selectors}
+A SCG specifies the dependency structure of the model without specifying an executed subgraph.
+This additional logic is performed by a learnt gate \cite{est_prop_grad_stoch_neuron}.
+To make a CAT selector out of a stochastic gate, $A^t$ must be selected before the sparse gradient is computed.
+A hard stochastic gate creates a separate gradient-estimation problem because its realised binary output is not ordinarily differentiable.
+Bengio et al.\ compare several estimators for this problem, including a REINFORCE-type unbiased estimator and the heuristic straight-through estimator. 
+For a binary gate, the straight-through rule treats the hard threshold as the identity during the backward pass.
+Consequently, CAT can incorporate a stochastic gate trained with the straight-through estimator through a stochastic-gate selector trained with a straight-through or score-function estimator.
+
+
+\subsection{Sparse Optimisation}
+Sparsity-exploiting methods such as coordinate descent \cite{large_lr_coord_desc, gausssouthwell}, Dropout \citep{srivastava2014dropout}, and gradient-estimation methods \citep{lam2026raoblackwellised,titsias2015local} reduce bottlenecks by avoiding or approximating part of a computation.
+
+Coordinate descent observes exact derivatives on an active set and gives the complement no current update \cite{large_lr_coord_desc,gausssouthwell}.
+Under matched step-size semantics, this is CAT with the zero Estimator,$\widehat g_{S^t}^t=0$.
+This is an optimisation special case; systems savings still require the closure conditions in Section~\ref{subsec:closure}.
+Dropout instead changes the sampled forward graph and does not reconstruct an omitted gradient \citep{srivastava2014dropout}.
+CAT observes$g_{A^t}^t$ exactly and conditionally completes the inactive block.
+Sparsity alone therefore does not make a method CAT.
+\paragraph{Coherent Coordinate Descent}
+Coherent Coordinate Descent (CoCD) reuses stale coordinate-gradient information alongside a small number of current zeroth-order queries, exploiting gradient coherence and warm starts \cite{liang2026cocd}.
+Its partial information consists of finite-difference estimates and historical coordinates, rather than exact backpropagated current active gradients.
+CAT uses current cross-coordinate information to estimate the inactive block, while CoCD primarily exploits temporal reuse within a zeroth-order acquisition scheme.
+
+\paragraph{WildCat Attention}
+The philosophy of CAT has been applied in small focused cases.
+For example, For example, WildCAT (name has no relation to our proposed method) uses an active subset of parameters inside attention mechanisms to avoid the quadratic scaling with sequence length \cite{wildcat}.
+It approximates the attention operator rather than the training gradient.
+Its set is therefore an application-specific sparse operator, not a CAT active parameter set.
+CAT could be applied to a model using WildCat, but WildCat does not provide a Distribution or Estimator.
+
+\paragraph{Generalized Conditional Gradient for Sparse Estimation}
+Generalized conditional gradient (GCG) constructs sparse models by linearising the smooth loss and selecting an atom through a regularisation oracle \cite{yu2017generalizedconditionalgradient}.
+The unselected atoms are absent from the sparse model, they are not unobserved gradient coordinates.
+The overlap with CAT is therefore the active-set mechanism because GCG does no estimation or otherwise attempt to reach a dense update.
+
+\paragraph{Safe Screening for the Generalized Conditional Gradient Method}
+Safe screening removes atoms or coordinates that can be certified inactive at the solution, reducing later search and oracle costs \cite{sun2020safescreening}.
+CAT's current selection methods do not consider the safeness of the parameter selection and an inactive CAT coordinate still receives an estimated update.
+The screened set is excluded because it is provably unnecessary under the problem assumptions, while CAT's inactive set is instead temporary, resource-driven and still updated.
+
+
+\subsection{Memory and Communication Efficient Training}
+
+Memory, communication, and gradient-acquisition savings are distinct.
+A method may store fewer activations or transmit fewer values while still forming the full local gradient.
+CAT saves gradient acquisition only when$g_{S^t}^t$ is cheaper to estimate than compute.
+
+\paragraph{Error Feedback}
+Error feedback corrects lossy gradient compression by storing the difference between the uncompressed and transmitted update and adding this residual to a later step \cite{karimireddy2019errorfeedback,stich2018sparsified}.
+The omitted information is delayed through a temporal residual rather than inferred from the current active block.
+These methods save communication only after gradient acquisition, and therefore spend the cost that CAT is targetting.
+The mechanisms are complementary and may be applied for future work.
+
+\paragraph{XConv: Low-memory Stochastic Backpropagation for Convolutional Layers}
+XConv stores compressed projections of activations and approximates weight gradients using multi-channel randomised trace estimation \cite{thatipelli2021xconv}.
+Its observed object is an activation sketch, not an exact gradient block.
+The number of probes trades activation memory against gradient-estimation error and recovers the exact gradient in the limit.
+CAT instead observes$g_{A^t}^t$ exactly and produces$\widehat g_{S^t}^t$ from gradient dependence.
+XConv is therefore an alternative gradient-acquisition method, not a parameter-coordinate CAT special case.
+
+
+\subsection{Distributed Training}
+
+Distributed training separates local gradient acquisition from update communication.
+Compression can save bytes even when every worker forms a full gradient.
+CAT can save communication by transmitting$g_{A^t}^t$ and completing$S^t$, but it saves local compute only when the inactive gradient is also skipped.
+
+\paragraph{PowerSGD}
+PowerSGD forms each matrix gradient locally, compresses it into low-rank factors using power iteration, and aggregates those factors with all-reduce \cite{vogels2019powersgd}.
+The low-rank approximation is formed after the dense gradient has been acquired.
+Approximation residuals may be carried through error feedback, but they are not inferred from a current active gradient block.
+PowerSGD therefore shares a low-rank representation with CAT, but not its acquisition or conditional-completion rule.
+
+\paragraph{Communication-Efficient Federated Learning by Exploiting Spatio-Temporal Correlations of Gradients}
+GradESTC decomposes each full client gradient into basis vectors and coefficients \cite{zheng2026gradestc}.
+Temporal persistence allows only part of the basis to be refreshed and transmitted each round.
+Its reconstruction therefore occurs after full local acquisition, with no local sparsity.
+GradESTC compresses a gradient that already exists locally, whereas CAT seeks to compute only$g_{A^t}^t$ and estimate$g_{S^t}^t$.
+Its low-rank basis remains a natural candidate for a CAT Distribution.
+Any CAT communication claim must also count masks, indices, and estimator-state synchronisation.
+\paragraph{Missing Client-Gradient Generation}
+LOGIT models unavailable federated clients' current-round updates from client-specific gradient history and newly available gradients from participating clients \cite{logit2026submission}.
+It therefore shares CAT's use of current observed gradient information to predict a simultaneously unavailable learning signal.
+However, LOGIT's missing axis is client participation in an aggregate update, whereas CAT deliberately leaves parameter-gradient coordinates uncomputed within one stochastic draw.
+The accessible LOGIT version is an OpenReview submission, rather than a verified accepted conference publication.
+\paragraph{Corrective Client-Gradient Caching}
+FedSteer maintains a subspace of cached client gradients and uses newly observed active-client gradients to reorient stale gradients for absent clients \cite{zhang2026fedsteer}.
+Its completion is a correction of missing client contributions under uneven participation.
+CAT instead reconstructs inactive current parameter-gradient coordinates using observed coordinates of the same draw and exact prior observations.
+The shared mechanism is transfer of current information into missing updates; the unit of acquisition and resource budget differ.
+
+
+\subsection{Approximate Backpropagation Methods}
+
+Approximate-backpropagation methods acquire a gradient update through a different method than backpropagation.
+
+\subsubsection{Non-Backpropagation Gradient Acquisition}
+\paragraph{Zeroth-Order Optimisation}
+Zeroth-order methods estimate descent directions from perturbed loss evaluations and avoid reverse-mode differentiation.
+MeZO applies this principle in-place for memory-efficient language-model fine-tuning, while prior-informed variants select or combine more informative perturbations to reduce estimator variance \cite{mezo,prior_informed_zo}.
+They observe scalar losses from forward evaluations and reconstruct a gradient estimate from directional finite differences.
+CAT remains a first-order partial-acquisition method.
+It observes exact sparse gradients, while zeroth-order methods estimate the update without observing parameter gradients.
+Zeroth-order methods primarily trade backpropagation memory for forward evaluations and estimator variance and CAT trades inactive-gradient acquisition for conditional reconstruction error.
+
+\paragraph{One Forward Is Enough for Neural Network Training via Likelihood Ratio Method}
+The unified likelihood-ratio (ULR) method estimates parameter gradients from one forward propagation without recursive backpropagation \cite{jiang2024oneforward}.
+It observes sampled forward quantities and forms a full gradient estimator.
+Its target cost is estimator variance and is an alternative gradient-acquisition method, not a conditional missing-coordinate Estimator.
+Using it inside CAT would require an extension that permits noisy active observations.
+
+\subsubsection{Randomised Automatic Differentiation}
+Randomized automatic differentiation (RAD) introduces random projections or sparsification into the differentiation graph to construct unbiased gradient estimates with reduced memory \cite{oktay2021randomizedad, randomized_ad}.
+It approximates derivative propagation itself, exchanging memory for additional estimator variance.
+CAT selects the parameter-gradient coordinates to acquire but keeps the active block exact.
+RAD does not learn how observed gradient coordinates predict missing coordinates, while CAT does not require every Jacobian pullback to be randomised.
+The methods could be combined, but they make approximation at different locations.
+
+
+\subsubsection{Partial and Selective Backpropagation}
+
+DropBP randomly omits selected layers during backward propagation, reducing activation memory and backward computation while retaining the full forward pass \cite{dropbp}.
+Drop-Muon samples a subset of layers, applies Muon-style updates to them, and freezes the remainder \cite{gruntkowska2025dropmuon}.
+Its compute-aligned progressive form selects a layer suffix and stops backpropagation at the first active layer.
+Under matched Muon-transformed update semantics, this is a layer-block zero-Estimator CAT special case.
+Its randomised schedule is also a possible CAT Selector.
+CAT generalises this pattern by conditionally completing inactive layer updates, provided the selected sets are closure-valid and the Estimator is cheaper than the skipped work.
+\paragraph{Layer-Cyclic Selective Backpropagation}
+Layer-Cyclic Selective Backpropagation (LCSB) computes gradients for selected layers and uses residual paths to preserve backward signal propagation while AdamW momentum may still update inactive layers \cite{park2026lcsb}.
+This is a direct partial-backward baseline for CAT where skipped layer computations can be identified.
+Its historical optimiser state, however, is not a learned conditional estimate of the inactive current parameter-gradient block.
+\paragraph{Default Mixture-of-Experts Outputs}
+Default MoE replaces uncomputed expert outputs with moving-average defaults, allowing its router to obtain denser learning signals while expert activation remains sparse \cite{panda2025defaultmoe}.
+The completed object is an intermediate expert activation, not an inactive parameter-gradient coordinate.
+CAT's possible use in mixture-of-experts training would require a separate selection and gradient-conditional Estimator, together with an end-to-end cost comparison.
+
+\subsection{Low Rank Methods}
+
+Low rank methods may parameterise trainable weights, project an acquired gradient, compress communication, or represent a gradient Distribution.
+These uses are different.
+
+Many existing methods such as optimisers (K-FAC \citep{pmlr-v37-martens15} and Shampoo \citep{gupta2018shampoo}) and PEFT methods (LoRA \cite{lora_paper} and GaLore \cite{zhao2024galore}) transform the gradients into a smaller space for computational efficiency.
+CAT uses dependence between gradient coordinates to estimate uncomputed updates, rather than to precondition already-computed gradients.
+
+\paragraph{Low-Rank Parameterisation}
+LoRA freezes the base weights and trains additive low-rank factors \cite{lora_paper}.
+The frozen parameters are outside the trainable subspace and receive no completed update.
+LoRA is therefore an application surface for CAT rather than a CAT Estimator.
+CAT may operate within the adapter parameters.
+
+\paragraph{Gradient Low-Rank Projection}
+GaLore permits full-parameter training but projects each acquired layer gradient into a low-rank subspace for optimiser-state updates \cite{zhao2024galore}.
+It reduces optimiser-state memory after the layer gradient has been formed.
+CAT instead aims to avoid acquiring inactive coordinates.
+GaLore and CAT may be combined.
+AltLoRA uses alternating projections to improve gradient approximation and momentum handling within low-rank adaptation, rather than predicting unobserved current parameter-gradient coordinates \cite{yu2025altlora}.
+
+\paragraph{Structured Preconditioning}
+K-FAC and Shampoo are structured preconditioners rather than low-rank gradient methods \citep{pmlr-v37-martens15,gupta2018shampoo}.
+K-FAC uses Kronecker-factored curvature, while Shampoo maintains tensor-dimension preconditioners.
+Both transform an acquired gradient.
+They are orthogonal to CAT's missing-coordinate completion.
+
+\paragraph{Low-Rank CAT Distributions}
+CAT uses low rank differently.
+A low-rank CAT Distribution represents dependence across gradient coordinates and may still return a dense inactive completion.
+The rank controls Estimator storage and evaluation cost; it does not restrict the parameter update to a low-rank subspace.
+Low rank alone also does not save gradient acquisition.
+Recent analysis establishes approximate low-rank gradient structure in particular two-layer neural-network regimes, but not a universal low-rank conditional model for arbitrary training gradients \cite{sonthalia2025lowrankgradients}.
+
+
+\subsection{Gradient Dependence Modelling}
+
+CAT requires useful conditional-mean predictability, not merely non-zero covariance, correlation, or low rank.
+The relevant gain is the additional predictive information in the newly observed exact active gradient beyond what is available from exact-observation history alone.
+This distinction can be tested against a history-only Estimator, without treating covariance magnitude as proof of useful current-step reconstruction.
+
+\paragraph{Gradient-Correlation Compression}
+Correlation-aware sparsified mean estimators modify server-side decoding to reduce their representation or transmission after acquisition \cite{jhunjhunwala2021correlations}.
+GradESTC uses related spatial low-rank structure and temporal persistence to compress full client gradients \cite{zheng2026gradestc}.
+Gradient-correlation methods use spatial or temporal structure to construct a compact representation of an already computed gradient.
+It selects before the current draw and acquires only the active set.
+A correlation model becomes a CAT Distribution only when it supports this conditional query without first forming$g_D^t$.
+Even then, correlation is insufficient: CAT needs conditional-mean predictability, exact-observation coverage, and Estimator overhead below the avoided acquisition cost.
+\paragraph{Active Sensing and Temporal Reconstruction}
+LASER selects informative observations for physical-field reconstruction under a sensing budget \cite{deng2026laser}.
+Dynamics-informed reconstruction similarly uses temporal structure to recover missing parts of physical dynamical systems \cite{wu2026fprm}.
+These are cross-domain connections for possible CAT Selectors and temporal Distributions, not methods that impute parameter gradients or results demonstrated by CAT.
+
+\subsection{Copulas In ML}
+Current applications of copulae in machine learning settings focus on either data augmentation or objective augmentation \cite{oucovit} \cite{simchoni25a}.
+The cited works illustrate two application families rather than exhausting the uses of copulae in machine learning.
+For CAT, a copula is one possible Distribution for conditional gradient completion, not a necessary component of every Estimator.
+
+
+\subsection{Comparison Table}
+Table~\ref{tab:related_work} compares many methods to CAT along four axis:
+\begin{enumerate}
+    \item \emph{Special Case:} By choosing CAT Distribution, Selection and Estimator this method may be regenerated through the CAT framework exactly.
+    \item \emph{Shared Component:} The method uses at least one CAT component but either does not apply the CAT update or is missing the other components.
+    \item \emph{Application:} Describes a scenario where CAT offer resource savings if applied alongside the method.
+    \item \emph{Orthogonal Method:} There is no similarity or meaningful comparison between this method and CAT. This does not mean they are exclusive, many of these scenarios offer interesting future applications, but they do not share goals, components or mechanisms.
+\end{enumerate}
+These labels describe mechanism rather than priority or novelty.
+The numerical-update relation in this table should not be interpreted as evidence of skipped gradient acquisition.
+In particular, post-backward top-$k$ sparsification forms the dense gradient before masking, so its zero-completion resemblance to CAT does not establish a computation-saving CAT special case.
+The closest recent analogues further differ in whether the missing object is a parameter-gradient block, data-example contribution, client update, downstream adjoint, or expert output, as discussed above.
+
+\begin{sidewaystable*}[t]
+\centering
+\tiny
+\setlength{\tabcolsep}{1.9pt}
+\renewcommand{\arraystretch}{1.16}
+
+\caption{\textbf{Existing methods from the CAT perspective.}
+The comparison separates selection, acquisition, representation, treatment of missing information, and the principal resource targeted.}
+\label{tab:related_work}
+
+\begin{tabularx}{\linewidth}{@{}
+p{0.080\linewidth}
+p{0.095\linewidth}
+p{0.095\linewidth}
+p{0.095\linewidth}
+p{0.090\linewidth}
+p{0.090\linewidth}
+p{0.075\linewidth}
+p{0.070\linewidth}
+p{0.065\linewidth}
+X
+@{}}
+
+\toprule
+
+\textbf{Method}
+&
+\textbf{Selector}
+&
+\textbf{Distribution}
+&
+\textbf{Estimator}
+&
+\textbf{Acquisition}
+&
+\textbf{Representation}
+&
+\makecell[tl]{\textbf{Missing}\\\textbf{information}}
+&
+\makecell[tl]{\textbf{Resource}\\\textbf{saved}}
+&
+\makecell[tl]{\textbf{CAT}\\\textbf{relation}}
+&
+\textbf{Comments}
+\\
+
+\midrule
+
+\makecell[tl]{Coordinate\\descent}
+&
+\makecell[tl]{Coordinate, block,\\cyclic, random,\\Gauss--Southwell}
+&
+None
+&
+\makecell[tl]{Zero estimator:\\
+$\widehat g^t_{S^t}=0$}
+&
+\makecell[tl]{Selected gradient\\coordinates}
+&
+Sparse update
+&
+Ignored
+&
+Compute
+&
+\makecell[tl]{Special\\case}
+&
+Obtained from CAT by selecting$A^t$ and assigning zero updates to $S^t$.
+CAT instead estimates the inactive block.
+\\
+\addlinespace
+
+\makecell[tl]{Dropout /\\stochastic masks}
+&
+Random mask
+&
+\makecell[tl]{Mask\\distribution}
+&
+\makecell[tl]{Masked update;\\possible rescaling}
+&
+\makecell[tl]{Sampled computation\\graph}
+&
+\makecell[tl]{Sparse activations}
+&
+Ignored
+&
+\makecell[tl]{Compute,\\memory}
+&
+Orthogonal
+&
+Dropout changes the forward computation and commonly rescales activations.
+It is not an exact CAT zero-estimator special case.
+\\
+\addlinespace
+
+\makecell[tl]{LoRA}
+&
+\makecell[tl]{Adapter\\subspace}
+&
+\makecell[tl]{Low-rank\\parameterisation}
+&
+\makecell[tl]{Adapter\\gradient}
+&
+\makecell[tl]{Adapter gradients}
+&
+\makecell[tl]{Low-rank factors}
+&
+Ignored
+&
+\makecell[tl]{Memory,\\communication}
+&
+\makecell[tl]{Shared\\component}
+&
+Orthogonal PEFT method. CAT could be applied within the LoRA training subspace.
+\\
+\addlinespace
+
+\makecell[tl]{GaLore}
+&
+\makecell[tl]{$A^t=D$;\\matrix or layer}
+&
+\makecell[tl]{Low-rank\\projection}
+&
+Projector
+&
+\makecell[tl]{Full gradient}
+&
+\makecell[tl]{Low-rank gradient}
+&
+Projected out
+&
+Memory
+&
+\makecell[tl]{Shared\\component}
+&
+GaLore projects an acquired gradient into a low-rank subspace.
+CAT instead aims to avoid acquiring all coordinates.
+\\
+\addlinespace
+
+\makecell[tl]{Shampoo}
+&
+\makecell[tl]{$A^t=D$;\\tensor or block}
+&
+\makecell[tl]{Structured second\\moments}
+&
+\makecell[tl]{Preconditioned\\gradient}
+&
+\makecell[tl]{Full gradient}
+&
+\makecell[tl]{Dense gradient and\\moment factors}
+&
+None
+&
+\makecell[tl]{Optimisation\\steps}
+&
+\makecell[tl]{Shared\\component}
+&
+Shampoo transforms an already acquired full gradient.
+CAT instead estimates unacquired coordinates.
+\\
+\addlinespace
+
+\makecell[tl]{K-FAC}
+&
+\makecell[tl]{$A^t=D$;\\layer or block}
+&
+\makecell[tl]{Kronecker-factored\\curvature}
+&
+\makecell[tl]{Preconditioned\\gradient}
+&
+\makecell[tl]{Full gradient}
+&
+\makecell[tl]{Kronecker factors}
+&
+None
+&
+\makecell[tl]{Optimisation\\steps}
+&
+\makecell[tl]{Shared\\component}
+&
+K-FAC uses structured second-order statistics for preconditioning.
+CAT uses dependence to estimate missing coordinates.
+\\
+\addlinespace
+
+\makecell[tl]{Top-$k$ /\\gradient\\sparsification}
+&
+\makecell[tl]{Top-$k$, threshold,\\random coordinates,\\or blocks}
+&
+None
+&
+\makecell[tl]{Zero estimator:\\
+$\widehat g^t_{S^t}=0$}
+&
+\makecell[tl]{Usually full\\gradient}
+&
+\makecell[tl]{Sparse values\\and indices}
+&
+Ignored
+&
+Communication
+&
+\makecell[tl]{Special\\case}
+&
+Zero-imputation sparsification is a CAT special case. Standard methods usually save communication rather than backward computation.
+\\
+\addlinespace
+
+\makecell[tl]{Error-feedback\\gradient\\sparsification}
+&
+\makecell[tl]{Sparse or\\compressed update}
+&
+None
+&
+\makecell[tl]{Residual\\accumulation}
+&
+\makecell[tl]{Full local\\gradient}
+&
+\makecell[tl]{Compressed update\\and residual}
+&
+Delayed
+&
+Communication
+&
+\makecell[tl]{Shared\\component}
+&
+Error feedback stores omitted information for later updates.
+CAT estimates inactive information in the current step.
+\\
+\addlinespace
+
+\makecell[tl]{PowerSGD /\\distributed\\low rank}
+&
+Matrix blocks
+&
+Low rank
+&
+Projector
+&
+\makecell[tl]{Full matrix\\gradient}
+&
+\makecell[tl]{Low-rank factors}
+&
+Projected out
+&
+Communication
+&
+\makecell[tl]{Shared\\component}
+&
+PowerSGD compresses gradients after acquisition. CAT aims to acquire $A^t$ and estimate $S^t$.
+\\
+\addlinespace
+
+\makecell[tl]{ZeRO / FSDP}
+&
+Shards
+&
+None
+&
+Exact update
+&
+\makecell[tl]{Local or gathered\\shards}
+&
+\makecell[tl]{Sharded state}
+&
+Communicated
+&
+Memory
+&
+Application
+&
+Orthogonal distributed systems methods. CAT could operate within or across shards.
+\\
+\addlinespace
+
+\makecell[tl]{Local SGD /\\FedAvg}
+&
+Clients
+&
+\makecell[tl]{Client sampling;\\local drift}
+&
+\makecell[tl]{Average local\\updates}
+&
+\makecell[tl]{Local gradients}
+&
+\makecell[tl]{Periodic client\\updates}
+&
+Delayed
+&
+Communication
+&
+\makecell[tl]{Shared\\component}
+&
+These methods aggregate across workers, clients, or time.
+CAT completes across gradient coordinates or blocks.
+\\
+\addlinespace
+
+\makecell[tl]{Importance /\\loss sampling}
+&
+\makecell[tl]{Samples or\\minibatches}
+&
+\makecell[tl]{Sampling\\distribution}
+&
+\makecell[tl]{Reweighted\\gradient}
+&
+\makecell[tl]{Selected sample\\gradients}
+&
+\makecell[tl]{Weighted gradient}
+&
+Reweighted
+&
+Compute
+&
+\makecell[tl]{Shared\\component}
+&
+Importance sampling selects in data space.
+CAT selects in gradient-coordinate or parameter-block space.
+\\
+\addlinespace
+
+\makecell[tl]{Rao--Blackwell /\\local-expectation\\gradients}
+&
+\makecell[tl]{Conditioning statistic\\or latent variable}
+&
+\makecell[tl]{Latent-variable or\\noise model}
+&
+\makecell[tl]{Conditional\\expectation}
+&
+\makecell[tl]{Conditioning variables\\and samples}
+&
+\makecell[tl]{Conditional mean}
+&
+Integrated out
+&
+Variance
+&
+\makecell[tl]{Shared\\component}
+&
+This supplies CAT's conditional-expectation principle. CAT additionally partitions the update and seeks to avoid acquiring the inactive block.
+\\
+
+\bottomrule
+\end{tabularx}
+\end{sidewaystable*}

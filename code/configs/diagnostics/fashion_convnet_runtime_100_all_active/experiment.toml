@@ -1,0 +1,10 @@
+extends = ["../../paper-suite/fashion_convnet/cat_ar0p1_lre_random_gradient_cpp/seed0/experiment.toml"]
+
+[experiment]
+name = "fashion_convnet_runtime_100_all_active_prefix"
+
+[CAT]
+warmup_steps = 100
+
+[training]
+max_steps = 100

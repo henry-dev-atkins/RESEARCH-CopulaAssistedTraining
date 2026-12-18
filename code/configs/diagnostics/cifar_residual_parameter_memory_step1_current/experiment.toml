@@ -1,0 +1,10 @@
+extends = ["../cifar_residual_parameter_cpp_receipt_20261019_140251/experiment.toml"]
+
+[experiment]
+name = "cifar_residual_parameter_memory_step1_current"
+
+[training]
+max_steps = 3
+
+[CAT]
+warmup_steps = 2

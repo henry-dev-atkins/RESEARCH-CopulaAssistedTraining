@@ -1,0 +1,11 @@
+extends = ["../federated_runtime_32_r16_current/experiment.toml"]
+
+[data.subset]
+train_examples = 512
+val_examples = 128
+
+[experiment]
+name = "federated_runtime_one_step_r16_probe_20261019_132658"
+
+[training]
+max_steps = 32

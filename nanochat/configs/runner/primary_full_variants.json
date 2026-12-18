@@ -1,0 +1,46 @@
+{
+  "defaults": {
+    "eval_every": 100,
+    "log_every": 100,
+    "save_every": 0,
+    "save_checkpoints": false,
+    "verify_data": true
+  },
+  "variants": [
+    {
+      "id": "dense_primary",
+      "overrides": {
+        "method": "dense",
+        "optimizer": "adamw",
+        "active_fraction": 1.0,
+        "steps": 500
+      }
+    },
+    {
+      "id": "cat_primary_a0p5",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.5,
+        "steps": 750,
+        "selector": "window",
+        "cat_closure": "layer",
+        "skip_inactive_layers": true,
+        "update_inactive": false
+      }
+    },
+    {
+      "id": "cat_primary_a0p1",
+      "overrides": {
+        "method": "cat",
+        "optimizer": "adamw",
+        "active_fraction": 0.1,
+        "steps": 1200,
+        "selector": "window",
+        "cat_closure": "layer",
+        "skip_inactive_layers": true,
+        "update_inactive": false
+      }
+    }
+  ]
+}

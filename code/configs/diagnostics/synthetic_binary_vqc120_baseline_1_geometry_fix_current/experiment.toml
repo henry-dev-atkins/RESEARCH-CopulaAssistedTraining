@@ -1,0 +1,4 @@
+extends = ["../synthetic_binary_vqc120_baseline_1_current/experiment.toml"]
+
+[experiment]
+name = "synthetic_binary_vqc120_baseline_1_geometry_fix_current"

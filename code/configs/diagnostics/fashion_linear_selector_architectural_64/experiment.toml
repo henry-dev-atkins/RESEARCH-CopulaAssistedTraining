@@ -1,0 +1,8 @@
+extends = ["../../paper-suite/fashion_linear/cat_ar0p1_lre_random_sparse_architectural_gradient_cpp/seed0/experiment.toml"]
+
+[experiment]
+name = "fashion_linear_selector_architectural_64"
+
+[training]
+max_steps = 64
+validation_max_batches = 2

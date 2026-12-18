@@ -1,0 +1,64 @@
+
+[CAT]
+active_count = 4
+closure = "None"
+compute_level = "dense"
+enabled = true
+warmup_steps = 256
+
+
+[CAT.estimator]
+name = "zero"
+
+[CAT.selector]
+name = "random_sparse_architectural"
+unit = "vine_d8_window"
+
+[data]
+batch_size = 1
+dataset = "GeneratedVineUpdate8"
+eval_batch_size = 1
+num_workers = 0
+pin_memory = false
+prepared_manifest = "data/manifest.json"
+root = "data"
+
+[experiment]
+device = "cuda"
+name = "vine_d8_synthetic_cat_ac4_zero_random_sparse_architectural_vine_d8_window_none_dense_seed0"
+seed = 0
+
+[model]
+activation = "identity"
+bias = false
+hidden_dims = []
+input_dim = 8
+name = "vine_d8_update_target"
+output_dim = 1
+
+[optimizer]
+grad_clip_norm = 0.0
+learning_rate = 0.01
+rule = "sgd"
+weight_decay = 0.0
+grad_clip_scope = "none"
+weight_decay_mode = "none"
+weight_decay_scope = "none"
+
+[training]
+allow_tf32 = false
+deterministic_algorithms = false
+epochs = 1
+loss = "direct_generated_update"
+max_steps = 2304
+validation_max_batches = 0
+
+[optimizer.lr_schedule]
+kind = "constant"
+
+[training.precision]
+policy = "fp32"
+
+[use_case]
+name = "vine_d8_synthetic"
+protocol_id = "vine_d8_synthetic"

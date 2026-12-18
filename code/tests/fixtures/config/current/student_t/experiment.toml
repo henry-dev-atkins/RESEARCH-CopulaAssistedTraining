@@ -1,0 +1,1 @@
+extends = ["../../../../../configs/test-suite/non_gaussian/student_mnist49/reference_condition/experiment.toml"]

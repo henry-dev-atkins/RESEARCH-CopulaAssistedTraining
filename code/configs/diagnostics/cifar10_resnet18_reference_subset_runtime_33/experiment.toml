@@ -1,0 +1,7 @@
+extends = ["../cifar10_resnet18_reference_subset_runtime_3/experiment.toml"]
+
+[experiment]
+name = "diagnostic_cifar10_resnet18_reference_subset_runtime_33"
+
+[training]
+max_steps = 33

@@ -1,0 +1,7 @@
+extends = ["../../paper-suite/synthetic_gradient_variance/historical_mean/seed0/experiment.toml"]
+
+[experiment]
+name = "synthetic_variance_historical_257_current"
+
+[training]
+max_steps = 257

@@ -1,0 +1,10 @@
+extends = ["../../test-suite/bert_glue_full/reference_condition/experiment.toml"]
+
+[experiment]
+name = "bert_runtime_1"
+
+[CAT]
+warmup_steps = 2
+
+[training]
+max_steps = 1

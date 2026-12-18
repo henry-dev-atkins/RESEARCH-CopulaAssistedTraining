@@ -1,0 +1,62 @@
+{
+  "artifact_hashes": {
+    "rtx5090_sm120_v1.query_metrics.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "rtx5090_sm120_v1.query_metrics.stdout": "90723326a26306f1d3b495994921d6ecab02b2c4913cf7e1ac8ca8627f249c83",
+    "qualify.toml": "ab2d018a13720d810d2e33b2b080042e07d4e5882fe0026f91b8d2a2a9fc3900",
+    "rtx5090_sm120_v1.toml": "9d99a73edddc158c02a15ff9854465196402f77172b2568edc2b6f8856ae68f3"
+  },
+  "facts": {
+    "compute_capability": "12.0",
+    "cuda_available": true,
+    "device_count": 1,
+    "gpu_name": "NVIDIA GeForce RTX 5090",
+    "gpu_uuid": "41d2756c-7f2d-091a-8673-9535cb0bc2bc",
+    "ncu_path": "ncu.BAT",
+    "ncu_version_output": "NVIDIA (R) Nsight Compute Command Line Profiler\nCopyright (c) 2018-2025 NVIDIA Corporation\nVersion 2025.4.0.0 (build 36690805) (public-release)\n",
+    "python": "3.13.7",
+    "selected_device": 0,
+    "torch": "2.9.1+cu128",
+    "torch_cuda_version": "12.8"
+  },
+  "fixture_set": "ncu_arithmetic_v1",
+  "format_version": "cat_ncu_qualification_v1",
+  "metrics": [
+    "sm__sass_thread_inst_executed_op_conversion_pred_on.sum",
+    "sm__sass_thread_inst_executed_op_dadd_pred_on.sum",
+    "sm__sass_thread_inst_executed_op_dfma_pred_on.sum",
+    "sm__sass_thread_inst_executed_op_dmul_pred_on.sum",
+    "sm__sass_thread_inst_executed_op_fadd_pred_on.sum",
+    "sm__sass_thread_inst_executed_op_ffma_pred_on.sum",
+    "sm__sass_thread_inst_executed_op_fmul_pred_on.sum",
+    "sm__sass_thread_inst_executed_op_hadd_pred_on.sum",
+    "sm__sass_thread_inst_executed_op_hfma_pred_on.sum",
+    "sm__sass_thread_inst_executed_op_hmul_pred_on.sum",
+    "smsp__sass_thread_inst_executed_op_conversion_pred_on.sum",
+    "smsp__sass_thread_inst_executed_op_dadd_pred_on.sum",
+    "smsp__sass_thread_inst_executed_op_dfma_pred_on.sum",
+    "smsp__sass_thread_inst_executed_op_dmul_pred_on.sum",
+    "smsp__sass_thread_inst_executed_op_fadd_pred_on.sum",
+    "smsp__sass_thread_inst_executed_op_ffma_pred_on.sum",
+    "smsp__sass_thread_inst_executed_op_fmul_pred_on.sum",
+    "smsp__sass_thread_inst_executed_op_hadd_pred_on.sum",
+    "smsp__sass_thread_inst_executed_op_hfma_pred_on.sum",
+    "smsp__sass_thread_inst_executed_op_hmul_pred_on.sum"
+  ],
+  "profile_id": "rtx5090_sm120_qualified_v1",
+  "qualified": true,
+  "query": {
+    "argv": [
+      "ncu.BAT",
+      "--config-file",
+      "off",
+      "--devices",
+      "0",
+      "--query-metrics-mode",
+      "all",
+      "--query-metrics-collection",
+      "profiling"
+    ],
+    "exit_code": 0
+  },
+  "selection_algorithm": "unique_minimal_exact_cover_v1"
+}

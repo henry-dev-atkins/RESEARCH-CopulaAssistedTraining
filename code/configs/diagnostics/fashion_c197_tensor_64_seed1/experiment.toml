@@ -1,0 +1,7 @@
+extends = ["../../paper-suite/fashion_convnet/cat_ar0p1_lre_random_gradient_tensor/seed1/experiment.toml"]
+
+[experiment]
+name = "fashion_c197_tensor_64_seed1"
+
+[training]
+max_steps = 64

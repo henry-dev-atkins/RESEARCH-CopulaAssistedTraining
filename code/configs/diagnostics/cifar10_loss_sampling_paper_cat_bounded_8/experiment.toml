@@ -1,0 +1,15 @@
+extends = ["../../paper-suite/cifar10_loss_sampling/loss_prioritised_sampler_cat_ar0p1_lre_random_gradient_cpp/seed0/experiment.toml"]
+
+[experiment]
+name = "cifar10_loss_sampling_paper_cat_bounded_8"
+
+[CAT]
+warmup_steps = 8
+
+[data.subset]
+train_examples = 512
+val_examples = 256
+selection = "first_after_seeded_shuffle"
+
+[training]
+max_steps = 8

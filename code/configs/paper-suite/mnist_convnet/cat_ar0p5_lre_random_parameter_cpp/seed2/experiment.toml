@@ -1,0 +1,10 @@
+extends = ["../../cat_ar0p5_lre_random_gradient_cpp/seed2/experiment.toml"]
+
+[CAT]
+closure = "parameter"
+
+[CAT.selector]
+unit = "conv_out_channel"
+
+[experiment]
+name = "mnist_convnet_cat_ar0p5_lre_random_parameter_cpp_seed2"

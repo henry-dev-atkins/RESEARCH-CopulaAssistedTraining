@@ -1,0 +1,14 @@
+extends = ["../../paper-suite/cifar10_kd/teacher_prerequisite/seed0/experiment.toml"]
+
+[experiment]
+name = "cifar10_kd_teacher_compile_steps2"
+
+[data.subset]
+train_examples = 1024
+val_examples = 512
+selection = "first_after_seeded_shuffle"
+
+[training]
+epochs = 1
+max_steps = 2
+validation_max_batches = 1

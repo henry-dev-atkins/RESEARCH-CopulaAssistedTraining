@@ -1,0 +1,103 @@
+% fig2_pride_timeline_body_safe.tex -- v6 simplified spacing
+\begingroup
+\definecolor{AtGreen}{RGB}{0,150,35}
+\definecolor{SoftGreen}{RGB}{232,246,232}
+\definecolor{GuideGray}{RGB}{170,170,170}
+
+\tikzset{
+  lane/.style={line width=0.65pt, black},
+  nn/.style={circle, draw=black, line width=0.34pt, minimum size=2.4mm, inner sep=0pt},
+  nnA/.style={circle, draw=AtGreen, fill=SoftGreen, line width=0.56pt, minimum size=2.4mm, inner sep=0pt},
+  edge/.style={line width=0.25pt, black},
+  edgeA/.style={line width=0.46pt, AtGreen},
+  down/.style={-Latex, line width=0.60pt, black},
+  up/.style={-Latex, line width=0.72pt, AtGreen},
+  guide/.style={GuideGray, dashed, line width=0.38pt},
+}
+
+\newcommand{\NNicon}[4]{%
+\begin{scope}[shift={(#1,#2)},scale=0.55]
+  \coordinate (xone) at (0,-0.25); \coordinate (xtwo) at (0,0.35);
+  \coordinate (h1) at (0.78,-0.45); \coordinate (h2) at (0.78,0.00); \coordinate (h3) at (0.78,0.45); \coordinate (out) at (1.55,0.00);
+  \foreach \a in {xone,xtwo}{\foreach \b in {h1,h2,h3}{\draw[edge] (\a)--(\b);}}
+  \foreach \b in {h1,h2,h3}{\draw[edge] (\b)--(out);}  
+  \ifnum#3=1 \draw[edgeA] (xone)--(h1); \draw[edgeA] (xtwo)--(h1); \draw[edgeA] (h1)--(out); \fi
+  \ifnum#3=2 \draw[edgeA] (xone)--(h2); \draw[edgeA] (xtwo)--(h2); \draw[edgeA] (h2)--(out); \fi
+  \ifnum#3=3 \draw[edgeA] (xone)--(h3); \draw[edgeA] (xtwo)--(h3); \draw[edgeA] (h3)--(out); \fi
+  \ifnum#3=4 \draw[edgeA] (xone)--(h2); \draw[edgeA] (xtwo)--(h2); \draw[edgeA] (h2)--(out); \node[nnA] at (out) {}; \fi
+  \ifnum#3=5 \draw[edgeA] (xone)--(h1); \draw[edgeA] (xtwo)--(h3); \draw[edgeA] (h1)--(out); \draw[edgeA] (h3)--(out); \fi
+  \node[nn] at (xone) {}; \node[nn] at (xtwo) {};
+  \ifnum#3=1 \node[nnA] at (h1) {}; \node[nn] at (h2) {}; \node[nn] at (h3) {}; \node[nn] at (out) {}; \fi
+  \ifnum#3=2 \node[nn] at (h1) {}; \node[nnA] at (h2) {}; \node[nn] at (h3) {}; \node[nn] at (out) {}; \fi
+  \ifnum#3=3 \node[nn] at (h1) {}; \node[nn] at (h2) {}; \node[nnA] at (h3) {}; \node[nn] at (out) {}; \fi
+  \ifnum#3=4 \node[nn] at (h1) {}; \node[nnA] at (h2) {}; \node[nn] at (h3) {}; \fi
+  \ifnum#3=5 \node[nnA] at (h1) {}; \node[nn] at (h2) {}; \node[nnA] at (h3) {}; \node[nn] at (out) {}; \fi
+  \node[font=\tiny,text=AtGreen,fill=white,inner sep=0.4pt] at (0.78,0.98) {$#4$};
+\end{scope}}
+
+\begin{tikzpicture}[x=2.05cm,y=1.42cm]
+  \path[use as bounding box] (-1.45,-1.70) rectangle (8.75,5.35);
+  \node[font=\bfseries\LARGE] at (3.65,5.05) {PRIDE};
+  \def\yA{4.00}\def\yB{2.70}\def\yC{1.40}\def\yE{0.00}
+
+  \foreach \lab/\y in {GPU 0/\yA,GPU 1/\yB,GPU 2/\yC,Estimator/\yE}{
+    \node[anchor=east,font=\normalsize] at (-0.55,\y) {\lab};
+    \draw[lane] (0,\y)--(7.70,\y);
+  }
+  \draw[guide] (3,\yE-0.18)--(3,4.48);
+  \draw[guide] (6,\yE-0.18)--(6,4.48);
+
+  % Local active-set icons
+  \NNicon{0.15}{4.28}{1}{A_t^{(0)}}
+  \NNicon{1.25}{4.28}{2}{A_{t+1}^{(0)}}
+  \NNicon{4.15}{4.28}{5}{A_{t+4}^{(0)}}
+  \NNicon{5.25}{4.28}{3}{A_{t+5}^{(0)}}
+
+  \NNicon{0.15}{2.98}{2}{A_t^{(1)}}
+  \NNicon{2.15}{2.98}{3}{A_{t+2}^{(1)}}
+  \NNicon{4.15}{2.98}{4}{A_{t+4}^{(1)}}
+  \NNicon{7.05}{2.98}{1}{A_{t+7}^{(1)}}
+
+  \NNicon{1.25}{1.68}{5}{A_{t+1}^{(2)}}
+  \NNicon{2.15}{1.68}{1}{A_{t+2}^{(2)}}
+  \NNicon{5.25}{1.68}{2}{A_{t+5}^{(2)}}
+  \NNicon{7.05}{1.68}{4}{A_{t+7}^{(2)}}
+
+  % estimator stream
+  \draw[-Latex,line width=0.56pt] (0,\yE)--(7.55,\yE);
+  \foreach \x in {0,1,2,3,4,5,6,7}{\node[circle,draw=black,fill=white,minimum size=3.0mm,inner sep=0pt] at (\x,\yE) {};}
+
+  % uploads in first block
+  \draw[down] (0.00,\yC)--(0.00,\yE+0.08);
+  \node[font=\scriptsize,fill=white,inner sep=0.3pt] at (-0.12,0.55) {$u_t^{(2)}$};
+  \draw[down] (1.00,\yB)--(1.00,\yE+0.08);
+  \node[font=\scriptsize,fill=white,inner sep=0.3pt] at (0.88,0.75) {$u_t^{(1)}$};
+  \draw[down] (2.00,\yA)--(2.00,\yE+0.08);
+  \node[font=\scriptsize,fill=white,inner sep=0.3pt] at (1.88,0.95) {$u_{t+1}^{(0)}$};
+
+  % uploads in second block
+  \draw[down] (4.00,\yC)--(4.00,\yE+0.08);
+  \node[font=\scriptsize,fill=white,inner sep=0.3pt] at (3.88,0.55) {$u_{t+2}^{(2)}$};
+  \draw[down] (5.00,\yB)--(5.00,\yE+0.08);
+  \node[font=\scriptsize,fill=white,inner sep=0.3pt] at (4.88,0.75) {$u_{t+4}^{(1)}$};
+  \draw[down] (6.00,\yA)--(6.00,\yE+0.08);
+  \node[font=\scriptsize,fill=white,inner sep=0.3pt] at (5.88,0.95) {$u_{t+5}^{(0)}$};
+
+  % irregular broadcasts
+  \draw[up] (3.00,\yE+0.10)--(3.00,\yA-0.10);
+  \draw[up] (3.10,\yE+0.10)--(3.10,\yB-0.10);
+  \draw[up] (2.90,\yE+0.10)--(2.90,\yC-0.10);
+  \node[font=\scriptsize,text=AtGreen,fill=white,inner sep=0.3pt] at (3.40,2.22) {$\widehat{\mathcal G}_{t+3}$};
+
+  \draw[up] (6.00,\yE+0.10)--(6.00,\yA-0.10);
+  \draw[up] (6.10,\yE+0.10)--(6.10,\yB-0.10);
+  \draw[up] (5.90,\yE+0.10)--(5.90,\yC-0.10);
+  \node[font=\scriptsize,text=AtGreen,fill=white,inner sep=0.3pt] at (6.55,2.22) {$(\theta_{t+6},\widehat{\mathcal G}_{t+6})$};
+
+    % time axis
+  \draw[-Latex,line width=0.85pt] (0,-0.90)--(7.95,-0.90);
+  \foreach \x/\lab in {0/t,1/{t+1},2/{t+2},3/{t+3},4/{t+4},5/{t+5},6/{t+6},7/{t+7}}{
+    \draw[line width=0.50pt] (\x,-0.84)--(\x,-0.96); \node[font=\scriptsize] at (\x,-1.17) {$\lab$};}
+  \node[font=\scriptsize] at (3.8,-1.44) {training time};
+\end{tikzpicture}
+\endgroup

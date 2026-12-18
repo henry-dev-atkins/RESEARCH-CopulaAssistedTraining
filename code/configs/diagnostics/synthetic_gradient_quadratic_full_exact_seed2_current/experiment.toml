@@ -1,0 +1,4 @@
+extends = ["../../paper-suite/synthetic_gradient_quadratic/full_exact_sgd/seed2/experiment.toml"]
+
+[experiment]
+name = "synthetic_gradient_quadratic_full_exact_seed2_current"

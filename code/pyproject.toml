@@ -1,0 +1,66 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cat-experiments"
+version = "0.1.0"
+description = "CAT research implementation and notebook-led experiment suite."
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+license = { file = "LICENSE" }
+dependencies = [
+  "numpy>=2.1",
+  "scipy>=1.16,<1.17",
+  "torch==2.9.1",
+  "torchvision>=0.24",
+  "datasets>=3.0",
+  "transformers>=4.55",
+  "jupyter>=1.1",
+  "nbconvert>=7.16",
+  "nbformat>=5.10",
+  "pillow>=12.3,<13",
+  "ninja>=1.13.2",
+  "pluggy>=1.6.0",
+  "pytest>=9.1.1",
+  "matplotlib>=3.11,<4",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8.3"]
+
+[tool.uv]
+package = true
+environments = ["sys_platform == 'win32' or sys_platform == 'linux'"]
+
+[tool.uv.sources]
+torch = [
+  { index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+torchvision = [
+  { index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --import-mode=importlib -p no:cacheprovider"
+cache_dir = "temp/tests/pytest-cache"
+markers = [
+  "cuda: requires a CUDA-capable test environment",
+  "scientific: executes a scientific conformance experiment",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"

@@ -1,0 +1,10 @@
+extends = ["../../diagnostics/federated_runtime_64/experiment.toml"]
+
+[experiment]
+name = "federated_runtime_128_current_retry"
+
+[CAT]
+warmup_steps = 32
+
+[training]
+max_steps = 128

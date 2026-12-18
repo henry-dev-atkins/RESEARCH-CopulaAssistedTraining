@@ -1,0 +1,7 @@
+extends = ["../../paper-suite/synthetic_gradient_toeplitz/lre_warmup256_ar0p1_max_var/seed0/experiment.toml"]
+
+[experiment]
+name = "synthetic_gradient_toeplitz_c415_runtime_257_current_20261019"
+
+[training]
+max_steps = 257

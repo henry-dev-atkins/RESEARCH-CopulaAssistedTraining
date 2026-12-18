@@ -1,0 +1,7 @@
+extends = ["../../cat_ar0p5_lre_random_gradient_cpp/seed0/experiment.toml"]
+
+[CAT.selector]
+unit = "convnet_natural_component"
+
+[experiment]
+name = "fashion_convnet_cat_ar0p5_lre_random_natural_component_gradient_cpp_seed0"

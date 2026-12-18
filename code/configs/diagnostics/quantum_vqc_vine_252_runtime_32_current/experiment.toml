@@ -1,0 +1,8 @@
+extends = ["../../paper-suite/quantum_vqc_vine_252/cat_ar0p1_gaussian_lre_random_sparse_architectural_vqc_vine_window_gradient_dense/seed0/experiment.toml"]
+
+[experiment]
+name = "quantum_vqc_vine_252_runtime_32_current"
+
+[training]
+epochs = 100
+max_steps = 32

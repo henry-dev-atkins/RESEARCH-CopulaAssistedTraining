@@ -1,0 +1,7 @@
+extends = ["../fashion_convnet_random_sparse_tensor_160_no_grad_current/experiment.toml"]
+
+[experiment]
+name = "c197_no_grad_566"
+
+[training]
+max_steps = 566

@@ -1,0 +1,7 @@
+extends = ["../../paper-suite/mnist_convnet/cat_ar0p1_lre_r32_random_gradient_cpp/seed0/experiment.toml"]
+
+[experiment]
+name = "mnist_convnet_rank32_runtime_160_current"
+
+[training]
+max_steps = 160

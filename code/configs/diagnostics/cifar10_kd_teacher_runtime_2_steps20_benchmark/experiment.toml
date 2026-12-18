@@ -1,0 +1,4 @@
+extends = ["../cifar10_kd_teacher_runtime_2_steps20/experiment.toml"]
+
+[experiment]
+name = "cifar10_kd_teacher_runtime_2_steps20_benchmark"

@@ -1,0 +1,15 @@
+
+[diagnostic]
+kind = "graph_scaling"
+
+[experiment]
+device = "cuda"
+name = "graph_scaling_mask_after_backward_ar0p25"
+seed = 0
+
+[graph_scaling]
+active_fraction = 0.25
+algorithm = "mask_after_backward"
+batch_size = 256
+steps = 2048
+

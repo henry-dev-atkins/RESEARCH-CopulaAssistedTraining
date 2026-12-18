@@ -1,0 +1,19 @@
+extends = ["../../test-suite/mnist_convnet/reference_condition/experiment.toml"]
+
+[experiment]
+name = "mnist_convnet_runtime_128"
+
+[CAT]
+active_ratio = 0.1
+warmup_steps = 64
+
+[data.subset]
+selection = "first_after_seeded_shuffle"
+train_examples = 8192
+val_examples = 512
+
+[training]
+max_steps = 128
+
+[training.precision]
+policy = "fp32"

@@ -1,0 +1,435 @@
+\section{Foundations}
+\label{sec:foundations}
+\subsection{Optimisation Methods}
+In optimisation, a parameter vector $\theta \in \mathbb{R}^d$ is chosen to minimise some loss function $\mathcal{L}(\theta)$, often by gradient descent.
+
+\subsubsection{Gradient Descent}
+Gradient Descent (GD) has been a vital part of optimisation methods since it was discovered in 1847 \cite{gradient_desc_first}.
+For a loss function $\mathcal{L}(\theta)$, parameter vector $\theta \in \mathbb{R}^d$ and learning rate $\eta$, the loss change is bounded by Equation~\ref{eq:standardGD_loss}. Equation~\ref{eq:standardGD_convergence} is the standard smooth non-convex $O(1/t)$ bound on the minimum squared gradient norm (Theorem 3.4 in \cite{convergence_handbook}).
+Convexity is not required.
+As stated in Assumption~\ref{assump:smoothness}, the loss function $\mathcal{L}:\mathbb{R}^d\to\mathbb{R}$ is differentiable and $L$-smooth.
+Gradient descent over parameters in $D$ uses the population gradient
+\begin{equation}
+    \label{eq:GD_update_rule}
+    \theta^{t+1}=\theta^t-\eta\nabla_D\mathcal L(\theta^t).
+\end{equation}
+For $0<\eta\le 1/L$, the one-step descent inequality for gradient descent is
+\begin{equation}
+    \label{eq:standardGD_loss}
+    \mathcal{L}(\theta^{t+1})
+    \le
+    \mathcal{L}(\theta^t)
+    -  \frac{\eta}{2} \|\nabla \mathcal{L}(\theta^t)\|_2^2
+\end{equation}
+Telescoping the descent inequality gives the $O(1/t)$ minimum-gradient-norm bound
+\begin{equation}
+    \label{eq:standardGD_convergence}
+    \min_{0\le i < t} \|\nabla \mathcal{L}(\theta^i)\|_2^2
+    \le
+    \frac{2\bigl(\mathcal{L}(\theta^0)-\mathcal{L}(\theta^*)\bigr)}{\eta t} =  O \bigl( \frac{1}{t} \bigr).
+\end{equation}
+Smooth non-convex analysis controls gradient norms, the PL condition converts gradient-norm control into function-value contraction, and parameter-distance conclusions require strong convexity, quadratic growth, or another explicit error bound.
+The computational cost of standard gradient descent (GD) arises from computing the gradient across all $d$ parameter dimensions at each step.
+Ignoring constants and sample scaling, the total cost over $T$ steps is
+\begin{equation}
+\label{eqn:cost_of_gradient_descent}
+    \sum_{t=0}^{T-1} O(d) = O(Td),
+\end{equation}
+when ignoring optimiser specific constants.
+
+
+\subsubsection{SGD}
+The accumulated mini-batch gradient covariance of SGD converges (as $t \to \infty $) to the accumulated population gradient covariance, and so SGD noise is governed by a full covariance matrix over the parameter vector (Theorem \ref{theorem:sgd_variance_ball}).
+We leave the remaining introduction and analysis of SGD to prior work \cite{mandt2017sgd}.
+
+\begin{theorem}[Constant-step SGD neighbourhood under strong convexity]
+\label{theorem:sgd_variance_ball}
+Assume Assumptions~\ref{assump:smoothness}, \ref{assump:control_step_size}, and \ref{assump:heavy_tailed}, and consider the gradient notation in Section \ref{sec:gradient_notation}.
+The expected loss suboptimality satisfies
+\[
+    \limsup_{t\to\infty}\mathbb E[\mathcal L(\theta^t)-\mathcal L_\star]
+    \le
+    \frac{L\eta\sigma^2}{2\mu},
+\]
+and strong convexity yields the parameter-distance consequence
+\[
+    \limsup_{t\to\infty}\mathbb E\|\theta^t-\theta^\star\|_2^2
+    \le
+    \frac{L\eta\sigma^2}{\mu^2}.
+\]
+Thus the mean-square distance scale is $O(L\eta\sigma^2/\mu^2)$ and the corresponding root-mean-square radius is $O(\sqrt{L\eta}\,\sigma/\mu)$.
+Proven in Appendix~\ref{proof:sgd_variance_ball}.
+\end{theorem}
+
+
+
+
+
+
+\subsubsection{Coordinate Descent}
+\label{sec:intro_coodinate_descent}
+Coordinate descent is a first-order optimisation method that updates one coordinate at a time.
+Given a continuously differentiable function $\mathcal{L}:\mathbb{R}^d\to\mathbb{R}$, the algorithm seeks to solve
+\[
+    \min_{x\in\mathbb{R}^d}\mathcal{L}(x).
+\]
+At iteration $t$, coordinate descent selects an index $i_t\in\{1,\ldots,d\}$ and updates the $i_t$th component of $x^t$ while leaving all other components fixed:
+\[
+    x^{t+1}
+    =
+    x^t
+    -
+    \alpha_t\nabla_{i_t}\mathcal{L}(x^t)e_{i_t},
+\]
+where $\nabla_{i_t}\mathcal{L}(x^t)=\partial\mathcal{L}(x^t)/\partial x_{i_t}$, $e_{i_t}$ is the $i_t$th standard basis vector in $\mathbb{R}^d$, and $\alpha_t>0$ is a step size.
+Coordinate-selection strategies include cyclic, randomised, and greedy rules, such as $i_t\in\arg\max_i|\nabla_i\mathcal{L}(x^t)|$ (the Gauss--Southwell rule).
+Under standard assumptions such as convexity of $\mathcal{L}$ and Lipschitz continuity of its gradients, coordinate descent converges to a global minimum; linear rates can be achieved in strongly convex settings with appropriate selection and step-size schemes \cite{SCORNalgorithm,sgdcoordinatesamplingtheoryleluc2022}.
+
+The coordinate descent method is a specific case of the proposed CAT framework, where the CAT Estimator (see Section \ref{sec:copula_assisted_training}) is zero.
+Coordinate descent selection strategies may also replace the $A^t$ selection in Section \ref{sec:copula_assisted_training} in future work.
+
+
+\subsubsection{Distribution of Gradient Updates}
+In both machine learning research and optimisation theory, the distribution of stochastic gradient updates has been a subject of scrutiny.
+A prevalent theoretical assumption is that gradient noise behaves approximately as a Gaussian random variable, an idea often justified by invoking the central limit theorem (treating each mini-batch gradient as an average of many independent samples).
+By applying this assumption, SGD may be modelled as a continuous-time diffusion process (i.e. treating it as a Brownian motion), which simplifies the theoretical treatment of optimisation algorithms.
+Empirically, some scenarios support a Gaussian approximation.
+For example, the distribution of mini-batch gradients in certain vision tasks (such as ImageNet training) is well-concentrated and close to normal while others (like BERT tasks) have fatter tails \cite{zhang2019adaptive}.
+However, a growing body of evidence indicates that this Gaussian view is not universally valid: in modern deep neural networks, gradient updates often exhibit \textit{heavy-tailed} distributions that markedly deviate from Gaussianity \cite{Simsekli2019}.
+Recent studies have confirmed that stochastic gradient noise in deep learning is highly non-Gaussian, with measured distributions showing much heavier tails than a Gaussian law would predict.
+
+In the context of convex optimisation, theoretical analyses typically impose simple conditions on the gradient noise (e.g. unbiasedness and bounded second moment) without requiring a precise distributional form \cite{Armacki2023}.
+Under these assumptions, one can derive classical convergence results while treating the noise as effectively light-tailed.
+In fact, for strongly convex quadratic problems, SGD with a constant learning rate has a well-characterised stationary distribution of iterates that is Gaussian, centred at the optimum, with a covariance proportional to the inverse Hessian (reflecting the curvature and noise level) \cite{mandt2017sgd}.
+This aligns with the intuition that in convex settings, gradient updates behave like small random perturbations akin to Gaussian noise around the true gradient.
+However, in convex optimisation, Gaussian assumptions do not always hold.
+Recent theory has demonstrated that in a simple linear regression problem, SGD iterates can converge to a heavy-tailed stationary distribution with infinite variance under certain step-size and Hessian conditions \cite{Gurbuzbalaban2021}.
+Such a result highlights that heavy-tailed gradient behaviour is not exclusive to deep learning; it can emerge even in well-behaved convex scenarios, challenging the notion that Gaussian noise models are universally applicable.
+
+In non-convex settings, the distribution of gradient updates often significantly departs from the Gaussian. 
+Empirical measurements have shown that stochastic gradient noise in deep networks is highly non-Gaussian and frequently exhibits pronounced heavy-tailed characteristics \cite{Simsekli2019}.
+Theoretically, such heavy-tailed noise can facilitate optimisation by enabling occasional large jumps that help SGD escape narrow basins, thereby favouring the exploration of flatter minima.
+This perspective suggests that replacing the traditional Brownian motion view of SGD with a \emph{L\'evy flight} model (driven by an $\alpha$-stable heavy-tailed noise) is more appropriate for capturing the observed dynamics in deep learning.
+On the other hand, heavy tails can also impede convergence in practice: for example, when training large attention-based models like BERT, the gradient noise has been observed to follow a L\'evy $\alpha$-stable distribution (with infinite variance), which contributes to SGD's poor performance, whereas techniques such as gradient clipping or adaptive optimization (e.g. Adam) can substantially improve training by taming the noise extremes \cite{zhang2019adaptive}.
+Notably, the prevalence of heavy-tailed updates appears to be context-dependent; simpler training tasks (e.g. certain vision models) may yield gradient distributions close to Gaussian, whereas more complex tasks (e.g. large-scale language models) exhibit significantly heavier tails \cite{zhang2019adaptive}.
+
+In summary, contemporary research largely challenges the universal validity of Gaussian assumptions in non-convex optimisation, emphasising that accounting for the often heavy-tailed nature of gradient updates is crucial for both theoretical analyses and practical algorithm design.
+
+
+
+
+
+\subsection{Copula Theory}
+We introduce copula theory for any readers who are not familiar with the topic.
+Deep understanding is not necessary as we generalise away from copulas quickly in the main work.
+However, readers may benefit from understanding why copulas are useful here rather than alternative modelling methods, as well as preparing for future work which may incorporate more advanced mathematics.
+
+
+In multivariate statistics, a \emph{copula} is a function that links univariate marginal distributions to form a multivariate distribution.
+The theory of copulas provides a principled way to separate the modelling of marginal behaviours from the modelling of dependencies.
+
+\begin{definition}[Copula]
+Let $C : [0,1]^d \to [0,1]$ be a function. Then $C$ is a \emph{copula} if:
+\begin{enumerate}
+    \item $C$ has uniform marginals: for all $i \in \{1, \dots, d\}$ and $u \in [0,1]$,
+    \[
+    C(1, \dots, 1, u, 1, \dots, 1) = u,
+    \]
+    where $u$ is in the $i$-th position;
+    \item $C$ is grounded and $d$-increasing: for every hyperrectangle $B = \prod_{i=1}^d [a_i, b_i] \subseteq [0,1]^d$, the $C$-volume of $B$ is non-negative:
+    \[
+    V_C(B) = \sum_{\varepsilon \in \{0,1\}^d} (-1)^{|\varepsilon|} C(u_1^{(\varepsilon_1)}, \dots, u_d^{(\varepsilon_d)}) \ge 0,
+    \]
+    where $u_i^{(0)} = a_i$ and $u_i^{(1)} = b_i$.
+\end{enumerate}
+\end{definition}
+
+\begin{proposition}[Sklar's theorem \cite{sklar1973random}]
+Let $H$ be a joint cumulative distribution function (CDF) on $\mathbb{R}^d$ with marginals $F_1, \dots, F_d$. 
+Then there exists a copula $C : [0,1]^d \to [0,1]$ such that
+\[
+H(x_1, \dots, x_d) = C(F_1(x_1), \dots, F_d(x_d))
+\quad \text{for all } x_i \in \mathbb{R}.
+\]
+If each $F_i$ is continuous, then $C$ is unique and given by
+\[
+C(u_1, \dots, u_d) = H(F_1^{-1}(u_1), \dots, F_d^{-1}(u_d)).
+\]
+\end{proposition}
+
+Sklar’s theorem shows that modelling multivariate distributions can be decomposed into two parts: the modelling of marginals $F_i$, and the modelling of a copula $C$ that captures the dependence structure. 
+This decomposition is particularly useful when marginals are heterogeneous or heavy-tailed, or when dependencies are non-linear.
+
+
+\subsubsection{Conditional Copulas}
+Let $G^t=(G_1^t,\ldots,G_d^t)$ be the random stochastic gradient at iteration $t$, with joint CDF $H^t$, continuous marginal CDFs $F_i^t$, and copula $C^t$ supplied by Sklar's theorem.  
+Write $u_i=F_i^t(x_i)$ and partition $D=A^t\cup S^t$.
+
+Assume the joint law is absolutely continuous, the required copula derivatives exist, and the conditioning marginal density is positive on the evaluation set.  
+The derivative ratio
+\begin{equation}
+C^t_{S^t\mid A^t}(u_{S^t}\mid u_{A^t})
+=
+\frac{
+    \displaystyle
+    \frac{\partial^{|A^t|}C^t(u_{A^t},u_{S^t})}
+         {\prod_{i\in A^t}\partial u_i}
+}{
+    \displaystyle
+    \frac{\partial^{|A^t|}C^t(u_{A^t},\mathbf 1_{S^t})}
+         {\prod_{i\in A^t}\partial u_i}
+}
+\end{equation}
+is the conditional \emph{CDF} of $U_{S^t}$ given $U_{A^t}=u_{A^t}$, not its full density.
+
+When the copula density
+\[
+    c^t(u_D)
+    :=
+    \frac{\partial^d C^t(u_D)}{\partial u_1\cdots\partial u_d}
+\]
+exists, define the conditioning marginal copula density
+\[
+    c^t_{A^t}(u_{A^t})
+    :=
+    \int_{[0,1]^{|S^t|}}c^t(u_{A^t},v_{S^t})\,\mathrm d v_{S^t}.
+\]
+On any set where $c^t_{A^t}(u_{A^t})>0$, the conditional copula density is
+\begin{equation}
+    c^t_{S^t\mid A^t}(u_{S^t}\mid u_{A^t})
+    =
+    \frac{c^t(u_{A^t},u_{S^t})}{c^t_{A^t}(u_{A^t})}.
+\end{equation}
+Conditional sampling additionally uses the inverse marginal transforms $g_j^t=(F_j^t)^{-1}(u_j)$ for $j\in S^t$.  
+A conditional mean in the original gradient scale additionally requires integrability of these inverse transforms under the conditional law.
+
+\subsubsection{Vine Copulas}
+A regular vine represents the copula density $c^t(u_D)$ through a product of bivariate pair-copula terms and associated conditional arguments - a tree of dependence. 
+Conditional simulation for $U_{S^t}\mid U_{A^t}=u_{A^t}$ therefore uses the general conditional law above, evaluated sequentially through a specified valid vine structure.
+The foundations section defers implementation detail to the provisional construction in Section~\ref{subsec:vine-cat}.
+
+\subsubsection{Gaussian Copulas}
+For a Gaussian copula with correlation matrix $\widehat R^t$,
+\begin{equation}
+    C_{\mathrm{Gauss}}^t(u_1,\ldots,u_d)
+    =
+    \Phi_{\widehat R^t}\!\left(\Phi^{-1}(u_1),\ldots,\Phi^{-1}(u_d)\right),
+\end{equation}
+where $\Phi^{-1}$ is the standard-normal quantile and $\Phi_{\widehat R^t}$ is the multivariate-normal CDF with correlation $\widehat R^t$.  
+Gaussian conditioning is exact in this latent normal scale.  
+If the original marginals are also Gaussian, the original-space conditional mean and covariance reduce to a Multi-Variate Normal Distribution (Equation~\ref{eq:conditional_mean_std}).
+With arbitrary marginals returning to the original scale requires inverse transforms and generally integration or Monte Carlo evaluation.
+
+\subsection{Fast Linear Algebra}
+\label{sec:conditional_sampling_methods}
+Our implementation of CAT relies heavily on linear algebra arguments, and due to the focus on computational cost we now introduce Schur complement, interleaving, some covariance updating maths and matrix inversion methods.
+Not all are required for the work, and most are fairly simple however a baseline introduction is always valuable.
+
+Given the assumption of a multivariate Gaussian model with covariance matrix $\Sigma$, the conditional distribution of unobserved gradient coordinates admits a closed-form expression, removing the need for costly Monte Carlo sampling.
+Let $\Sigma \in \mathbb{R}^{d \times d}$ be a positive definite covariance matrix associated with a multivariate Gaussian distribution.
+Suppose we wish to sample from the conditional distribution of a subset of variables indexed by $A \subset \{1,\dots,d\}$, conditioned on the remaining variables indexed by $S = \{1,\dots,d\} \setminus A$.
+Let us write $\Sigma$ in block form:
+\[
+\Sigma =
+\begin{pmatrix}
+\Sigma_{AA} & \Sigma_{AS} \\
+\Sigma_{SA} & \Sigma_{SS}
+\end{pmatrix},
+\]
+and write the covariance in the ordered $(A,S)$ coordinates using the matrix extension of the interleaving operator defined in Section~\ref{sec:InterleavingOperator}:
+\[
+\Sigma^{(A,S)}
+=
+\mathcal I^{(2)}_{A,S}(\Sigma)
+=
+\begin{pmatrix}
+\Sigma_{AA} & \Sigma_{AS} \\
+\Sigma_{SA} & \Sigma_{SS}
+\end{pmatrix}.
+\]
+where $\Sigma_{AA}$ corresponds to the covariance among the variables to be sampled, and $\Sigma_{SS}$ corresponds to the observed (conditioned-on) variables.
+The conditional distribution of $X_A \mid X_S = b$ is Gaussian with mean and covariance:
+\begin{equation}
+    \label{eq:conditional_mean_std}
+    \mu_{A \mid S} = \mu_A + \Sigma_{AS} \Sigma_{SS}^{-1} (b - \mu_S), \qquad
+    \Sigma_{A \mid S} = \Sigma_{AA} - \Sigma_{AS} \Sigma_{SS}^{-1} \Sigma_{SA}.
+\end{equation}
+The primary computational challenge is efficiently evaluating or sampling from this conditional Gaussian, especially when $\Sigma_{AA}$ or $\Sigma_{SS}$ is large.
+We now outline several numerical strategies for this purpose.
+
+
+
+
+
+
+
+
+
+\subsubsection{Updating a Matrix}
+\textbf{Baseline (naive full-covariance):}
+Inverting or updating a full $d\times d$ covariance matrix costs $O(d^3)$, although it may be reduced by making structural assumptions.
+
+\paragraph{Woodbury Identity (Low-Rank Updates)}
+The Woodbury identity computes the updated inverse, or its action on a vector, after a low-rank covariance update.
+Suppose $\Sigma' = \Sigma + UU^\top$ where $U \in \mathbb{R}^{d \times r}$ is a low-rank perturbation.
+Then:
+\[
+    (\Sigma + UU^\top)^{-1} = \Sigma^{-1} - \Sigma^{-1} U \left(I + U^\top \Sigma^{-1} U\right)^{-1} U^\top \Sigma^{-1}.
+\]
+\begin{itemize}
+  \item \textbf{Pros:} Suitable for incremental updates; avoids recomputing full matrix inverses; cost $O(d r^2 + r^3)$ for small rank $r$.
+  This works well for the interleaved covariance matrix, as there is no ordering dependence.
+  \item \textbf{Cons:} Requires storage and updates of $\Sigma^{-1}$ or its factorisation; susceptible to numerical drift over many updates.
+  Low rank updates accumulate full rank information over iterations and so will likely diverge significantly.
+  However, for $t$ updates, the accumulated rank is at most $t$, and so for $t << d$, this can be used.
+\end{itemize}
+
+\paragraph{Sparse Low-Rank Updates}
+Approximate $\Sigma_{AA} \approx UU^\top$ where $U \in \mathbb{R}^{|A| \times r_{\mathrm{LR}}}$ and $r_{\mathrm{LR}} \ll |A|$, then use the Woodbury identity.
+\begin{itemize}
+  \item \textbf{Pros:} Reduces computational cost to $O(r_{\mathrm{LR}}^2 |A|)$; scalable to high-dimensional settings.
+  This requires a subset $\Sigma_{AA}$, which does not require ordering, and therefore can be used in the Interleaving Operator setup.
+  \item \textbf{Cons:} Introduces bias due to low-rank truncation; requires careful tuning of the sketch dimension $r_{\mathrm{LR}}$.
+\end{itemize}
+Low Rank Approximations such as Woodbury and Nystr\"om methods may be exploited.
+For a centred covariance state, each Welford accumulator increment is an outer product of centred residuals and is therefore rank one.
+Some assumptions for later:
+\begin{itemize}
+  \item \textbf{Sherman–Morrison (Woodbury) identity.}  For any invertible $B\in\mathbb{R}^{d\times d}$ and $u\in\mathbb{R}^d$,
+    \[
+      (B + u u^\top)^{-1}
+      = B^{-1} - \frac{B^{-1}u u^\top B^{-1}}{1 + u^\top B^{-1}u} .
+    \]
+    More generally, if $U\in\mathbb{R}^{d\times r_{\mathrm{LR}}}$ then
+    \[
+      (B + U U^\top)^{-1}
+      = B^{-1} - B^{-1}U (I_{r_{\mathrm{LR}}} + U^\top B^{-1}U)^{-1}U^\top B^{-1} .
+    \]
+
+  \item \textbf{Rank‐1 Cholesky update.}  If $L L^\top = B$ is a Cholesky factor, then
+    \[
+      L_{\rm new} L_{\rm new}^\top = B + u u^\top
+    \]
+    can be computed in $O(d^2)$ by one \emph{rank‐1 Cholesky update}.
+
+  \item \textbf{Complexity savings.}
+    \begin{itemize}
+      \item A full $n\times n$ inversion costs $O(d^3)$, whereas a rank-$r_{\mathrm{LR}}$ Woodbury solve costs $O(n r_{\mathrm{LR}}^2 + r_{\mathrm{LR}}^3)$.
+      \item A rank‐1 Cholesky update costs $O(d^2)$ versus $O(d^3)$ for a full refactorisation.
+    \end{itemize}
+
+  \item \textbf{Error control in low‐rank approximations.}  A maximum rank may be maintained by periodically applying SVD and ordering eigenvalues of a growing $U\in\mathbb{R}^{d\times t}$ down to rank $r_{\mathrm{LR}}$ via an SVD, the approximation error
+    $\|\Lambda_{\mathrm{diag}} + U U^\top - (\Lambda_{\mathrm{diag}} + U_{r_{\mathrm{LR}}} U_{r_{\mathrm{LR}}}^\top)\|_{\mathrm{op}}$
+    is $\sigma_{r_{\mathrm{LR}}+1}(U)^2$, equivalently the $(r_{\mathrm{LR}}+1)$th eigenvalue of $UU^\top$.
+
+  \item \textbf{Incremental update structure.}  Each centred Welford increment $(\nabla_D\mathcal L(\theta^t)-\bar g^{t-1})(\nabla_D\mathcal L(\theta^t)-\bar \nabla_D\mathcal L(\theta^t))^\top$ is rank one, so by maintaining $\Lambda_{\mathrm{diag}}$ and $U$ one can absorb a compatible low-rank update in $O(d r_{\mathrm{LR}})$ time.
+
+  \item \textbf{Storage reduction.}  Storing $\Lambda_{\mathrm{diag}}\in\mathbb{R}^d$ plus $U\in\mathbb{R}^{d\times r_{\mathrm{LR}}}$ uses $O(d r_{\mathrm{LR}})$ memory instead of $O(d^2)$.
+
+\end{itemize}
+
+
+\paragraph{Block‐wise covariance updates.}
+Throughout the estimator sections, $\widehat\Sigma$ denotes a centred covariance rather than the uncentred second moment $\mathbb E[GG^\top]$. For a jointly observed block $A$, maintain an exact-observation count $n_A$, running mean $\bar g_A$, and Welford accumulator $M_{AA}$. Given a new exact observation $g_A$, set
+\[
+\begin{aligned}
+    n_A^+&=n_A+1,
+    &\delta_A&=g_A-\bar g_A,\\
+    \bar g_A^+&=\bar g_A+\delta_A/n_A^+,
+    &M_{AA}^+&=M_{AA}+\delta_A(g_A-\bar g_A^+)^\top,\\
+    \widehat\Sigma_{AA}^+&=M_{AA}^+/n_A^+.
+\end{aligned}
+\]
+When the active mask changes, apply the same centred recursion coordinate-pair-wise with pairwise exact-observation counts, touching only pairs in $A^t\times A^t$. Unobserved pairs remain unchanged, and completed or imputed gradients are never inserted into the covariance state. The observed-block update costs $O(|A^t|^2)$ rather than $O(d^2)$, at the cost of stale or unidentified cross-covariance blocks until those coordinate pairs are observed together.
+
+
+
+\subsubsection{Inverting a Matrix}
+\paragraph{Schur Complement (Block Matrix Inversion)}
+Use the identity for the inverse of a block-partitioned matrix to form the conditional covariance matrix via the Schur complement:
+\[
+\Sigma_{A \mid B} = \Sigma_{AA} - \Sigma_{AB} \Sigma_{BB}^{-1} \Sigma_{BA}.
+\]
+\begin{itemize}
+  \item \textbf{Pros:} Requires only one matrix inversion (typically of $\Sigma_{BB}$); efficient if $|B| \ll |A|$.
+  \item \textbf{Cons:} Less numerically stable than Cholesky if $\Sigma_{BB}$ is poorly conditioned; increased bookkeeping due to block extraction and permutation. Changing non-contiguous active sets can also prevent reuse of a previous block factorisation.
+\end{itemize}
+
+
+\paragraph{Eigenvalue or Singular Value Decomposition (EVD/SVD)}
+Compute a spectral decomposition:
+\[
+\Sigma_{AA} = Q \Lambda Q^\top, \quad \text{so that} \quad \Sigma_{AA}^{-1} = Q \Lambda^{-1} Q^\top.
+\]
+\begin{itemize}
+  \item \textbf{Pros:} Stable inversion with control over small eigenvalues; regularisation is straightforward.
+  \item \textbf{Cons:} $O(|A|^3)$ cost; often slower than Cholesky; useful mainly when the eigensystem is reused repeatedly.
+  For a non-contiguous active set, the principal submatrix $\Sigma_{AA}$ can still be extracted directly or obtained after a permutation and then decomposed. The limitation is computational rather than mathematical: an arbitrary changing $A$ generally prevents reuse of a previous eigensystem and incurs submatrix extraction plus a new $O(|A|^3)$ factorisation.
+\end{itemize}
+
+\paragraph{QR Decomposition or MINRES Solver}
+Solve $\Sigma_{AA} x = b$ either via direct QR decomposition or iterative methods such as MINRES.
+\begin{itemize}
+  \item \textbf{Pros:} QR is more stable under ill-conditioning; iterative solvers require only matrix-vector products.
+  This requires a subset $\Sigma_{AA}$, which does not require ordering, and therefore can be used in the Interleaving Operator setup.
+  \item \textbf{Cons:} QR has $O(|A|^3)$ cost and high memory use; MINRES can converge slowly without good preconditioners.
+\end{itemize}
+
+\paragraph{Preconditioned Conjugate Gradient (PCG)}
+Solve $\Sigma_{AA} x = b$ using PCG with preconditioner $M \approx \Sigma_{AA}$.
+\begin{itemize}
+  \item \textbf{Pros:} Matrix-free: requires only the ability to compute $\Sigma_{AA} v$; allows adjustable accuracy via iteration count $k$. This requires a subset $\Sigma_{AA}$, which does not require ordering, and therefore can be used in the Interleaving Operator setup.
+  \item \textbf{Cons:} Approximate; success depends critically on choice of preconditioner.
+\end{itemize}
+
+
+
+
+\paragraph{Cholesky‐based solve in place of explicit inversion.}
+Cholesky factorisation is used to solve the required linear systems without explicitly forming $\Sigma_{AA}^{-1}$. If only $a^t$ dimensions are active, the inverse action on $g_A$ is obtained with two triangular solves for $y$ and $x$.
+\[
+  L L^\top = \Sigma_{A A},\quad
+  y = L^{-1} g_A,\quad
+  x = L^{-\top} y,
+\]
+After a factor of the current active block is available, the two triangular solves cost $O((a^t)^2)$. A one-time factorisation or rank-one update is reusable only while the indexed active block is unchanged; a changed $A^t$ requires compatible extraction/update machinery or a fresh $O((a^t)^3)$ factorisation.
+
+\subsection{Convergence of Covariances}
+CAT assumes that gradient dependence is stable over the training run.
+Our initial implementation uses the MVN version of CAT, and so covariance stability is shown below.
+The first result controls slow covariance drift, which motivates online learning and a warm-up. 
+The second gives empirical covariance concentration under the stated adaptivity and moment conditions.
+\subsubsection{Successive Differences}
+\begin{proposition}[Fixed-time rate of successive empirical-covariance changes]\label{theorem:covariance_convergence_to_empirical}
+Let $(u^t)_{t\ge1}\subset\mathbb R^d$ be an $F_D^t$-adapted centred-residual process with $\mathbb E[u^t\mid F_D^{t-1}]=0$ and $\sup_t\mathbb E\|u^t\|_2^2<\infty$, and define
+\[
+    \widehat\Sigma^t:=\frac1t\sum_{i=1}^t u^i{u^i}^{\top}.
+\]
+For each fixed $t$,
+\[
+    \|\widehat\Sigma^t-\widehat\Sigma^{t-1}\|_F=O_{\mathbb P}(t^{-1}).
+\]
+If, in addition, $\sup_t\mathbb E\|u^t\|_2^{2+\kappa}<\infty$ for some $\kappa>0$, then for every fixed $t$ and $\delta\in(0,1)$ there is $C_\delta<\infty$ such that
+\[
+    \Pr\!\left(\|\widehat\Sigma^t-\widehat\Sigma^{t-1}\|_F\le C_\delta/t\right)\ge1-\delta.
+\]
+This is a fixed-time statement; it does not assert one common event for all $t$. Proven in Appendix~\ref{proof:covariance_convergence_to_empirical}.
+\end{proposition}
+
+
+\subsubsection{Empirical Convergence to True}
+\begin{proposition}[Empirical covariance under iterate-dependence and heavy tails]
+\label{theorem:covariance_convergence_to_true}
+Let $(X^t)_{t\ge1}\subset\mathbb R^d$ be $F_D^t$-adapted with $\mathbb{E}[X^t\mid F_D^{t-1}]=0$ a.s.
+and $\sup_t \mathbb{E}\|X^t\|_2^{2+\kappa}<\infty$ for some $\kappa\in(0,2]$.
+Define online covariance as $\Sigma^t:=\mathbb E[X^t{X^t}^{\top}\mid F_D^{t-1}]$ and suppose there exists a target covariance $\Sigma$ to which the averaged conditional covariance converges, with $R^t:=\left\|\frac1t\sum_{i=1}^t(\mathbb E[\Sigma^i]-\Sigma)\right\|_F\to0$.
+Let the empirical covariance then be $\widehat\Sigma^t:=\frac1t\sum_{i=1}^t X^i{X^i}^{\top}$.
+Then, with $p:=\min\{2,\ 1+\kappa/2\}\in(1,2]$,
+\[
+\|\widehat\Sigma^t-\Sigma\|_F \ =\ O_p \big(t^{-(p-1)/p}\big)\ +\ R^t
+\ =\ O_p \Big(t^{- \min\{1/2,\ \kappa/(2+\kappa)\}}\Big)\ +\ R^t.
+\]
+In particular, if $\sup_t\mathbb{E}\|X^t\|_2^4<\infty$ (i.e., $\kappa=2$), then
+$ \|\widehat\Sigma^t-\Sigma\|_F = O_p(t^{-1/2})+R^t$; the same bounds hold in operator norm.
+This is proven in Appendix Proof \ref{proof:covariance_convergence_to_true}.
+\end{proposition}

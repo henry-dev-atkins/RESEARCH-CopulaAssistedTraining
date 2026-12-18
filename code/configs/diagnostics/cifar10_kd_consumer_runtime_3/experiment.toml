@@ -1,0 +1,10 @@
+extends = ["../cifar10_kd_consumer_runtime_2/experiment.toml"]
+
+[experiment]
+name = "cifar10_kd_consumer_runtime_3"
+
+[CAT]
+warmup_steps = 2
+
+[training]
+max_steps = 3

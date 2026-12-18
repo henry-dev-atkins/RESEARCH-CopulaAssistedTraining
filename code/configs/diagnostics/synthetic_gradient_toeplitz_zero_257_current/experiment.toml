@@ -1,0 +1,8 @@
+extends = ["../../paper-suite/synthetic_gradient_toeplitz/zero/seed0/experiment.toml"]
+
+[experiment]
+name = "synthetic_gradient_toeplitz_zero_257_current"
+
+[training]
+max_steps = 257
+

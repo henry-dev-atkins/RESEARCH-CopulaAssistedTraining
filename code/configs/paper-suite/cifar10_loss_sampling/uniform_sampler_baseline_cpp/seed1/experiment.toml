@@ -1,0 +1,72 @@
+
+[CAT]
+enabled = false
+[control]
+compute_level = "cpp_kernel"
+kind = "baseline_cpp"
+
+[data]
+batch_size = 128
+dataset = "CIFAR10"
+eval_batch_size = 128
+num_workers = 4
+pin_memory = true
+prepared_manifest = "data/manifest.json"
+root = "data"
+
+[experiment]
+device = "cuda"
+name = "cifar10_loss_sampling_uniform_sampler_baseline_cpp_seed1"
+seed = 1
+
+[model]
+activation = "relu"
+bias = true
+hidden_dims = [64, 128, 256, 512]
+input_dim = 3072
+name = "cifar_resnet18"
+output_dim = 10
+
+[optimizer]
+grad_clip_norm = 1.0
+learning_rate = 0.001
+rule = "adamw"
+weight_decay = 0.01
+adam_bias_correction = true
+beta1 = 0.9
+beta2 = 0.999
+eps = 1e-08
+grad_clip_scope = "exact_plus_estimated_stream"
+weight_decay_mode = "decoupled"
+weight_decay_scope = "all_trainable"
+
+[protocol]
+alpha = 1.0
+bin_count = 5
+bin_probabilities = [0.05, 0.1, 0.2, 0.25, 0.4]
+card_id = "cifar10_loss_sampling"
+draws_per_epoch = 50000
+ema_beta = 0.9
+epsilon = 0.001
+importance_gamma = 0.5
+initial_loss = 1.0
+sampler = "uniform"
+
+[training]
+allow_tf32 = false
+deterministic_algorithms = false
+epochs = 100
+loss = "label_smoothed_cross_entropy"
+max_steps = 0
+validation_max_batches = 0
+
+[optimizer.lr_schedule]
+kind = "cosine"
+min_learning_rate = 1e-05
+
+[training.precision]
+policy = "fp32"
+
+[use_case]
+name = "cifar10_loss_sampling"
+protocol_id = "cifar10_loss_sampling"

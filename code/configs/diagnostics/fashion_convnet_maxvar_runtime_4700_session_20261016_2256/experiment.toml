@@ -1,0 +1,7 @@
+extends = ["../fashion_convnet_maxvar_runtime_64_current/experiment.toml"]
+
+[experiment]
+name = "fashion_convnet_maxvar_runtime_4700_session_20261016_2256"
+
+[training]
+max_steps = 4700

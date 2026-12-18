@@ -1,0 +1,129 @@
+\section{Notation and Definition Index}
+\label{sec:notation_index}
+This is a reference for the workbook's definition suite.
+It records the intended meaning of commonly reused notation and the part of the project in which it is used.
+It may be extended as future-work sections are completed.
+
+\begingroup
+\setlength\LTleft{0pt}
+\setlength\LTright{0pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.14\linewidth}>{\raggedright\arraybackslash}p{0.20\linewidth}>{\raggedright\arraybackslash}p{0.36\linewidth}>{\raggedright\arraybackslash}p{0.23\linewidth}@{}}
+\toprule
+Notation & LaTeX source & English description & Principal use \\
+\midrule
+\endfirsthead
+\toprule
+Notation & LaTeX source & English description & Principal use \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}}\\
+\endfoot
+\bottomrule
+\endlastfoot
+
+\multicolumn{4}{@{}l}{\textbf{Sets, dimensions, and time indices}}\\*[-1pt]
+\midrule
+$t,T$ & \latexcode{t, T} & Current optimisation step and a finite terminal step/horizon. & Algorithms, proofs, experiments.\\
+$d$ & \latexcode{d} & Ambient number of CAT-managed parameter coordinates. & All mathematical sections.\\
+$D$ & \latexcode{D:=\{1,\ldots,d\}} & Full coordinate-index set. & Coordinate restrictions and selection.\\
+$A^t$ & \latexcode{A^t\subseteq D} & Active/observed coordinate set selected before the current gradient draw; when compute closure applies, it is already a realised closed unit. & CAT algorithm, selectors, closure.\\
+$S^t$ & \latexcode{S^t:=D\setminus A^t} & Inactive/unobserved complement of $A^t$. & Conditional completion.\\
+$a^t$ & \latexcode{a^t:=|A^t|} & Active-set cardinality. Trivially may be decimal or percentage units. & Complexity and selector statements.\\
+%$E_A,E_S$ & \latexcode{E_A, E_S} & Coordinate-selection matrices extracting active and inactive subvectors. & Block linear algebra.\\
+
+\addlinespace
+\multicolumn{4}{@{}l}{\textbf{Population, stochastic, realised, and completed gradients}}\\*[-1pt]
+\midrule
+$\mathcal L(\theta)$ & \latexcode{\mathcal L(\theta)} & Population objective. & Optimisation proofs.\\
+$\ell(\theta;\mathcal B_t)$ & \latexcode{\ell(\theta;\mathcal B_t)} & Per-sample or minibatch loss for the sampled data or minibatch $\mathcal B_t$. & Stochastic-gradient model.\\
+$\nabla_D\mathcal L(\theta^t)$ & \latexcode{\nabla_D\mathcal L(\theta^t)} & Population gradient at the current iterate. & Descent, PL, and unbiasedness proofs.\\
+$G_D^t$ & \latexcode{G_D^t} & Random full-coordinate stochastic/minibatch gradient at step $t$, conditionally distributed according to $P_t(\cdot\mid\theta^t,F_D^{t-1})$. & Stochastic theory and distribution models.\\
+$g_D^t$ & \latexcode{g_D^t} & A realised value of $G_D^t$. & Algorithms and worked examples.\\
+$G_{A^t}^t,G_{S^t}^t$ & \latexcode{G_{A^t}^t, G_{S^t}^t} & Random active and inactive blocks of the current stochastic gradient. & Conditional laws and proofs.\\
+$g_{A^t}^t,g_{S^t}^t$ & \latexcode{g_{A^t}^t, g_{S^t}^t} & Realised active and inactive blocks.
+The inactive realisation is generally unavailable to CAT online. & Algorithms and diagnostic reconstruction error.\\
+$\widehat G_{S^t}^t$; $\widehat g_{S^t}^t$ & \latexcode{\widehat G_{S^t}^t, \widehat g_{S^t}^t} & Random fitted inactive output and one realised fitted or Monte Carlo value. & Practical CAT estimators.\\
+$\widetilde G_D^t$; $\widetilde g_D^t$ & \latexcode{\widetilde G_D^t, \widetilde g_D^t} & Random full-coordinate CAT completion and one realised completed direction. & CAT update and descent proofs.\\
+%$u^t$ & \latexcode{u^t} & Optimiser-transformed update when momentum, Adam, or another stateful optimiser is discussed; it is not synonymous with the raw gradient. & Optimiser extensions.\\
+$e_{\mathrm{rec}}^t$ & \latexcode{e_{\mathrm{rec}}^t} & Realised reconstruction residual $\widetilde g_D^t-g_D^t$; the active block is zero. & Reconstruction analysis and diagnostics.\\
+$e_{\mathrm{pop}}^t$ & \latexcode{e_{\mathrm{pop}}^t} & Realised CAT residual $\widetilde g_D^t-\nabla_D\mathcal L(\theta^t)$ relative to the population gradient. & Pathwise population-gradient analysis.\\
+$\operatorname{MSE}_{\mathrm{rec}}^t$; $\operatorname{MSE}_{\mathrm{pop}}^t$ & \latexcode{\operatorname{MSE}_{\mathrm{rec}}^t,\operatorname{MSE}_{\mathrm{pop}}^t} & Conditional mean-squared reconstruction and population-gradient errors. & Reconstruction-to-optimisation bridge and convergence bounds.\\
+$V_{\mathrm{SGD}}^t$ & \latexcode{V_{\mathrm{SGD}}^t} & Conditional trace variance of the matched stochastic-gradient estimator.
+They coincide under conditional unbiasedness. & Reconstruction-to-population bridge and matched-SGD comparison.\\
+$b_{\mathrm{CAT}}^t$; $V_{\mathrm{CAT}}^t$ & \latexcode{b_{\mathrm{CAT}}^t, V_{\mathrm{CAT}}^t} & Conditional bias and variance of the completed CAT direction relative to the population gradient. & Stochastic CAT convergence.\\
+$r_{\mathrm{bias}}$; $r_{\mathrm{noise}}^t$ & \latexcode{r_{\mathrm{bias}}, r_{\mathrm{noise}}^t} & Relative-bias bound and retained fraction of exact conditional residual stochasticity. & Biased-SGD and noise-shape results.\\
+
+\addlinespace
+\multicolumn{4}{@{}l}{\textbf{Information sets and fitted laws}}\\*[-1pt]
+\midrule
+$F_D^t$ & \latexcode{F_D^t} & Complete filtration containing the full training history through step $t$. & Conditional unbiasedness and oracle/full-information targets.\\
+$F_{\mathrm{obs}}^t$ & \latexcode{F_{\mathrm{obs}}^t} & Information actually observed or generated by CAT through step $t$; $F_{\mathrm{obs}}^t\subseteq F_D^t$. & Adaptive selection and operational estimators.\\
+$\widehat P_t$ & \latexcode{\widehat P_t} & Fitted joint or conditional gradient law based on $F_{\mathrm{obs}}^{t-1}$. & Practical conditional completion.\\
+$P_t$ & \latexcode{P_t(\cdot\mid\theta^t,F_D^{t-1})} & Current conditional law of the stochastic gradient.
+It may vary with time and state. & Distributional assumptions.\\
+$F_i^t,\widehat F_i^t$ & \latexcode{F_i^t, \widehat F_i^t} & True/current and fitted marginal CDFs for coordinate $i$; these are CDFs, not filtrations. & Copula and recursive estimators.\\
+
+\addlinespace
+\multicolumn{4}{@{}l}{\textbf{Optimisation quantities}}\\*[-1pt]
+\midrule
+$\eta_t$ & \latexcode{\eta_t} & Learning rate/step size at step $t$; a constant step may be written $\eta$. & All optimisation results.\\
+$L$ & \latexcode{L} & Smoothness constant of $\mathcal L$. & Descent lemmas.\\
+$\mu$ & \latexcode{\mu} & PL constant when the PL condition is invoked. & Function-value convergence.\\
+$\gamma^t$ & \latexcode{\gamma^t} & Complete-update directional alignment and scale, $\langle\nabla\mathcal L,\widetilde \nabla_D\mathcal L(\theta^t)\rangle/\|\nabla\mathcal L\|_2^2$, used only away from stationary points. & Selection diagnostics and CAT descent coefficients.\\
+$\alpha_A^t$ & \latexcode{\alpha_A^t} & Active-gradient energy fraction, used in examples that need an energy proportion and not the full CAT alignment. & Selector/application examples.\\
+$\Delta_\theta^t$ & \latexcode{\Delta_\theta^t:=\|\theta^t-\theta^{t-1}\|_2} & One-step parameter drift. & Covariance-drift motivation.\\
+
+\addlinespace
+\multicolumn{4}{@{}l}{\textbf{Error decomposition}}\\*[-1pt]
+\midrule
+$\varepsilon_{\mathrm{cond}}$ & \latexcode{\varepsilon_{\mathrm{cond}}} & Irreducible conditional reconstruction residual for the realised inactive gradient. & General error decomposition.\\
+$\varepsilon_{\mathrm{obs}}$ & \latexcode{\varepsilon_{\mathrm{obs}}} & Difference between full-information and observed-information conditional targets. & Partial-observation analysis.\\
+$\varepsilon_{\mathrm{mspec}}$ & \latexcode{\varepsilon_{\mathrm{mspec}}} & Model-class misspecification error relative to the observed-information target. & Model adequacy.\\
+$\varepsilon_{\mathrm{est}}$ & \latexcode{\varepsilon_{\mathrm{est}}} & Finite-fit/statistical estimation error relative to the pseudo-true model-class target.
+No universal rate is assumed. & Estimator-specific theory.\\
+%$\varepsilon_{\mathrm{plugin}}$ & \latexcode{\varepsilon_{\mathrm{plugin}}} & Optional estimator-specific subcomponent of $\varepsilon_{\mathrm{est}}$ caused by substituting fitted parameters into an analytic conditional formula. & Gaussian/LRE practical models.\\
+$\varepsilon_{\mathrm{noise}}$ & \latexcode{\varepsilon_{\mathrm{noise}}} & Monte Carlo or other evaluation noise around the analytic fitted conditional mean. & Sampling-based estimators.\\
+
+\addlinespace
+\multicolumn{4}{@{}l}{\textbf{Covariance, dependence, and Rao--Blackwell quantities}}\\*[-1pt]
+\midrule
+$\Sigma^t$ & \latexcode{\Sigma^t} & Current covariance matrix of the gradient/noise object specified by the surrounding theorem. & Gaussian and covariance analysis.\\
+$R^t$ or $r$ & \latexcode{R^t, r} & Correlation/dependence matrix; $r$ is reserved for the fixed-correlation special case. & Copula/location--scale models.\\
+$\sigma^t$ & \latexcode{\sigma^t} & Diagonal matrix of marginal standard deviations/scales. & Location--scale covariance drift.\\
+$Z^t$ & \latexcode{Z^t} & Standardised gradient draw at step $t$; in the stationary-dependence special case the draws share a common standardised law. & Copula stationarity assumptions.\\
+$\Delta_\Sigma^t$ & \latexcode{\Delta_\Sigma^t} & Successive covariance-target or estimate change, explicitly identified where used. & Drift/stopping diagnostics.\\
+$\mathcal V_{\mathrm{res}}^t(A^t)$ & \latexcode{\mathcal V_{\mathrm{res}}^t(A^t)} & Residual conditional variance after observing the active block. & Reconstruction view.\\
+$\mathcal V_{\mathrm{link}}^t(A^t)$ & \latexcode{\mathcal V_{\mathrm{link}}^t(A^t)} & Predictable/linkage variance: total inactive variance minus residual conditional variance. & Structural predictability and selector diagnostics.\\
+
+\addlinespace
+\multicolumn{4}{@{}l}{\textbf{Specific estimator notation}}\\*[-1pt]
+\midrule
+$\Lambda_{\mathrm{diag}},U$ & \latexcode{\Lambda_{\mathrm{diag}}, U} & Diagonal and low-rank factors in the low-rank estimator (LRE). & Analytic Gaussian/LRE completion.\\
+$N_{ij}^t$ & \latexcode{N_{ij}^t} & Number of exact joint observations available for covariance pair $(i,j)$. & Masked covariance and LRE refresh.\\
+$\widehat\Sigma_{\mathrm{LRE}}^t$; $\Sigma_{\mathrm{LRE},r}^t$ & \latexcode{\widehat\Sigma_{\mathrm{LRE}}^t, \Sigma_{\mathrm{LRE},r}^t} & Refreshed LRE covariance model and its current diagonal-plus-rank target. & LRE tracking proposition.\\
+$r_{\mathrm{LRE}}$ & \latexcode{r_{\mathrm{LRE}}} & Maintained LRE rank. & LRE cost and approximation.\\
+$m_{\mathrm{RFF}}$ & \latexcode{m_{\mathrm{RFF}}} & Number of random Fourier features. & RFF estimator.\\
+$\phi(\cdot),W_{\mathrm{RFF}}$ & \latexcode{\phi(\cdot), W_{\mathrm{RFF}}} & Random-feature map and learned output-weight matrix. & RFF conditional regression.\\
+$m_{\mathrm{dict}}$ & \latexcode{m_{\mathrm{dict}}} & KRLS dictionary size. & KRLS approximation floor and cost.\\
+$\mathcal H_m$ & \latexcode{\mathcal H_m} & Dictionary-induced approximation subspace/RKHS model class. & KRLS source/approximation condition.\\
+$\mathcal V^t$ & \latexcode{\mathcal V^t} & Fitted or target regular-vine structure at step $t$. & Vine-copula estimator.\\
+$M_t$ & \latexcode{M_t} & Number of conditional Monte Carlo samples at step $t$. & Vine/Student-$t$ sampling.\\
+$G_{j,\mathrm{shot}}^t$ & \latexcode{G_{j,\mathrm{shot}}^t} & Finite-shot stochastic parameter-shift gradient for quantum parameter $j$. & Quantum CAT.\\
+$U(m,v)$ & \latexcode{U(m,v)} & Stabilised coordinatewise adaptive-optimiser direction $m/(\sqrt v+\epsilon_{\mathrm{opt}})$. & TIGER perturbation bound.\\
+
+\addlinespace
+\multicolumn{4}{@{}l}{\textbf{Selection, closure, and resource notation}}\\*[-1pt]
+\midrule
+$\mathcal A_t$ & \latexcode{\mathcal A_t} & Feasible family of candidate active sets, closed by construction when systems savings are claimed. & Selector theory and implementation.\\
+$\widehat{\operatorname{Val}}^t(A)$ & \latexcode{\widehat{\operatorname{Val}}^t(A)} & Online or lagged proxy score supplied by a concrete selector; oracle quantities are diagnostics only. & Active-set selection.\\
+$Q^t(A)$; $\widehat Q^t(A)$ & \latexcode{Q^t(A), \widehat Q^t(A)} & Oracle stochastic one-step value and its pre-step measurable proxy. & Proxy-selector analysis.\\
+$\delta_{\mathrm{proxy}}^t$ & \latexcode{\delta_{\mathrm{proxy}}^t} & Uniform proxy-score error over the feasible active-set family. & Selector regret bound.\\
+$a_\ell^t$ & \latexcode{a_\ell^t} & Active parameter-gradient fraction for layer/block $\ell$. & Closure and compute accounting.\\
+$p_\ell^t$ & \latexcode{p_\ell^t} & Activation-adjoint propagation fraction realised after closure. & Backpropagation closure.\\
+$q_\ell^t$ & \latexcode{q_\ell^t} & Forward-graph execution fraction. & Forward/graph closure.\\
+$C_{\mathrm{CAT}}^t$ & \latexcode{C_{\mathrm{CAT}}^t} & Complete per-step CAT cost under an explicitly declared unit and ledger. & Resource comparisons.\\
+
+\end{longtable}
+\endgroup

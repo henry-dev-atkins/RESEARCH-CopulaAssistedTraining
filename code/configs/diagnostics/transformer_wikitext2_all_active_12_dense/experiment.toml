@@ -1,0 +1,13 @@
+extends = ["../../test-suite/transformer_wikitext2/native_reference_condition/experiment.toml"]
+
+[experiment]
+name = "transformer_wikitext2_all_active_12_dense"
+
+[CAT]
+active_ratio = 1.0
+compute_level = "dense"
+warmup_steps = 0
+
+[training]
+deterministic_algorithms = true
+max_steps = 12

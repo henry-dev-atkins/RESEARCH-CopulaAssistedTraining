@@ -1,0 +1,7 @@
+extends = ["../../diagnostics/transformer_wikitext2_all_active_12/experiment.toml"]
+
+[experiment]
+name = "transformer_wikitext2_all_active_12_workers0_current"
+
+[data]
+num_workers = 0

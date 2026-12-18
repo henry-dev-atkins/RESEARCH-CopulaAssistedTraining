@@ -1,0 +1,19 @@
+extends = ["../../paper-suite/moe_wikitext2/cat_ar0p75_lre_random_gradient_cpp/seed0/experiment.toml"]
+
+[data]
+num_workers = 0
+
+[data.subset]
+train_examples = 32
+val_examples = 32
+selection = "first_after_seeded_shuffle"
+
+[experiment]
+name = "moe_wikitext2_ar0p75_gradient_cpp_step6_current"
+
+[CAT]
+warmup_steps = 2
+
+[training]
+max_steps = 6
+validation_max_batches = 1

@@ -1,0 +1,1400 @@
+\section{Experiments v2}
+\statushistorical
+This section retains the earlier v2 experiment specification for provenance. The later v3 section is the active planned suite.
+
+Experiments v1 established diagnostic feasibility: exact CAT satisfies the Rao--Blackwell variance identity on synthetic stochastic-gradient models, learned conditional completion can outperform zero/mean-fill under an exact-coordinate budget, and graph-closed execution is necessary for compute savings.
+Experiments v2 extend this into end-to-end training benchmarks.
+
+We aim to answer the following questions:
+\begin{itemize}
+    \item \textbf{Parity at dense CAT.} When \texttt{active\_ratio = 1.0}, does CAT reproduce the corresponding dense baseline in loss trajectory, validation metric and parameter trajectory?
+    This is a correctness requirement before sparse runs are interpreted.
+
+    \item \textbf{Accuracy improves with estimation.} At fixed active ratio, selector, closure, compute level, seed, and update rule, does \texttt{LowRankEstimator} improve over \texttt{ZeroEstimator}?
+    This isolates whether conditional completion is useful beyond active-only sparse updating.
+
+    \item \textbf{Metric dependence on selection.} How do quality and resource metrics change under different selectors?
+    We compare \texttt{random}, \texttt{max\_var}, \texttt{min\_var}, and \texttt{architecture} selection to test whether uncertainty-aware or architecture-aware active sets improve the quality/resource frontier.
+
+    \item \textbf{Metric dependence on closure.} How do \texttt{gradient} and \texttt{parameter} closure differ?
+    Gradient closure tests sparse backward/update computation, while parameter closure tests execution-closed sparse forward, activation, backward, and update computation.
+
+    \item \textbf{Metric applications.} Does the same CAT abstraction apply across different bottlenecks: neural compute, language-model compute, embedding bandwidth, quantum shots, and federated update-stream bytes?
+\end{itemize}
+To answer these questions, we group experiments by resource regime and track the associated primary metric:
+\begin{itemize}
+    \item \textbf{Vision Compute.} CAT is evaluated on MNIST, Fashion-MNIST, and CIFAR-10 using Linear, MLP, ConvNet, and ResNet architectures.
+    The primary quality metric is validation accuracy.
+    The resource metrics are observed arithmetic work, step time, throughput, CUDA memory, and functional active ratio.
+
+    \item \textbf{Language Compute.} CAT is evaluated on WikiText-2 using decoder-only Transformer and MoE Transformer models.
+    Active-set candidates are attention heads, FFN blocks, expert blocks, and optionally LM-head rows.
+    The primary quality metric is validation perplexity.
+    The resource metrics are observed arithmetic work, step time, tokens/sec, memory, and active expert/head fraction.
+
+    \item \textbf{Embedding Bandwidth.} CAT is evaluated on a recommender setting where embedding traffic is the bottleneck.
+    Active-set candidates are embedding rows, table shards, and dimension tiles.
+    The primary quality metrics are AUC and NDCG@10.
+    The resource metric is measured embedding traffic, including read bytes, write bytes, update-stream bytes, and peak bandwidth.
+
+    \item \textbf{Quantum Shots.} CAT is evaluated on variational quantum classifiers using two-moons and synthetic binary classification.
+    Active-set candidates are quantum parameter blocks.
+    The primary quality metric is validation accuracy.
+    The resource metrics are circuit evaluations, shots per step, and cumulative shots.
+
+    \item \textbf{Federated Bytes.} CAT is evaluated as a payload-accounting experiment over sparse update streams.
+    Active-set candidates are communication shards or update-stream blocks.
+    The primary resource metric is total payload bytes, decomposed into client bytes, server bytes, metadata bytes, and estimator-state bytes.
+
+    \item \textbf{Late-stage Extensions.} We include BERT/GLUE, knowledge distillation on CIFAR-10, loss-prioritised sampling, adapter/PEFT, and synthetic-gradient diagnostics as secondary experiments.
+    These test whether CAT composes with task-specific objectives and parameter-efficient subspaces without changing the Selector--Distribution--Estimator abstraction.
+\end{itemize}
+This requires specific configurations to satisfy different questions:
+\begin{itemize}
+    \item \textbf{PyTorch dense baseline} answers whether CAT competes with the standard CUDA implementation.
+
+    \item \textbf{Native dense C++/CUDA baseline} answers whether CAT competes with the same native kernel family and layout used by sparse CAT.
+
+    \item \textbf{All-active CAT} checks behavioural parity with dense training.
+    This run uses \texttt{active\_ratio = 1.0}, the same update rule, the same seed, and the same compute level as the corresponding baseline.
+
+    \item \textbf{ZeroEstimator CAT} isolates active-only sparse updating.
+    It computes exact active updates and applies zero update to dormant coordinates, corresponding to a block-coordinate-style control.
+
+    \item \textbf{LowRankEstimator CAT} is the production CAT estimator.
+    It uses the global low-rank-plus-diagonal conditional estimator.
+
+    \item \textbf{History-SVD/ridge} is included as a non-production ablation.
+    It tests an alternative Estimator but does not replace the production low-rank diagonal estimator.
+
+    \item \textbf{Mask-after-backward} is retained only as a diagnostic negative control.
+    It tests the statistical CAT update pathway but does not claim compute savings because the dense backward pass has already been executed.
+
+    \item \textbf{Task-specific dense controls} are added where needed.
+    For MoE, we include dense Transformer, dense MoE all-experts, standard sparse MoE top-$k$, native dense control, and CAT-MoE.
+    For quantum, the dense control is full parameter-shift gradient acquisition.
+    For federated-byte experiments, the dense control is full update-stream payload transmission.
+\end{itemize}
+
+The main experimental grid varies:
+\begin{itemize}
+    \item \textbf{Active ratio:} \texttt{active\_ratio} $\in \{0.1, 0.25, 0.5, 0.9, 1.0\}$.
+    \item \textbf{Estimator:} \texttt{zero}, \texttt{lowrank\_diagonal}, and the ablation \texttt{history\_svd\_ridge}.
+    \item \textbf{Selector:} \texttt{random}, \texttt{max\_var}, \texttt{min\_var}, and \texttt{architecture}.
+    \item \textbf{Closure:} \texttt{gradient} and \texttt{parameter}, where supported.
+    \item \textbf{Compute level:} \texttt{tensor} and \texttt{cpp\_kernel}, where supported.
+    \item \textbf{Estimator rank:} $r_{\max} \in \{4, 8, 16, 32\}$.
+    \item \textbf{Seeds:} at least three independent seeds where runtime allows.
+\end{itemize}
+The \texttt{closure} parameter defines the computational boundary of sparsity, and \texttt{compute\_level} defines the backend used to execute the selected active set.
+Together they determine whether CAT is only an estimator experiment or a compute-saving sparse execution experiment.
+
+Learning rate is swept as a first-class experimental axis rather than hidden inside an automatic multiplier.
+This is important because sparse exact observation and conditional completion may require different stable learning-rate regimes from dense SGD or Adam-style baselines.
+
+Metrics are recorded through:
+\begin{itemize}
+    \item \textbf{Quality metrics.} Validation accuracy is used for MNIST, Fashion-MNIST, CIFAR-10, quantum classification, and most vision extensions.
+    Validation perplexity is used for WikiText-2 Transformer and MoE experiments.
+    GLUE uses task-defined metrics.
+    Recommender experiments use AUC and NDCG@10.
+
+    \item \textbf{Compute metrics.} FLOPs/arithmetic work are recorded through Nsight Compute measurements. Step time is recorded through CUDA events and wall-clock timing.
+    Throughput is reported as images/sec or tokens/sec depending on the use case.
+
+    \item \textbf{Memory metrics.} CUDA allocator statistics, peak memory, activation memory where available, and update-stream memory are recorded for all compute-bound experiments.
+
+    \item \textbf{Bandwidth metrics.} Recommender experiments record embedding read bytes, embedding write bytes, update-stream bytes, and peak bandwidth.
+
+    \item \textbf{Quantum metrics.} Quantum experiments record shots per step, cumulative shots, and circuit evaluations.
+
+    \item \textbf{Federated metrics.} Federated-byte experiments record client payload bytes, server payload bytes, metadata bytes, estimator-state bytes, and total payload bytes.
+
+    \item \textbf{CAT-internal metrics.} Every CAT run records requested active ratio, actual candidate active ratio, functional active ratio, available-for-CAT fraction, active count, forced-active count, dormant count, estimator rank, PSD rescue count, conditional variance proxy, selection-gain proxy, dense-guard status, and validity.
+\end{itemize}
+
+We distinguish the requested active ratio from the realised exact-compute fraction.
+Let D be the CAT-managed, full parameter set, C the sparse-eligible candidate set, and A the selected closed active set.
+Let $F \subseteq A$ denote the coordinates that were forced active by the closure-aware selector.
+
+We report
+\[
+    \texttt{requested\_a\_t},
+    \qquad
+    \texttt{actual\_candidate\_a\_t} = \frac{|A \cap C|}{|C|},
+    \qquad
+    \texttt{functional\_a\_t} = \frac{|A|}{|D|}.
+\]
+This distinction is necessary because a run with a small requested active ratio may still perform substantial exact work if many parameters are forced active by closure or architecture constraints.
+
+Savings are reported as resource reductions at matched quality, not merely as active-ratio reductions.
+For a resource $R$, we define
+\[
+    \mathrm{Saving}_{R}
+    =
+    1 - \frac{R_{\mathrm{CAT}}}{R_{\mathrm{baseline}}}.
+\]
+For vision and language compute experiments, $R$ is observed arithmetic work, step time, or cumulative time-to-quality. For recommender experiments,
+\[
+    \mathrm{Saving}_{\mathrm{embed}}
+    =
+    1 - \frac{\mathrm{embedding\_bytes}_{\mathrm{CAT}}}
+             {\mathrm{embedding\_bytes}_{\mathrm{dense}}}.
+\]
+For quantum experiments,
+\[
+    \mathrm{Saving}_{\mathrm{shots}}
+    =
+    1 - \frac{\mathrm{cumulative\_shots}_{\mathrm{CAT}}}
+             {\mathrm{cumulative\_shots}_{\mathrm{full}}}.
+\]
+For federated-byte experiments,
+\[
+    \mathrm{Saving}_{\mathrm{bytes}}
+    =
+    1 - \frac{\mathrm{payload\_bytes}_{\mathrm{CAT}}}
+             {\mathrm{payload\_bytes}_{\mathrm{dense}}}.
+\]
+
+For accuracy tasks, we report resource savings at fixed validation-accuracy thresholds and final validation accuracy at fixed resource budgets.
+For perplexity tasks, we report resource savings at fixed validation-perplexity thresholds and validation perplexity at fixed token, time, or arithmetic budgets.
+Runs with \texttt{closure = None} are labelled as non-FLOP-saving runs even if they exercise the Selector, Distribution, Estimator, and update-stream logic.
+
+A run is included in the main benchmark tables only if it passes validity checks:
+\begin{itemize}
+    \item CUDA execution is available and no CPU fallback occurs.
+    \item Dense baselines and all-active CAT parity are established for the architecture and compute family.
+    \item FLOP-saving CAT modes are required to pass the operational dense-materialisation audit; absence of a dense tensor is diagnostic evidence and is not, by itself, proof that no dense arithmetic occurred inside fused/custom kernels.
+    \item Dense guards pass for \texttt{gradient} and \texttt{parameter} closure.
+    \item Low-rank estimators pass PSD health checks or record successful PSD rescue.
+    \item Native sparse runs report kernel coverage and Nsight evidence when systems claims are made.
+    \item Non-FLOP use cases report their own observed resource counters: shots, payload bytes, or embedding traffic.
+\end{itemize}
+
+For each benchmark family, we report:
+\begin{itemize}
+    \item an all-active parity table;
+    \item a quality/resource frontier over active ratios;
+    \item a selector comparison at fixed active ratio;
+    \item an estimator comparison between \texttt{ZeroEstimator} and \texttt{LowRankEstimator};
+    \item a closure comparison between \texttt{gradient} and \texttt{parameter} closure where supported;
+    \item a resource-specific savings table;
+    \item a validity table containing dense-guard status, PSD status, kernel coverage, and functional active ratio.
+\end{itemize}
+
+The main figures plot the task-specific validation metric against cumulative resource.
+For vision, we plot validation accuracy (higher is better) against cumulative observed arithmetic work and wall-clock time.
+For language, we plot validation loss or perplexity (lower is better) against cumulative tokens, time, and arithmetic work.
+For recommender experiments, we plot AUC and NDCG@10 (higher is better) against cumulative embedding bytes.
+For quantum experiments, we plot validation accuracy (higher is better) against cumulative shots.
+For federated-byte experiments, we plot the task-specific validation metric—accuracy/AUC/NDCG (higher is better) or loss/perplexity (lower is better)—against cumulative payload bytes.
+
+A successful outcome is not defined as every sparse run being faster or more accurate than every dense baseline.
+Instead, the experiments test whether CAT produces a useful conditional-update trade-off: all-active CAT should match dense training; \texttt{LowRankEstimator} should improve over \texttt{ZeroEstimator} at matched exact-observation budget; resource use should generally increase with functional active ratio (equivalently, decrease as the functional active ratio decreases), subject to fixed selector and estimator overheads; and at least some architecture/resource regimes should show an improved quality/resource frontier.
+Failures are also informative: poor parameter-closure quality indicates harmful graph removal, weak low-rank improvement indicates low conditional predictability, non-monotone savings indicate overhead or forced-active effects, and frequent PSD rescue indicates estimator instability.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\section{Experiments v3}
+\statusplanned
+This is the active planned end-to-end experimental suite. Numerical fields marked by \CATRES{} are not yet measured results.
+\label{sec:experiments-v3}
+
+The Experiments v3 suite specifies the end-to-end experimental suite for Copula-Assisted Training (CAT). The suite evaluates CAT as a configured training system consisting of a Selector, Distribution, Estimator, closure rule, compute backend, sparse update stream, and measurement layer. The purpose of the suite is to record the quality/resource trade-offs induced by sparse exact observation and conditional update estimation. No result is assumed in advance; all empirical quantities are reported as measured values, denoted by \CATRES{} where the experiment has not yet been run.
+
+\subsection{Experimental Questions}
+\label{subsec:exp_questions}
+
+We organise the suite around the following questions:
+\begin{itemize}
+    \item \textbf{Dense CAT parity.}
+    When \texttt{active\_ratio = 1.0}, does CAT reproduce the corresponding dense baseline under the same update rule, seed, closure-compatible execution path, and compute level? This check records loss trajectory, validation metric, parameter trajectory, step time, and observed arithmetic work.
+
+    \item \textbf{Estimator contribution.}
+    At fixed active ratio, selector, closure, compute level, seed, and update rule, how does \texttt{LowRankEstimator} compare with \texttt{ZeroEstimator}? This isolates the contribution of conditional dormant-update estimation relative to active-only sparse updating.
+
+    \item \textbf{Selection dependence.}
+    How do quality and resource metrics vary with the selector? We use the following fixed mapping between configuration identifiers and prose names: \texttt{random} (random selector), \texttt{max\_var} (maximum-variance selector), \texttt{min\_var} (minimum-variance selector), and \texttt{architecture} (architecture-aware selector). All comparisons use the same selector engine over selector-eligible architecture units.
+
+    \item \textbf{Closure and compute-level dependence.}
+    How do \texttt{gradient} and \texttt{parameter} closure differ under the supported compute levels? The \texttt{closure} parameter specifies which parts of the training computation CAT may omit for dormant selector-eligible units, while \texttt{compute\_level} specifies the backend used to execute the selected active set. Together they determine whether a run is an estimator experiment, a sparse execution experiment, or a compute-saving qualification run.
+
+    \item \textbf{Resource-regime dependence.}
+    Does the same Selector--Distribution--Estimator abstraction apply across compute-bound neural training, language-model training, embedding-bandwidth workloads, quantum-shot acquisition, and federated update-stream payloads?
+
+    \item \textbf{Savings accounting.}
+    How do requested active ratio, realised candidate active ratio, forced-active fraction, functional active ratio, and measured resource savings differ across architectures?
+\end{itemize}
+
+\subsection{CAT Configuration Surface}
+\label{subsec:cat_config_surface}
+
+Each CAT run is specified by the same configuration surface:
+\begin{itemize}
+    \item \textbf{Selector:} chooses the active set $A_t$ from selector-eligible architecture units.
+    \item \textbf{Distribution:} defines the fitted joint update law used for conditional completion.
+    \item \textbf{Estimator:} estimates dormant update or update-state quantities from exact active observations.
+    \item \textbf{Closure:} defines which computation may be omitted for dormant units, integrated inside the selection method.
+    \item \textbf{Compute level:} defines the execution backend used for exact active computation.
+    \item \textbf{Sparse update stream:} applies exact active updates and estimated dormant updates without requiring a dense full-gradient tensor in FLOP-saving modes.
+\end{itemize}
+
+The production Distribution is \texttt{gaussian\_mvn}. The production estimators are \texttt{zero} and \texttt{lowrank\_diagonal}. The \texttt{history\_svd\_ridge} estimator is included only as a marked ablation. The estimator domain is the full flattened CAT-managed trainable parameter vector; architecture-aware selection may select rows, channels, heads, experts, blocks, shards, or tiles, but every selected unit maps to global flat indices.
+
+For \texttt{closure = "parameter"} and \texttt{closure = "gradient"}, CAT runs used for FLOP-saving claims must not materialise a dense full gradient or dense full update tensor. Runs with \texttt{closure = "None"} are reported as non-FLOP-saving runs, even when they exercise the Selector, Distribution, Estimator, and update-stream logic.
+
+\subsection{Benchmark Families and Resource Regimes}
+\label{subsec:benchmark_families}
+
+We group experiments by the resource regime targeted by CAT. Table~\ref{tab:exp_use_cases} summarises the required benchmark families.
+
+\begin{table}[t]
+\centering
+\caption{Experiment families required by the Experiments v2 suite.}
+\label{tab:exp_use_cases}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{0.16\linewidth} p{0.20\linewidth} p{0.24\linewidth} p{0.16\linewidth} p{0.11\linewidth}}
+\toprule
+\textbf{Regime} & \textbf{Datasets / Tasks} & \textbf{Selector-eligible architecture units} & \textbf{Primary quality metric} & \textbf{Primary resource metric} \\
+\midrule
+Vision compute
+& MNIST, Fashion-MNIST, CIFAR-10
+& Linear output-row tiles, MLP blocks, convolution output-channel tiles, residual blocks where supported, classifier rows
+& Validation accuracy
+& Observed arithmetic work, step time, memory \\
+
+Language compute
+& WikiText-2 Transformer and MoE Transformer
+& Attention heads, FFN blocks, expert blocks, LM-head rows where enabled
+& Validation perplexity
+& Observed arithmetic work, tokens/sec, memory \\
+
+Embedding bandwidth
+& Recommender workload
+& Embedding rows, table shards, dimension tiles
+& AUC, NDCG@10
+& Embedding read/write bytes and update-stream bytes \\
+
+Quantum shots
+& VQC on two-moons and synthetic binary classification
+& Quantum parameter blocks
+& Validation accuracy
+& Circuit evaluations and cumulative shots \\
+
+Federated bytes
+& Payload-accounting over CAT update streams
+& Communication shards, update-stream blocks
+& Use-case-defined validation metric
+& Client bytes, server bytes, metadata bytes, total payload bytes \\
+
+Late-stage extensions
+& BERT/GLUE, CIFAR-10 distillation, loss-prioritised sampling, adapter/PEFT, synthetic gradients
+& Attention heads, FFN blocks, adapter/rank blocks, model-specific units, synthetic flat blocks
+& Task-defined
+& Task-defined \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Every use case must declare its resource list, primary metric, secondary metrics, supported closure modes, supported compute levels, baseline matrix, dense-operation guards, and diagnostic expectations. The same \texttt{apply\_CAT(...)} runtime is used for all regimes.
+
+\subsection{Vision Compute}
+\label{subsec:vision_compute}
+
+The vision experiments evaluate CAT on MNIST, Fashion-MNIST, and CIFAR-10. The model families are:
+\begin{itemize}
+    \item \texttt{linear\_mnist},
+    \item \texttt{mlp\_mnist},
+    \item \texttt{convnet\_mnist},
+    \item \texttt{resnet\_cifar10}.
+\end{itemize}
+
+The selector-eligible architecture units are linear output-row tiles, MLP blocks, convolution output-channel tiles, residual blocks where supported, and classifier rows. The primary quality metric is validation accuracy. Resource metrics include Nsight-observed arithmetic work, CUDA-event step time, wall-clock throughput, CUDA memory, peak memory, kernel coverage, and functional active ratio.
+
+For each architecture, the suite first records dense baselines and all-active CAT parity. Sparse runs are then recorded over active-ratio, estimator, selector, closure, and compute-level grids. For convolutional and residual architectures, unsupported closure/compute combinations are excluded by configuration validation and listed in the validity table.
+
+The vision result table reports:
+\[
+    \text{val\_acc} = \CATRES{}, \qquad
+    \text{step\_time\_ms} = \CATRES{}, \qquad
+    \text{ncu\_work} = \CATRES{}, \qquad
+    \text{functional\_a\_t} = \CATRES{}.
+\]
+
+\subsection{Language Compute}
+\label{subsec:language_compute}
+
+The language experiments evaluate decoder-only Transformer and MoE Transformer models on WikiText-2. The standard Transformer uses attention-head and FFN-block selector-eligible units. The MoE Transformer uses expert blocks and attention heads.
+
+For MoE runs, the router and CAT selector are separate systems. The router selects token-to-expert assignments, while CAT selects which parameter/update blocks are exactly observed. In \texttt{parameter} closure, dormant experts are removed from the executable expert set; tokens whose preferred expert is dormant are redirected to an active expert according to the configured routing policy. Each MoE layer must retain at least one active expert.
+
+The required language baselines are:
+\begin{itemize}
+    \item dense Transformer baseline,
+    \item dense MoE all-experts baseline,
+    \item standard sparse MoE top-$k$ baseline,
+    \item native dense C++/CUDA control where native CAT is used,
+    \item CAT-MoE sparse run.
+\end{itemize}
+
+The primary quality metric is validation perplexity. Secondary metrics include validation loss and optional next-token accuracy. Resource metrics include observed arithmetic work, tokens/sec, CUDA-event step time, wall-clock time, memory, active expert fraction, active head fraction, and functional active ratio.
+
+The language result table reports:
+\[
+    \text{val\_ppl} = \CATRES{}, \qquad
+    \text{tokens/sec} = \CATRES{}, \qquad
+    \text{ncu\_work} = \CATRES{}, \qquad
+    \text{active\_expert\_fraction} = \CATRES{}.
+\]
+
+\subsection{Embedding-Bandwidth Experiments}
+\label{subsec:embedding_bandwidth}
+
+The embedding-bandwidth experiments evaluate CAT in a recommender setting where memory traffic is treated as the primary bottleneck. Selector-eligible architecture units are embedding rows, table shards, and dimension tiles. The primary quality metrics are AUC and NDCG@10. The resource metrics are embedding read bytes, embedding write bytes, update-stream bytes, peak memory bandwidth, step time, and throughput.
+
+The dense reference transmits and updates the full embedding-update payload. CAT runs transmit or update exact active embedding units and estimated dormant update streams according to the configured estimator. The experiment records:
+\[
+    \text{AUC} = \CATRES{}, \qquad
+    \text{NDCG@10} = \CATRES{}, \qquad
+    \text{embedding\_bytes} = \CATRES{}, \qquad
+    \text{bandwidth\_saving} = \CATRES{}.
+\]
+
+\subsection{Quantum-Shot Experiments}
+\label{subsec:quantum_shots}
+
+The quantum experiments evaluate variational quantum classifiers on two-moons and synthetic binary classification tasks. The resource target is quantum gradient-acquisition shots rather than CUDA FLOPs. After a declared dense warm-up, CAT acquires shot-based parameter-shift gradients only for active quantum parameter blocks and completes dormant coordinates with the configured conditional estimator from Equation~\ref{eq:quantum_cat_completion}.  The estimator is trained only from actually acquired coordinate observations.
+
+The required controls are full parameter-shift acquisition, active-only/zero completion, last-exact completion, and LowRankEstimator conditional completion at matched active sets and shot counts.  The source records the shift-rule coefficient, outcome range, shots per shifted circuit, warm-up length, any dense refreshes, and all classical fit/evaluation time.
+
+The primary quality metric is validation accuracy. The primary resource metrics are circuit evaluations, shots per step, cumulative shots including warm-up, classical estimator time, and wall-clock time. Quantum experiments set \texttt{track\_quantum\_shots = true}. They report \texttt{flop\_savings\_claim = false} unless the configuration also includes a separate FLOP-saving neural backend.
+
+The quantum result table reports:
+\[
+    \text{val\_acc} = \CATRES{}, \qquad
+    \text{shots\_per\_step} = \CATRES{}, \qquad
+    \text{cumulative\_shots} = \CATRES{}, \qquad
+    \text{shot\_saving} = \CATRES{}.
+\]
+
+\subsection{Federated-Byte Experiments}
+\label{subsec:federated_bytes}
+
+The federated-byte experiments are payload-accounting experiments over CAT update streams. They do not require a distributed communication backend. Clients emit exact active update streams with values, indices, and metadata. Server-side estimator-state payloads are counted according to the configured send interval.
+
+The dense reference is full update-stream payload transmission. CAT payload metrics are generated from the actual update stream:
+\[
+    \text{client\_bytes}
+    =
+    \text{value\_bytes}
+    +
+    \text{index\_bytes}
+    +
+    \text{metadata\_bytes},
+\]
+\[
+    \text{total\_federated\_bytes}
+    =
+    \text{client\_bytes}
+    +
+    \text{server\_bytes}.
+\]
+
+The federated result table reports:
+\[
+    \text{validation\_metric} = \CATRES{}, \qquad
+    \text{client\_bytes} = \CATRES{}, \qquad
+    \text{server\_bytes} = \CATRES{}, \qquad
+    \text{total\_bytes} = \CATRES{}.
+\]
+
+\subsection{Late-Stage Extensions}
+\label{subsec:late_stage_extensions}
+
+The late-stage extensions test whether the same CAT abstraction can be used with task-specific overlays. These include BERT/GLUE fine-tuning, knowledge distillation on CIFAR-10, loss-prioritised sampling, adapter/PEFT experiments, and synthetic-gradient diagnostics. These experiments must not introduce separate selector engines or local estimator domains. They use \texttt{CATArchitecture} metadata, the global flattened estimator domain, the configured Selector, Distribution, Estimator, closure, compute level, sparse update stream, and metrics writer.
+
+For knowledge distillation, teacher cost is measured separately from the CAT student-training cost. For loss-prioritised sampling, data-selection overhead is measured separately from model-update cost. For adapter/PEFT experiments, selector-eligible architecture units are adapter components or rank blocks. For synthetic-gradient diagnostics, the primary metric is conditional-estimator health rather than task accuracy.
+
+\subsection{Baselines and Controls}
+\label{subsec:baselines_controls}
+
+Each benchmark family includes the following baselines and controls where supported:
+\begin{itemize}
+    \item \textbf{PyTorch dense baseline.}
+    Standard dense PyTorch CUDA training. This records the reference quality, time, memory, and throughput of the standard implementation.
+
+    \item \textbf{Native dense C++/CUDA baseline.}
+    Native all-active dense kernels implemented in the same kernel family and layout as native sparse CAT. This baseline is required when \texttt{compute\_level = "cpp\_kernel"} is used for FLOP/time qualification.
+
+    \item \textbf{All-active CAT.}
+    CAT with \texttt{active\_ratio = 1.0}. This run uses the same seed, update rule, closure-compatible execution path, and compute level as the corresponding dense control. It records behavioural parity and all-active systems parity.
+
+    \item \textbf{ZeroEstimator CAT.}
+    CAT with exact active updates and zero inactive updates. This control isolates active-only sparse updating.
+
+    \item \textbf{Last-exact-observation baseline.}
+    For each inactive coordinate, reuse its most recent exact observed gradient.  Warm-up supplies the initial value, and a coordinate's state changes only when that coordinate is observed exactly.
+
+    \item \textbf{Moving-window exact-mean baseline.}
+    For each coordinate, use the mean of its most recent $K_{\mathrm{win}}$ exact observations.  Missing iterations do not enter as zeros and do not increase the coordinate-specific count.
+
+    \item \textbf{Exact-observation EMA baseline.}
+    Maintain $m_i\leftarrow\beta m_i+(1-\beta)g_i$ only when coordinate $i$ is observed exactly.  Report $\beta$ and whether any observation-count bias correction is used.
+
+    \item \textbf{Maximum-lookback mean baseline.}
+    Use the mean of all exact coordinate observations within a declared cap $K_{\max}$; this tests a longer-memory non-parametric completion without fitting cross-coordinate dependence.
+
+    \item \textbf{LowRankEstimator CAT.}
+    CAT with the global low-rank-plus-diagonal conditional estimator. This is the production conditional-estimation configuration.
+
+    \item \textbf{History-SVD/ridge CAT.}
+    A marked ablation that tests an alternative conditional-estimation shape. It is not used as the production estimator.
+
+    \item \textbf{Mask-after-backward diagnostic.}
+    A negative control that applies CAT-style masking after a dense backward pass. This run is reported only as a diagnostic and is not used for FLOP-saving claims.
+
+    \item \textbf{Task-specific dense controls.}
+    MoE experiments include dense Transformer, dense MoE all-experts, and standard sparse MoE top-$k$ controls. Quantum experiments include full parameter-shift gradient acquisition. Federated-byte experiments include dense update-stream payload transmission.
+\end{itemize}
+
+\subsection{Experimental Grid}
+\label{subsec:experimental_grid}
+
+The main experimental grid varies the following axes:
+\begin{itemize}
+    \item \textbf{Active ratio:}
+    \[
+        \texttt{active\_ratio} \in \{0.1, 0.25, 0.5, 0.9, 1.0\}.
+    \]
+
+    \item \textbf{Estimator:}
+    \[
+        \texttt{estimator} \in
+        \{
+        \texttt{zero},
+        \texttt{lowrank\_diagonal},
+        \texttt{history\_svd\_ridge}
+        \}.
+    \]
+    The \texttt{history\_svd\_ridge} estimator is labelled as an ablation.
+
+    \item \textbf{Selector:}
+    \[
+        \texttt{selector} \in
+        \{
+        \texttt{random},
+        \texttt{max\_var},
+        \texttt{min\_var},
+        \texttt{architecture}
+        \}.
+    \]
+
+    \item \textbf{Closure:}
+    \[
+        \texttt{closure} \in
+        \{
+        \texttt{gradient},
+        \texttt{parameter},
+        \texttt{None}
+        \},
+    \]
+    restricted to supported combinations for each architecture and resource regime.
+
+    \item \textbf{Compute level:}
+    \[
+        \texttt{compute\_level} \in
+        \{
+        \texttt{dense},
+        \texttt{tensor},
+        \texttt{cpp\_kernel}
+        \},
+    \]
+    restricted to supported combinations for each closure.
+
+    \item \textbf{Estimator rank:}
+    \[
+        r_{\max} \in \{4, 8, 16, 32\}.
+    \]
+
+    \item \textbf{Learning rate:}
+    Learning rate is swept explicitly as a first-class axis:
+    \[
+        \eta \in \CATRES{}.
+    \]
+    CAT-specific learning rates are reported directly rather than hidden behind an automatic multiplier.
+
+    \item \textbf{Seeds:}
+    Each primary configuration is run over
+    \[
+        N_{\text{seeds}} = \CATRES{}
+    \]
+    independent seeds where runtime allows.
+\end{itemize}
+
+Unsupported closure/compute/unit combinations are excluded by configuration validation and reported in the validity output rather than silently skipped.
+
+\subsection{Metrics}
+\label{subsec:metrics}
+
+Metrics are grouped into quality, resource, and CAT-internal quantities.
+
+\paragraph{Quality metrics.}
+Validation accuracy is used for MNIST, Fashion-MNIST, CIFAR-10, quantum classification, and most vision extensions. Validation perplexity is used for WikiText-2 Transformer and MoE experiments. GLUE experiments use task-defined metrics. Recommender experiments use AUC and NDCG@10.
+
+\paragraph{Compute metrics.}
+For compute-bound experiments, arithmetic work is recorded through Nsight Compute.
+Step time is recorded through CUDA events and wall-clock timing.
+Throughput is reported as images/sec or tokens/sec depending on the task. Nsight Systems traces, NVTX ranges, kernel names, launch counts, and kernel coverage are recorded when used for systems qualification.
+
+\paragraph{Memory metrics.}
+CUDA allocator statistics, peak memory, activation memory where available, and update-stream memory are recorded for compute-bound experiments.
+
+\paragraph{Bandwidth metrics.}
+Embedding experiments record embedding read bytes, embedding write bytes, update-stream bytes, and peak memory bandwidth.
+
+\paragraph{Quantum metrics.}
+Quantum experiments record shots per step, cumulative shots, circuit evaluations, and wall-clock time.
+
+\paragraph{Federated metrics.}
+Federated-byte experiments record client payload bytes, server payload bytes, metadata bytes, estimator-state bytes, and total payload bytes.
+
+\paragraph{CAT-internal metrics.}
+Every CAT run records:
+\[
+\begin{split}
+&\texttt{requested\_active\_ratio}, \quad
+\texttt{actual\_candidate\_active\_ratio}, \quad
+\texttt{functional\_active\_ratio}, \\
+&\texttt{available\_for\_CAT}, \quad
+\texttt{active\_count}, \quad
+\texttt{forced\_active\_count}, \quad
+\texttt{dormant\_count}, \\
+&\texttt{estimator\_rank}, \quad
+\texttt{psd\_rescue\_count}, \quad
+\texttt{conditional\_variance\_proxy}, \\
+&\texttt{selection\_gain\_proxy}, \quad
+\texttt{variance\_mass\_selected}, \quad
+\texttt{dense\_guard\_status}, \quad
+\texttt{validity}.
+\end{split}
+\]
+
+
+\subsubsection{Timing and FLOP Metrics}
+Because of the importance of timing and FLOP profiles in these claims, we provide a detailed section describing how extended-runtimes of NSight measurement and run-count requirements.
+
+We separate runtime measurement from profiler-based arithmetic measurement. This distinction is important because Nsight Compute instruments and may replay CUDA kernels or ranges, so profiled execution time is not used as the headline runtime of an experiment. Instead, each reported CAT configuration is associated with two measurement modes:
+
+\begin{itemize}
+    \item \textbf{Unprofiled timing run.}
+    Runtime is measured in a normal, unprofiled execution using \texttt{CudaStepTimer()}, which records CUDA events around the training step. These runs are used for all wall-clock, step-time, throughput, and speedup claims.
+
+    \item \textbf{Nsight Compute arithmetic run.}
+    A separate paired run is launched under Nsight Compute. The same training region is marked with an NVTX range using \texttt{torch.cuda.nvtx.range\_start} and \texttt{range\_end}. Nsight Compute is configured with \texttt{--nvtx} and \texttt{--nvtx-include} so that only kernels inside the named CAT training range are profiled. This run is used for FLOP-relevant arithmetic counters and kernel attribution, not for speedup timing.
+
+    \item \textbf{Nsight kernel census.}
+    From the Nsight Compute report we also record the set of profiled CUDA kernel names, their execution counts, and the number of kernel instances contributing to the arithmetic counters. This is used as an audit that the profiled region contains the expected CAT sparse kernels, dense baseline kernels, or library GEMM/attention kernels.
+\end{itemize}
+
+For a configuration $c$ and seed $s$, the unprofiled timing run produces the step-time sequence
+\[
+    \{t_{c,s,1}, t_{c,s,2}, \ldots, t_{c,s,N}\},
+\]
+where $N$ is the number of measured training steps after any excluded warm-up or setup phase. Unless otherwise stated, we report the median step time
+\[
+    \widetilde{t}_{c,s} = \operatorname{median}_{i \in \mathcal{M}} t_{c,s,i},
+\]
+where $\mathcal{M}$ is the set of measured training steps. End-to-end training time is measured separately as
+\[
+    T_{c,s}^{\mathrm{wall}},
+\]
+covering the complete training run under normal, unprofiled execution.
+
+Speedup is computed only from unprofiled runs. For a CAT configuration $c$ paired with a baseline configuration $b$ under the same dataset, model, hardware, epoch count, and seed, we define
+\[
+    \operatorname{Speedup}_{c,s}
+    =
+    \frac{T_{b,s}^{\mathrm{wall}}}{T_{c,s}^{\mathrm{wall}}},
+\]
+and, analogously, step-time speedup as
+\[
+    \operatorname{StepSpeedup}_{c,s}
+    =
+    \frac{\widetilde{t}_{b,s}}{\widetilde{t}_{c,s}}.
+\]
+Across repeated runs we report the mean and standard deviation, and where appropriate the paired seed-wise ratios rather than ratios of independently averaged times.
+
+\paragraph{Nsight Compute FLOP Accounting}
+FLOP measurements are obtained from Nsight Compute arithmetic counters in a separate profiled child run. The profiled child executes the same resolved configuration as the unprofiled timing child, but it is launched under \texttt{ncu}. The training region is marked by an NVTX range, denoted here as
+\[
+    \mathcal{R}_{c,s},
+\]
+and Nsight Compute is configured to collect arithmetic instruction counters for CUDA kernels launched within this range.
+
+For each profiled kernel instance $k \in \mathcal{K}_{c,s}$, we record the scalar floating-point instruction counters
+\[
+    I^{\mathrm{fadd}}_{k}, \quad
+    I^{\mathrm{fmul}}_{k}, \quad
+    I^{\mathrm{ffma}}_{k}.
+\]
+We convert these counters into a scalar-FP arithmetic total using
+\[
+    F_k
+    =
+    I^{\mathrm{fadd}}_{k}
+    +
+    I^{\mathrm{fmul}}_{k}
+    +
+    2 I^{\mathrm{ffma}}_{k},
+\]
+where a fused multiply-add is counted as two floating-point operations. Counters are reported separately by numerical precision and execution path; tensor-core activity is not silently converted into scalar FP32 operations, and mixed-precision or tensor-core rows state the exact counter convention used. The measured Nsight Compute FLOP total for the profiled range is then
+\[
+    F_{c,s}^{\mathrm{NCU}}
+    =
+    \sum_{k \in \mathcal{K}_{c,s}} F_k.
+\]
+
+For a CAT configuration $c$ and baseline $b$, the measured FLOP reduction is reported as
+\[
+    \operatorname{FLOPReduction}_{c,s}
+    =
+    1 -
+    \frac{F_{c,s}^{\mathrm{NCU}}}{F_{b,s}^{\mathrm{NCU}}},
+\]
+with the corresponding FLOP ratio
+\[
+    \operatorname{FLOPRatio}_{c,s}
+    =
+    \frac{F_{c,s}^{\mathrm{NCU}}}{F_{b,s}^{\mathrm{NCU}}}.
+\]
+
+We report the raw Nsight Compute counters alongside the derived FLOP totals. In particular, each profiled row stores
+\[
+    \sum_k I^{\mathrm{fadd}}_k, \quad
+    \sum_k I^{\mathrm{fmul}}_k, \quad
+    \sum_k I^{\mathrm{ffma}}_k, \quad
+    |\mathcal{K}_{c,s}|,
+\]
+as well as the list of profiled kernel names and kernel execution counts.
+
+\paragraph{Kernel Attribution and Validity Checks}
+The kernel census is used as a diagnostic that the Nsight Compute report corresponds to the intended computation; kernel names and counts alone do not prove that no dense arithmetic occurred inside a custom or fused kernel. For example, for CAT convolutional experiments we expect the profiled range to include CAT sparse convolution kernels such as forward, input-gradient, weight-gradient, and bias-gradient kernels. For dense baselines we expect dense convolution, linear, GEMM, or library kernels. For transformer experiments we expect attention, matrix multiplication, sparse update, or fused attention kernels as appropriate.
+
+A profiled row is considered valid for FLOP accounting only if:
+\begin{enumerate}
+    \item the Nsight Compute process exits successfully;
+    \item a non-empty \texttt{.ncu-rep} report is produced;
+    \item raw metric export succeeds;
+    \item at least one expected CUDA kernel is captured in the target NVTX range;
+    \item the arithmetic counter total is positive unless the row is explicitly marked as a zero-arithmetic diagnostic; and
+    \item the profiled child run writes the expected metrics and validity artifacts.
+\end{enumerate}
+
+Rows failing these checks are excluded from headline FLOP-reduction claims and are instead reported as profiler failures or diagnostics. This prevents administrative CUDA kernels, data-transfer kernels, random-index selection kernels, or empty capture windows from being misinterpreted as evidence of low arithmetic cost.
+
+\paragraph{Combining Timing and FLOP Measurements}
+The final reported row for a configuration combines the unprofiled timing child and the Nsight Compute arithmetic child:
+\[
+    \text{reported timing}
+    \leftarrow
+    \text{unprofiled timing run},
+\]
+\[
+    \text{reported FLOPs}
+    \leftarrow
+    \text{Nsight Compute arithmetic run}.
+\]
+Thus, CAT speedup and throughput claims are based on normal training execution, while FLOP-reduction claims are based on Nsight Compute hardware-counter measurements from the matching profiled run.
+
+Concretely, the combined result for configuration $c$ and seed $s$ is
+\[
+    \left(
+        T_{c,s}^{\mathrm{wall}},
+        \widetilde{t}_{c,s},
+        F_{c,s}^{\mathrm{NCU}},
+        |\mathcal{K}_{c,s}|,
+        \text{kernel census}_{c,s}
+    \right),
+\]
+where the first two quantities come from the unprofiled timing run and the remaining quantities come from the Nsight Compute run.
+
+\paragraph{Full-Run and Sampled Nsight Compute Measurements}
+For experiments where we claim full-run FLOP reduction, the profiled NVTX range covers the complete training-compute scope: all forward, loss, backward, and optimizer/CAT-update kernels for the training run. Dataset preparation, validation, checkpointing, and logging are excluded unless explicitly stated. We refer to these rows as \emph{full-run Nsight Compute certificates}.
+
+For broader diagnostic sweeps, we may additionally collect sampled Nsight Compute windows at predeclared training steps, such as the final warm-up step, the first sparse CAT step, closure-transition steps, and representative early, middle, and late training steps. These sampled windows are reported separately from full-run certificates. A sampled window provides direct Nsight Compute evidence for that window only. If sampled windows are used to form a cumulative estimate, the estimate is labeled as such and is not presented as a direct full-run Nsight Compute measurement.
+
+For a sampled-window estimate, let $\mathcal{B}$ denote a partition of training into bins, and let $\mathcal{S}_j$ be the sampled steps in bin $j$. The estimated cumulative FLOP total is
+\[
+    \widehat{F}_{c,s}^{\mathrm{sampled}}
+    =
+    \sum_{j \in \mathcal{B}}
+    n_j
+    \left(
+        \frac{1}{|\mathcal{S}_j|}
+        \sum_{i \in \mathcal{S}_j}
+        F_{c,s,i}^{\mathrm{NCU}}
+    \right),
+\]
+where $n_j$ is the number of training steps represented by bin $j$. We report $\widehat{F}_{c,s}^{\mathrm{sampled}}$ only as an estimate and retain the raw per-window Nsight Compute measurements for auditability.
+
+\paragraph{Reported Quantities}
+The main tables report:
+\begin{itemize}
+    \item validation accuracy or task metric after training;
+    \item unprofiled wall-clock training time $T_{c,s}^{\mathrm{wall}}$;
+    \item unprofiled median step time $\widetilde{t}_{c,s}$;
+    \item speedup relative to the matched dense baseline;
+    \item Nsight Compute FLOPs $F_{c,s}^{\mathrm{NCU}}$ for full-run certificate rows, or explicitly labeled sampled-window FLOPs for diagnostic rows;
+    \item FLOP reduction relative to the matched dense baseline;
+    \item number of profiled CUDA kernel instances $|\mathcal{K}_{c,s}|$; and
+    \item the dominant kernel families contributing to the Nsight Compute arithmetic total.
+\end{itemize}
+
+This measurement protocol avoids using profiler-instrumented runtime as the speed metric while still requiring FLOP reductions to be backed by Nsight Compute arithmetic counters. The resulting comparison therefore separates the two claims: CAT is faster according to unprofiled end-to-end training measurements, and CAT performs less arithmetic work according to Nsight Compute measurements over the declared training-compute scope.
+
+
+\subsection{Active-Ratio Accounting}
+\label{subsec:active_ratio_accounting}
+
+The suite distinguishes the requested active ratio from the realised exact-compute fraction. Let $\mathcal{D}$ be the CAT-managed trainable parameter set, $\mathcal{C}$ the sparse-eligible candidate set, $\mathcal{F}$ the forced-active set, and $\mathcal{A}$ the selected active set. Frozen parameters are outside $\mathcal{D}$; forced-active parameters remain inside $\mathcal{D}$ and are always observed exactly.
+
+We report:
+\[
+    \rho_{\mathrm{req}}
+    =
+    \texttt{requested\_active\_ratio},
+\]
+\[
+    \rho_{\mathrm{cand}}
+    =
+    \frac{|\mathcal{A} \cap \mathcal{C}|}{|\mathcal{C}|},
+\]
+\[
+    \rho_{\mathrm{func}}
+    =
+    \frac{|\mathcal{F} \cup (\mathcal{A} \cap \mathcal{C})|}{|\mathcal{D}|},
+\]
+and
+\[
+    \rho_{\mathrm{avail}}
+    =
+    \frac{|\mathcal{C}|}{|\mathcal{D}|}.
+\]
+
+This accounting is reported for every run because architecture constraints, closure dependencies, and \texttt{CAT.sparsify} settings can force some trainable parameters to remain exact even when the requested active ratio is small.
+
+\subsection{Savings Definitions}
+\label{subsec:savings_definitions}
+
+Savings are reported as resource reductions at matched quality or quality differences at matched resource budget. For a measured resource $R$, the suite reports
+\[
+    \mathrm{Saving}_{R}
+    =
+    1
+    -
+    \frac{R_{\mathrm{CAT}}}{R_{\mathrm{baseline}}}.
+\]
+
+For compute-bound vision and language experiments, $R$ is observed arithmetic work, CUDA-event step time, wall-clock time, cumulative time-to-quality, or cumulative arithmetic-to-quality. For recommender experiments,
+\[
+    \mathrm{Saving}_{\mathrm{embed}}
+    =
+    1
+    -
+    \frac{
+        \mathrm{embedding\_bytes}_{\mathrm{CAT}}
+    }{
+        \mathrm{embedding\_bytes}_{\mathrm{dense}}
+    }.
+\]
+For quantum experiments,
+\[
+    \mathrm{Saving}_{\mathrm{shots}}
+    =
+    1
+    -
+    \frac{
+        \mathrm{cumulative\_shots}_{\mathrm{CAT}}
+    }{
+        \mathrm{cumulative\_shots}_{\mathrm{full}}
+    }.
+\]
+For federated-byte experiments,
+\[
+    \mathrm{Saving}_{\mathrm{bytes}}
+    =
+    1
+    -
+    \frac{
+        \mathrm{payload\_bytes}_{\mathrm{CAT}}
+    }{
+        \mathrm{payload\_bytes}_{\mathrm{dense}}
+    }.
+\]
+
+For accuracy tasks, the suite reports resource at fixed validation-accuracy thresholds:
+\[
+    \tau_{\mathrm{acc}} \in \CATRES{}.
+\]
+For perplexity tasks, it reports resource at fixed validation-perplexity thresholds:
+\[
+    \tau_{\mathrm{ppl}} \in \CATRES{}.
+\]
+It also reports final quality at fixed resource budgets:
+\[
+    B_R \in \CATRES{}.
+\]
+
+Runs with \texttt{closure = "None"} record resource metrics but set:
+\[
+    \texttt{flop\_savings\_claim} = \texttt{false}.
+\]
+
+\subsection{Validity and Qualification}
+\label{subsec:validity_qualification}
+
+A run is included in the main benchmark tables only if it passes the relevant validity checks. The validity checks are:
+\begin{itemize}
+    \item CUDA execution is available.
+    \item No CPU fallback occurs.
+    \item Correctness references are CUDA references.
+    \item Dense baselines are recorded for the benchmark family.
+    \item All-active CAT parity is recorded before sparse runs are interpreted.
+    \item FLOP-saving CAT modes pass an operational dense-materialisation audit: no dense \texttt{param.grad} or explicit dense full-gradient tensor is created; for dense, factorised, or fused update paths, the implementation also records whether any object equivalent in shape and role to a dense $d$-coordinate update is materialised. This is a diagnostic and is paired with arithmetic counters and kernel attribution.
+    \item Dense backward followed by masking is not used as a FLOP-saving path.
+    \item Dormant parameter-closure regions do not materialise dense activation caches.
+    \item \texttt{cpp\_kernel} qualification runs report kernel coverage and Nsight evidence.
+    \item Low-rank estimators record PSD health, estimator rank, conditioning diagnostics, and PSD rescue count.
+    \item Non-FLOP use cases report their own observed resource counters: shots, payload bytes, or embedding traffic.
+\end{itemize}
+
+Invalid runs are reported in a diagnostic table with their failure reason. They are not silently removed from the experiment record. Formula-only costs may be reported as diagnostics, but headline resource claims use observed measurements.
+
+\subsection{Diagnostic and Grounding Runs}
+\label{subsec:diagnostic_grounding}
+
+The diagnostic runner expands a small grid of ordinary runs and writes a comparison table. It does not define a separate training algorithm. The default diagnostic grid records:
+\[
+    \texttt{active\_ratio} \in \{0.1, 0.5, 0.9, 1.0\},
+\]
+\[
+    \texttt{estimator} \in \{\texttt{zero}, \texttt{lowrank\_diagonal}\},
+\]
+with \texttt{closure} and \texttt{compute\_level} chosen from the supported use-case configuration.
+
+Diagnostic tables include:
+\[
+\begin{split}
+&\texttt{use\_case},\quad
+\texttt{dataset},\quad
+\texttt{model},\quad
+\texttt{active\_ratio},\quad
+\texttt{estimator},\\
+&\texttt{selector},\quad
+\texttt{closure},\quad
+\texttt{compute\_level},\quad
+\texttt{val\_acc (higher is better)},\quad
+\texttt{val\_loss or val\_ppl (lower is better)},\\
+&\texttt{train\_loss},\quad
+\texttt{step\_time\_ms},\quad
+\texttt{ncu\_work},\quad
+\texttt{peak\_memory\_bytes},\\
+&\texttt{functional\_a\_t},\quad
+\texttt{actual\_candidate\_a\_t},\quad
+\texttt{available\_for\_CAT},\\
+&\texttt{dense\_guard\_passed},\quad
+\texttt{valid}.
+\end{split}
+\]
+
+Grounding runs record all-active parity, active-ratio monotonicity diagnostics, tensor/native backend parity, conditional covariance sanity on synthetic Gaussian update streams, quantum-shot scaling, and federated-byte scaling. These diagnostics are used to qualify the experiment surface before interpreting benchmark tables.
+
+\subsection{Reporting Structure}
+\label{subsec:reporting_structure}
+
+For each benchmark family, the paper reports:
+\begin{itemize}
+    \item an all-active parity table;
+    \item a quality/resource frontier over active ratios;
+    \item a selector comparison at fixed active ratio;
+    \item an estimator comparison between \texttt{ZeroEstimator} and \texttt{LowRankEstimator};
+    \item a closure comparison between \texttt{gradient} and \texttt{parameter} closure where supported;
+    \item a resource-specific savings table;
+    \item a validity table containing dense-guard status, PSD status, kernel coverage, and functional active ratio.
+\end{itemize}
+
+The main figures plot the task-specific validation metric against cumulative measured resource:
+\begin{itemize}
+    \item vision: validation accuracy (higher is better) versus cumulative observed arithmetic work and wall-clock time;
+    \item language: validation loss or perplexity (lower is better) versus cumulative tokens, time, and observed arithmetic work;
+    \item recommender: AUC and NDCG@10 (higher is better) versus cumulative embedding bytes;
+    \item quantum: validation accuracy (higher is better) versus cumulative shots;
+    \item federated: accuracy/AUC/NDCG (higher is better) or loss/perplexity (lower is better) versus cumulative payload bytes.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{All-active CAT parity template. All values are placeholders until the corresponding run is executed.}
+\label{tab:all_active_parity_template}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Use case} & \textbf{Baseline} & \textbf{Compute level} & \textbf{Quality} & \textbf{CAT quality} & \textbf{Trajectory error} & \textbf{Valid} \\
+\midrule
+\texttt{linear\_mnist} & \texttt{torch} & \texttt{dense} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} \\
+\texttt{mlp\_mnist} & \texttt{cpp\_kernel} & \texttt{cpp\_kernel} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} \\
+\texttt{convnet\_mnist} & \texttt{cpp\_kernel} & \texttt{cpp\_kernel} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} \\
+\texttt{resnet\_cifar10} & \texttt{cpp\_kernel} & \texttt{cpp\_kernel} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} \\
+\texttt{transformer\_wikitext2} & \texttt{cpp\_kernel} & \texttt{cpp\_kernel} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Quality/resource frontier template.}
+\label{tab:quality_resource_template}
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Use case} & $\rho_{\mathrm{req}}$ & $\rho_{\mathrm{func}}$ & \textbf{Estimator} & \textbf{Selector} & \textbf{Quality} & \textbf{Resource} & \textbf{Saving} \\
+\midrule
+\CATRES{} & \texttt{0.1} & \CATRES{} & \texttt{zero} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} \\
+\CATRES{} & \texttt{0.1} & \CATRES{} & \texttt{lowrank\_diagonal} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} \\
+\CATRES{} & \texttt{0.25} & \CATRES{} & \texttt{lowrank\_diagonal} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} \\
+\CATRES{} & \texttt{0.5} & \CATRES{} & \texttt{lowrank\_diagonal} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} \\
+\CATRES{} & \texttt{0.9} & \CATRES{} & \texttt{lowrank\_diagonal} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} \\
+\CATRES{} & \texttt{1.0} & \CATRES{} & \texttt{lowrank\_diagonal} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Validity table template.}
+\label{tab:validity_template}
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Run} & \textbf{CUDA} & \textbf{No CPU fallback} & \textbf{Dense guard} & \textbf{PSD status} & \textbf{Kernel coverage} & \textbf{Observed resource} & \textbf{Valid} \\
+\midrule
+\CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} \\
+\CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} \\
+\CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} & \CATRES{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Interpretation Protocol}
+\label{subsec:interpretation_protocol}
+
+The experiment suite is interpreted through recorded quality/resource frontiers, not through a single speedup or accuracy number. The required comparisons are:
+\begin{itemize}
+    \item all-active CAT versus the matching dense baseline;
+    \item \texttt{LowRankEstimator} versus \texttt{ZeroEstimator} at matched active ratio and matched execution configuration;
+    \item selectors compared at matched active ratio, estimator, closure, compute level, seed, and update rule;
+    \item \texttt{gradient} and \texttt{parameter} closure compared where both are supported;
+    \item requested active ratio compared with realised functional active ratio;
+    \item measured savings compared at matched validation-quality thresholds or matched resource budgets.
+\end{itemize}
+
+All numerical conclusions are deferred to the result fields:
+\[
+    \text{main result} = \CATRES{}.
+\]
+
+
+\subsection{Parameter-trajectory parity metric}
+\label{subsec:parameter_trajectory_metric}
+For matched dense and CAT runs, use identical initial parameters, seed, minibatch order, update rule, parameter ordering, checkpoint steps $\{t_k\}_{k=1}^K$, and numerical precision.  Define the per-checkpoint relative displacement error
+\begin{equation}
+\label{eq:parameter_trajectory_checkpoint_error}
+    E_{\mathrm{traj}}(t_k)
+    :=
+    \frac{
+        \|\theta_{\mathrm{CAT}}^{t_k}-\theta_{\mathrm{dense}}^{t_k}\|_2
+    }{
+        \|\theta_{\mathrm{dense}}^{t_k}-\theta_{\mathrm{dense}}^0\|_2
+        +\epsilon_{\mathrm{traj}}
+    },
+\end{equation}
+and the trajectory-level normalised RMS error
+\begin{equation}
+\label{eq:parameter_trajectory_rms_error}
+    E_{\mathrm{traj,RMS}}
+    :=
+    \left(
+    \frac{
+        \sum_{k=1}^K w_k
+        \|\theta_{\mathrm{CAT}}^{t_k}-\theta_{\mathrm{dense}}^{t_k}\|_2^2
+    }{
+        \sum_{k=1}^K w_k
+        \|\theta_{\mathrm{dense}}^{t_k}-\theta_{\mathrm{dense}}^0\|_2^2
+        +\epsilon_{\mathrm{traj}}^2
+    }
+    \right)^{1/2},
+\end{equation}
+where $w_k\ge0$ are declared checkpoint weights, normally $w_k=1$.  Report the absolute numerator as well as the normalised metric when the dense trajectory has moved little.  This is a matched-run behavioural metric, not a substitute for validation quality or resource measurements.
+
+\subsection{Plot Inventory}
+\label{subsec:plot_inventory}
+
+All plots report mean and uncertainty over seeds where multiple seeds are available.
+Legends should include the relevant configuration fields:
+\texttt{estimator}, \texttt{selector}, \texttt{active\_ratio}, \texttt{functional\_a\_t}, \texttt{closure}, \texttt{compute\_level}, and benchmark family.
+Numerical results are left as \CATRES{} until the corresponding experiment is run.
+
+\begin{enumerate}
+
+    \item \textbf{All-active loss parity.}
+    \begin{itemize}
+        \item \textbf{x-axis:} training step or epoch; units: steps or epochs.
+        \item \textbf{y-axis:} training loss; units: task loss, e.g. cross-entropy or language-model negative log-likelihood.
+        \item \textbf{Experiment type:} dense PyTorch baseline, native dense C++/CUDA baseline where available, and CAT with \texttt{active\_ratio = 1.0}.
+        \item \textbf{Shows:} whether all-active CAT follows the same optimisation trajectory as the matching dense baseline before sparse CAT runs are interpreted.
+    \end{itemize}
+
+    \item \textbf{All-active validation parity.}
+    \begin{itemize}
+        \item \textbf{x-axis:} training step or epoch; units: steps or epochs.
+        \item \textbf{y-axis:} validation metric; units: accuracy \%, AUC, NDCG@10, or another score (higher is better), or validation loss/perplexity (lower is better).
+        \item \textbf{Experiment type:} dense baseline versus CAT with \texttt{active\_ratio = 1.0}.
+        \item \textbf{Shows:} whether the all-active CAT validation trajectory matches the corresponding dense validation trajectory.
+    \end{itemize}
+
+    \item \textbf{All-active parameter trajectory error.}
+    \begin{itemize}
+        \item \textbf{x-axis:} training step; units: steps.
+        \item \textbf{y-axis:} $E_{\mathrm{traj}}(t)$ from Equation~\ref{eq:parameter_trajectory_checkpoint_error}; units: dimensionless.  The summary table also reports $E_{\mathrm{traj,RMS}}$ from Equation~\ref{eq:parameter_trajectory_rms_error}.
+        \item \textbf{Experiment type:} deterministic or matched-seed all-active CAT parity run.
+        \item \textbf{Shows:} whether CAT applies the same update stream as the dense control when no inactive/unobserved set exists.
+    \end{itemize}
+
+    \item \textbf{Vision quality/resource frontier: arithmetic work.}
+    \begin{itemize}
+        \item \textbf{x-axis:} cumulative observed arithmetic work; units: Nsight-reported operations, GFLOPs, or TFLOPs.
+        \item \textbf{y-axis:} validation accuracy; units: \%.
+        \item \textbf{Experiment type:} MNIST, Fashion-MNIST, and CIFAR-10 with Linear, MLP, ConvNet, and ResNet architectures.
+        \item \textbf{Shows:} the validation-accuracy frontier as exact compute is varied by active ratio, estimator, selector, closure, and compute level.
+    \end{itemize}
+
+    \item \textbf{Vision quality/resource frontier: wall-clock time.}
+    \begin{itemize}
+        \item \textbf{x-axis:} cumulative wall-clock training time; units: seconds or minutes.
+        \item \textbf{y-axis:} validation accuracy; units: \%.
+        \item \textbf{Experiment type:} vision compute experiments.
+        \item \textbf{Shows:} whether the measured time-to-accuracy frontier differs across dense baselines, ZeroEstimator CAT, and LowRankEstimator CAT.
+    \end{itemize}
+
+    \item \textbf{Language quality/resource frontier: arithmetic work.}
+    \begin{itemize}
+        \item \textbf{x-axis:} cumulative observed arithmetic work; units: Nsight-reported operations, GFLOPs, or TFLOPs.
+        \item \textbf{y-axis:} validation perplexity; units: perplexity, lower is better.
+        \item \textbf{Experiment type:} WikiText-2 Transformer, attention-only ablation, and MoE Transformer.
+        \item \textbf{Shows:} the perplexity/resource trade-off for language models under attention-head, FFN-block, and expert-block CAT.
+    \end{itemize}
+
+    \item \textbf{Language quality/resource frontier: time and tokens.}
+    \begin{itemize}
+        \item \textbf{x-axis:} cumulative wall-clock time or cumulative tokens processed; units: seconds/minutes or tokens.
+        \item \textbf{y-axis:} validation perplexity; units: perplexity, lower is better.
+        \item \textbf{Experiment type:} WikiText-2 Transformer and MoE runs.
+        \item \textbf{Shows:} whether CAT changes time-to-perplexity or token-budget-to-perplexity relative to dense and sparse MoE controls.
+    \end{itemize}
+
+    \item \textbf{Embedding-bandwidth frontier.}
+    \begin{itemize}
+        \item \textbf{x-axis:} cumulative embedding traffic; units: bytes, MB, or GB.
+        \item \textbf{y-axis:} AUC or NDCG@10; units: dimensionless score.
+        \item \textbf{Experiment type:} recommender or embedding-bandwidth use case.
+        \item \textbf{Shows:} the quality/bandwidth frontier when CAT selects embedding rows, table shards, or dimension tiles.
+    \end{itemize}
+
+    \item \textbf{Quantum-shot frontier.}
+    \begin{itemize}
+        \item \textbf{x-axis:} cumulative quantum shots; units: shots.
+        \item \textbf{y-axis:} validation accuracy; units: \%.
+        \item \textbf{Experiment type:} variational quantum classifier on two-moons and synthetic binary classification.
+        \item \textbf{Shows:} the validation-quality frontier as parameter-shift gradient acquisition is reduced by active quantum-parameter selection.
+    \end{itemize}
+
+    \item \textbf{Federated-byte frontier.}
+    \begin{itemize}
+        \item \textbf{x-axis:} cumulative payload bytes; units: bytes, KB, MB, or GB.
+        \item \textbf{y-axis:} validation metric; units: task-defined score.
+        \item \textbf{Experiment type:} federated-byte payload-accounting runs over CAT update streams.
+        \item \textbf{Shows:} the validation/resource frontier when clients transmit exact active update streams rather than dense update payloads.
+    \end{itemize}
+
+    \item \textbf{Quality versus functional active ratio.}
+    \begin{itemize}
+        \item \textbf{x-axis:} \texttt{functional\_a\_t}; units: fraction or \%.
+        \item \textbf{y-axis:} final validation metric; units: accuracy \%, perplexity, AUC, NDCG@10, or task-defined score.
+        \item \textbf{Experiment type:} all benchmark families.
+        \item \textbf{Shows:} how final quality varies with the realised exact-observation fraction, including forced-active parameters.
+    \end{itemize}
+
+    \item \textbf{Resource versus functional active ratio.}
+    \begin{itemize}
+        \item \textbf{x-axis:} \texttt{functional\_a\_t}; units: fraction or \%.
+        \item \textbf{y-axis:} measured resource per step; units: FLOPs/step, ms/step, bytes/step, shots/step, or payload bytes/round.
+        \item \textbf{Experiment type:} all benchmark families.
+        \item \textbf{Shows:} whether measured resource changes with the realised exact-compute or exact-observation fraction.
+    \end{itemize}
+
+    \item \textbf{Requested active ratio versus realised active ratio.}
+    \begin{itemize}
+        \item \textbf{x-axis:} requested \texttt{active\_ratio}; units: fraction or \%.
+        \item \textbf{y-axis:} \texttt{actual\_candidate\_a\_t}, \texttt{functional\_a\_t}, and \texttt{available\_for\_CAT}; units: fraction or \%.
+        \item \textbf{Experiment type:} all CAT runs.
+        \item \textbf{Shows:} the difference between the user-requested sparse ratio and the realised exact-observation fraction after forced-active and closure constraints.
+    \end{itemize}
+
+    \item \textbf{Savings at matched quality.}
+    \begin{itemize}
+        \item \textbf{x-axis:} validation-quality threshold; units: accuracy \%, perplexity, AUC, NDCG@10, or task-defined score.
+        \item \textbf{y-axis:} resource saving,
+        $1 - R_{\mathrm{CAT}}/R_{\mathrm{baseline}}$; units: \%.
+        \item \textbf{Experiment type:} all resource regimes.
+        \item \textbf{Shows:} resource reduction at matched quality rather than at matched epoch or matched nominal active ratio.
+    \end{itemize}
+
+    \item \textbf{Quality at fixed resource budget.}
+    \begin{itemize}
+        \item \textbf{x-axis:} resource budget; units: cumulative FLOPs, seconds, bytes, shots, or \% of dense baseline resource.
+        \item \textbf{y-axis:} validation metric; units: task-dependent.
+        \item \textbf{Experiment type:} all benchmark families.
+        \item \textbf{Shows:} quality differences when runs are compared under the same measured resource budget.
+    \end{itemize}
+
+    \item \textbf{Estimator comparison at fixed active ratio.}
+    \begin{itemize}
+        \item \textbf{x-axis:} cumulative measured resource; units: FLOPs, seconds, bytes, shots, or payload bytes.
+        \item \textbf{y-axis:} validation metric; units: task-dependent.
+        \item \textbf{Experiment type:} \texttt{ZeroEstimator} versus \texttt{LowRankEstimator} at matched active ratio, selector, closure, compute level, seed, and update rule.
+        \item \textbf{Shows:} the contribution of conditional dormant-update estimation beyond active-only sparse updating.
+    \end{itemize}
+
+    \item \textbf{Estimator lift over ZeroEstimator.}
+    \begin{itemize}
+        \item \textbf{x-axis:} \texttt{functional\_a\_t}; units: fraction or \%.
+        \item \textbf{y-axis:} metric difference between \texttt{LowRankEstimator} and \texttt{ZeroEstimator}; units: accuracy points, perplexity difference, AUC difference, or task-defined delta.
+        \item \textbf{Experiment type:} estimator ablation runs.
+        \item \textbf{Shows:} where conditional estimation changes the final metric at the same realised exact-observation fraction.
+    \end{itemize}
+
+    \item \textbf{Held-out conditional-prediction diagnostic.}
+    \begin{itemize}
+        \item \textbf{x-axis:} active ratio or selector; units: fraction/\% or categorical selector name.
+        \item \textbf{y-axis:} held-out reconstruction score, e.g. $R^2_{\mathrm{hold}}(A)$, normalised MSE, or dormant-update MSE; units: dimensionless score or squared update units.
+        \item \textbf{Experiment type:} real-gradient conditional-predictability diagnostic.
+        \item \textbf{Shows:} whether the fitted conditional estimator predicts held-out inactive updates better than zero-fill or mean-fill.
+    \end{itemize}
+
+    \item \textbf{Estimator-rank sensitivity.}
+    \begin{itemize}
+        \item \textbf{x-axis:} maximum estimator rank $r_{\max}$; units: rank count.
+        \item \textbf{y-axis:} validation metric, step time, estimator time, PSD rescue count, or conditional-variance proxy; units: task metric, milliseconds, count, or update-variance units.
+        \item \textbf{Experiment type:} \texttt{LowRankEstimator} sensitivity runs with $r_{\max} \in \{4,8,16,32\}$.
+        \item \textbf{Shows:} how estimator capacity affects quality, overhead, and numerical stability.
+    \end{itemize}
+
+    \item \textbf{Selector comparison at fixed active ratio.}
+    \begin{itemize}
+        \item \textbf{x-axis:} selector; units: categorical, e.g. \texttt{random}, \texttt{max\_var}, \texttt{min\_var}, \texttt{architecture}.
+        \item \textbf{y-axis:} validation metric or resource-to-threshold; units: task metric or measured resource units.
+        \item \textbf{Experiment type:} selector ablation at matched active ratio, estimator, closure, compute level, seed, and update rule.
+        \item \textbf{Shows:} whether selector choice changes quality or resource-to-quality under otherwise matched CAT settings.
+    \end{itemize}
+
+    \item \textbf{Selection-gain and variance-mass traces.}
+    \begin{itemize}
+        \item \textbf{x-axis:} training step; units: steps.
+        \item \textbf{y-axis:} \texttt{selection\_gain\_proxy} and \texttt{variance\_mass\_selected}; units: dimensionless fraction.
+        \item \textbf{Experiment type:} selector diagnostics for all CAT runs.
+        \item \textbf{Shows:} how much estimated update energy or variance mass is captured by the selected active set over training.
+    \end{itemize}
+
+    \item \textbf{Conditional-variance proxy versus active ratio.}
+    \begin{itemize}
+        \item \textbf{x-axis:} \texttt{functional\_a\_t}; units: fraction or \%.
+        \item \textbf{y-axis:} conditional-variance proxy; units: update-variance units or normalised variance.
+        \item \textbf{Experiment type:} selector and estimator diagnostics.
+        \item \textbf{Shows:} how the estimated dormant uncertainty changes as more selector-eligible units are observed exactly.
+    \end{itemize}
+
+    \item \textbf{Closure comparison frontier.}
+    \begin{itemize}
+        \item \textbf{x-axis:} measured resource; units: FLOPs, milliseconds, memory bytes, or cumulative resource.
+        \item \textbf{y-axis:} validation metric; units: task-dependent.
+        \item \textbf{Experiment type:} \texttt{closure = "gradient"} versus \texttt{closure = "parameter"} where both are supported.
+        \item \textbf{Shows:} how the quality/resource frontier changes when dormant units are omitted only from update computation versus omitted from the executable sparse graph.
+    \end{itemize}
+
+    \item \textbf{Compute-level comparison.}
+    \begin{itemize}
+        \item \textbf{x-axis:} compute level; units: categorical, e.g. \texttt{dense}, \texttt{tensor}, \texttt{cpp\_kernel}.
+        \item \textbf{y-axis:} validation metric, step time, or observed arithmetic work; units: task metric, milliseconds, or FLOPs.
+        \item \textbf{Experiment type:} backend parity and backend-performance comparison at matched CAT configuration.
+        \item \textbf{Shows:} whether tensor and native execution produce comparable quality and how their measured resources differ.
+    \end{itemize}
+
+    \item \textbf{Per-step resource breakdown.}
+    \begin{itemize}
+        \item \textbf{x-axis:} run configuration; units: categorical configuration label.
+        \item \textbf{y-axis:} step time or observed arithmetic work; units: milliseconds/step or FLOPs/step.
+        \item \textbf{Experiment type:} systems breakdown for dense baseline, all-active CAT, sparse CAT, and diagnostic controls.
+        \item \textbf{Shows:} the contribution of exact active execution, estimator computation, update-stream application, data movement, and monitoring overhead.
+    \end{itemize}
+
+    \item \textbf{Memory versus active ratio.}
+    \begin{itemize}
+        \item \textbf{x-axis:} \texttt{functional\_a\_t}; units: fraction or \%.
+        \item \textbf{y-axis:} peak CUDA memory, activation memory, or update-stream memory; units: bytes, MB, or GB.
+        \item \textbf{Experiment type:} compute-bound vision and language runs.
+        \item \textbf{Shows:} whether sparse closure and update-stream execution change memory usage relative to dense execution.
+    \end{itemize}
+
+    \item \textbf{Throughput versus active ratio.}
+    \begin{itemize}
+        \item \textbf{x-axis:} \texttt{functional\_a\_t}; units: fraction or \%.
+        \item \textbf{y-axis:} throughput; units: images/sec for vision, tokens/sec for language, samples/sec for other supervised tasks.
+        \item \textbf{Experiment type:} all compute-bound benchmarks.
+        \item \textbf{Shows:} how realised sparsity changes end-to-end training throughput.
+    \end{itemize}
+
+    \item \textbf{MoE expert execution and routing diagnostics.}
+    \begin{itemize}
+        \item \textbf{x-axis:} active ratio or training step; units: fraction/\% or steps.
+        \item \textbf{y-axis:} active expert fraction, reroute fraction, expert load balance, or invalid-routing count; units: \% or count.
+        \item \textbf{Experiment type:} WikiText-2 MoE CAT.
+        \item \textbf{Shows:} whether CAT expert selection remains separate from router selection and whether parameter-closure expert execution obeys active-expert constraints.
+    \end{itemize}
+
+    \item \textbf{Embedding-traffic breakdown.}
+    \begin{itemize}
+        \item \textbf{x-axis:} run configuration or active ratio; units: categorical label or fraction/\%.
+        \item \textbf{y-axis:} embedding traffic; units: bytes, MB, or GB.
+        \item \textbf{Experiment type:} recommender and embedding-bandwidth runs.
+        \item \textbf{Shows:} the decomposition of embedding read bytes, write bytes, update-stream bytes, and metadata bytes.
+    \end{itemize}
+
+    \item \textbf{Quantum-shot scaling.}
+    \begin{itemize}
+        \item \textbf{x-axis:} active ratio; units: fraction or \%.
+        \item \textbf{y-axis:} shots per step or circuit evaluations per step; units: shots/step or circuit evaluations/step.
+        \item \textbf{Experiment type:} variational quantum classifier with parameter-shift gradients.
+        \item \textbf{Shows:} how exact quantum-gradient acquisition scales with the selected active quantum-parameter set.
+    \end{itemize}
+
+    \item \textbf{Federated payload breakdown.}
+    \begin{itemize}
+        \item \textbf{x-axis:} run configuration, communication round, or active ratio; units: categorical label, rounds, or fraction/\%.
+        \item \textbf{y-axis:} payload size; units: bytes, KB, MB, or GB.
+        \item \textbf{Experiment type:} federated-byte accounting over CAT update streams.
+        \item \textbf{Shows:} the decomposition of client value bytes, index bytes, metadata bytes, server estimator-state bytes, and total payload bytes.
+    \end{itemize}
+
+    \item \textbf{Learning-rate sweep.}
+    \begin{itemize}
+        \item \textbf{x-axis:} learning rate $\eta$; units: optimiser learning-rate units, usually log-scaled.
+        \item \textbf{y-axis:} validation metric, validity, or divergence indicator; units: task metric or binary validity.
+        \item \textbf{Experiment type:} dense baseline and CAT learning-rate sweeps.
+        \item \textbf{Shows:} which learning-rate regimes are stable for each estimator, active ratio, closure, and compute level.
+    \end{itemize}
+
+    \item \textbf{PSD and estimator-health trace.}
+    \begin{itemize}
+        \item \textbf{x-axis:} training step; units: steps.
+        \item \textbf{y-axis:} estimator rank, PSD rescue count, $\kappa(M)$, minimum diagonal variance, or minimum conditional variance; units: rank count, count, condition number, or variance units.
+        \item \textbf{Experiment type:} \texttt{LowRankEstimator} and estimator-ablation diagnostics.
+        \item \textbf{Shows:} whether the estimator remains numerically healthy during training.
+    \end{itemize}
+
+    \item \textbf{Validity heatmap.}
+    \begin{itemize}
+        \item \textbf{x-axis:} run configuration; units: categorical label.
+        \item \textbf{y-axis:} validity check; units: categorical, e.g. CUDA available, no CPU fallback, dense guard passed, PSD healthy, kernel coverage present, observed resource present.
+        \item \textbf{Experiment type:} all qualification and diagnostic runs.
+        \item \textbf{Shows:} which runs are eligible for inclusion in main benchmark plots and which are diagnostic-only.
+    \end{itemize}
+
+    \item \textbf{Kernel coverage and dense-guard plot.}
+    \begin{itemize}
+        \item \textbf{x-axis:} run configuration or NVTX region; units: categorical label.
+        \item \textbf{y-axis:} kernel count, sparse-kernel coverage, forbidden dense-kernel count, or dense-guard status; units: count or binary pass/fail.
+        \item \textbf{Experiment type:} \texttt{cpp\_kernel} qualification runs.
+        \item \textbf{Shows:} whether native sparse regions execute the expected kernels without dense fallback in FLOP-saving modes.
+    \end{itemize}
+
+    \item \textbf{Diagnostic active-ratio monotonicity.}
+    \begin{itemize}
+        \item \textbf{x-axis:} active ratio; units: fraction or \%.
+        \item \textbf{y-axis:} measured resource or quality; units: FLOPs/step, ms/step, validation metric, conditional-variance proxy.
+        \item \textbf{Experiment type:} short diagnostic runs with \texttt{active\_ratio} values such as $0.1$, $0.5$, $0.9$, and $1.0$.
+        \item \textbf{Shows:} whether resource and diagnostic metrics vary sensibly with active ratio, while treating all-active parity separately from sparse-path monotonicity.
+    \end{itemize}
+
+    \item \textbf{Extension-overhead decomposition.}
+    \begin{itemize}
+        \item \textbf{x-axis:} extension configuration; units: categorical label, e.g. distillation, loss-prioritised sampling, adapter/PEFT.
+        \item \textbf{y-axis:} time, arithmetic work, or bytes; units: milliseconds, FLOPs, or bytes.
+        \item \textbf{Experiment type:} late-stage extensions.
+        \item \textbf{Shows:} overhead contributed by the extension itself, such as teacher forward cost in distillation or data-selection overhead in loss-prioritised sampling, separately from CAT update cost.
+    \end{itemize}
+
+\end{enumerate}

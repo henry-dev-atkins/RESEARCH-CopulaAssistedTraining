@@ -1,0 +1,4 @@
+NVIDIA cuDNN 9.10.2.21
+CUDA 12 Windows x86_64
+Archive SHA-256: c1a4567d822ebda7373fa1f19255dff4942302de741f830160b6c7d1fb31af23
+Source: https://developer.download.nvidia.com/compute/cudnn/redist/cudnn/windows-x86_64/cudnn-windows-x86_64-9.10.2.21_cuda12-archive.zip

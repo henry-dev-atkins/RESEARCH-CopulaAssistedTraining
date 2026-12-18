@@ -1,0 +1,16 @@
+extends = ["../../paper-suite/fashion_convnet/baseline_torch/seed0/experiment.toml"]
+
+[experiment]
+name = "fashion_convnet_all_active_practical_dense_20261017_0835"
+
+[data]
+num_workers = 0
+
+[data.subset]
+train_examples = 8192
+val_examples = 2048
+selection = "first_after_seeded_shuffle"
+
+[training]
+max_steps = 32
+validation_max_batches = 4

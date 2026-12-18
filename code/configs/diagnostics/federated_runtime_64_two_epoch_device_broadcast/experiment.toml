@@ -1,0 +1,7 @@
+extends = ["../../diagnostics/federated_runtime_64_two_epoch/experiment.toml"]
+
+[experiment]
+name = "federated_runtime_short_64_two_epoch_device_broadcast"
+
+[data]
+num_workers = 0

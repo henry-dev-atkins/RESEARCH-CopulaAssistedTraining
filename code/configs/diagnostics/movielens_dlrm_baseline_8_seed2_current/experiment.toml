@@ -1,0 +1,7 @@
+extends = ["../../paper-suite/movielens_dlrm/baseline_full_update/seed2/experiment.toml"]
+
+[experiment]
+name = "movielens_dlrm_baseline_8_seed2_current"
+
+[training]
+max_steps = 8

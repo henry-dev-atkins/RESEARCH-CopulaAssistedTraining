@@ -1,0 +1,76 @@
+
+[CAT]
+active_ratio = 0.5
+closure = "None"
+compute_level = "dense"
+enabled = true
+warmup_steps = 256
+
+[CAT.distribution]
+name = "student_t_copula"
+
+[CAT.distribution.student_t_copula]
+conditional_samples = 64
+nu = 5
+uniform_clip = 1e-06
+
+[CAT.estimator]
+name = "student_t_copula"
+
+[CAT.estimator.student_t_copula]
+history_window = 256
+minimum_pair_support = 16
+refit_interval_steps = 1
+
+[CAT.selector]
+name = "random"
+unit = "flat_parameter"
+
+[data]
+batch_size = 1
+dataset = "SyntheticHeavyTailUpdate64"
+eval_batch_size = 1
+num_workers = 0
+pin_memory = false
+prepared_manifest = "data/manifest.json"
+root = "data"
+
+[experiment]
+device = "cuda"
+name = "synthetic_heavy_tail_copula_cat_ar0p5_student_t_copula_random_flat_parameter_none_dense_seed0"
+seed = 0
+
+[model]
+activation = "identity"
+bias = false
+hidden_dims = []
+input_dim = 64
+name = "synthetic_update_target_64"
+output_dim = 1
+
+[optimizer]
+grad_clip_norm = 0.0
+learning_rate = 0.01
+rule = "sgd"
+weight_decay = 0.0
+grad_clip_scope = "none"
+weight_decay_mode = "none"
+weight_decay_scope = "none"
+
+[training]
+allow_tf32 = false
+deterministic_algorithms = false
+epochs = 1
+loss = "direct_generated_update"
+max_steps = 2304
+validation_max_batches = 0
+
+[optimizer.lr_schedule]
+kind = "constant"
+
+[training.precision]
+policy = "fp32"
+
+[use_case]
+name = "synthetic_heavy_tail_copula"
+protocol_id = "synthetic_heavy_tail_copula"

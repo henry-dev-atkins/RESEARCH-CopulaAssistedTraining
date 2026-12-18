@@ -1,0 +1,8 @@
+extends = ["../../paper-suite/synthetic_binary_vqc120/cat_ar0p05_zero_random_sparse_architectural_gradient_dense/seed0/experiment.toml"]
+
+[experiment]
+name = "synthetic_binary_vqc120_zero_1_current"
+
+[training]
+max_steps = 1
+validation_max_batches = 1

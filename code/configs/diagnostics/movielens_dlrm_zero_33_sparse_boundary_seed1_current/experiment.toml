@@ -1,0 +1,8 @@
+extends = ["../../paper-suite/movielens_dlrm/cat_ar0p25_zero_random_sparse_architectural_embedding_dimension_tile_none_dense/seed1/experiment.toml"]
+
+[experiment]
+name = "movielens_dlrm_zero_33_sparse_boundary_seed1_current"
+
+[training]
+max_steps = 33
+validation_max_batches = 1

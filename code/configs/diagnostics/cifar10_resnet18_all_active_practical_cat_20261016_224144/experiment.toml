@@ -1,0 +1,16 @@
+extends = ["../../test-suite/cifar10_resnet18/reference_condition/experiment.toml"]
+
+[experiment]
+name = "cifar10_resnet18_all_active_practical_cat_20261016_224144_retry"
+
+[CAT]
+active_ratio = 1.0
+warmup_steps = 0
+
+[data.subset]
+train_examples = 2048
+val_examples = 512
+selection = "first_after_seeded_shuffle"
+
+[training]
+max_steps = 4

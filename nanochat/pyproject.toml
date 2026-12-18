@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nanochat-cat"
+version = "0.1.0"
+description = "Single-GPU nanochat-based training and Gaussian CAT benchmarks"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26,<3", "torch>=2.5,<3"]
+
+[project.optional-dependencies]
+data = ["datasets>=3,<5", "tiktoken>=0.9,<1"]
+dev = ["pytest>=8,<10"]
+report = ["plotly>=6,<7"]
+
+[tool.setuptools.packages.find]
+include = ["nanochat*", "scripts*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

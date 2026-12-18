@@ -1,0 +1,4 @@
+extends = ["../transformer_wikitext2_lre_64_data320_workers0_symmetryfix_current/experiment.toml"]
+
+[experiment]
+name = "transformer_wikitext2_lre_64_data320_workers0_native_compact_final_current"

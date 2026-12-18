@@ -1,0 +1,16 @@
+
+[diagnostic]
+kind = "graph_scaling"
+
+[experiment]
+device = "cuda"
+name = "diagnostics_graph_scaling_full_backward"
+seed = 0
+
+[graph_scaling]
+active_fraction = 1.0
+algorithm = "full_backward"
+batch_size = 256
+steps = 2048
+
+

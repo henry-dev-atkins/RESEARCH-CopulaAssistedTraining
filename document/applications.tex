@@ -1,0 +1,489 @@
+\section{Applications}
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\renewcommand{\arraystretch}{1.15}
+\caption{
+CAT deployment regimes.
+The same active-set primitive induces different selectors, estimators, and feasibility conditions depending on the bottleneck.
+}
+\label{tab:cat-regimes}
+\begin{tabularx}{\linewidth}{@{}
+    p{0.105\linewidth}
+    p{0.135\linewidth}
+    p{0.125\linewidth}
+    p{0.125\linewidth}
+    p{0.205\linewidth}
+    Y
+    @{}}
+    \toprule
+    \textbf{Regime}
+    &
+    \textbf{Bottleneck}
+    &
+    \textbf{Natural \(A^t\)}
+    &
+    \textbf{Estimator}
+    &
+    \textbf{Feasibility condition}
+    &
+    \textbf{Interpretation}
+    \\
+    \midrule
+
+    \makecell[tl]{Optimiser}
+    &
+    \makecell[tl]{State/update\\compute}
+    &
+    \makecell[tl]{Coordinates,\\layers, blocks}
+    &
+    \makecell[tl]{Moments;\\low-rank MVN}
+    &
+    \makecell[tl]{Slowly drifting \(\Sigma^t\);\\estimator cheaper\\than dense state}
+    &
+    \makecell[tl]{Use conditional first/second\\moments for inactive coordinates;\\e.g. Adam/TIGER-style updates}
+    \\
+    \addlinespace
+
+    \makecell[tl]{Distributed}
+    &
+    \makecell[tl]{Communication\\synchronisation}
+    &
+    \makecell[tl]{Shards,\\tensor blocks}
+    &
+    \makecell[tl]{Block\\conditional model}
+    &
+    \makecell[tl]{Model/update payload\\cheaper than sending \(D\);\\sync cost amortised}
+    &
+    \makecell[tl]{Transmit \(A^t\) and compact\\state; complete \(S^t\) locally}
+    \\
+    \addlinespace
+
+    \makecell[tl]{MoE /\\modules}
+    &
+    \makecell[tl]{Expert compute,\\update traffic,\\routing drift}
+    &
+    \makecell[tl]{Experts,\\FFNs, heads}
+    &
+    \makecell[tl]{Module/expert\\conditional model}
+    &
+    \makecell[tl]{Graph-closed blocks;\\inactive updates\\predictable}
+    &
+    \makecell[tl]{Compute/transmit active experts;\\complete population or\\windowed inactive updates}
+    \\
+    \addlinespace
+
+    \makecell[tl]{Quantum}
+    &
+    \makecell[tl]{Parameter-shift\\circuit evaluations}
+    &
+    \makecell[tl]{Circuit\\parameters}
+    &
+    \makecell[tl]{MC copula\\or MVN}
+    &
+    \makecell[tl]{Classical completion\\cheaper than shifts;\\error below shot noise}
+    &
+    \makecell[tl]{Replace omitted quantum\\evaluations with classical\\conditional completion}
+    \\
+
+    \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Metric: Compute}
+
+\begin{figure}[H]
+    \centering
+    \statusschematic\par\medskip
+    \input{figures/JMLR_diagram/fig1a_open_closed_body_safe}
+    \caption{\textbf{Schematic---not empirical.} Illustration of closure in an MLP.  The left panel shows an infeasible parameter-gradient selection: an adjoint path required to reach an earlier active parameter has not been retained.  The right panel retains the required adjoint path while computing and applying parameter gradients only for the selected active parameters.  Adjoint propagation through an inactive parameter does not imply that the parameter's own gradient is computed or applied.}
+    \label{fig:closure_diagram}
+\end{figure}
+
+CAT computes exact gradients on the active set $A^t$ and estimates the inactive/unobserved set $S^t=D\setminus A^t$ from $g_{A^t}$.
+
+The estimator does not require current-step exact gradients on $S^t$.
+
+For a linear layer, the backward pass contains both parameter-gradient work and activation-adjoint propagation,
+\[
+    \nabla_W L = x^\top \nabla_y L
+    \quad\text{and}\quad
+    \nabla_x L = \nabla_y L W^\top.
+\]
+Let $a_\ell^t$ be the fraction of parameter-gradient work retained in layer $\ell$.
+
+Let $p_\ell^t$ be the fraction of activation-adjoint propagation retained by the closed active set.
+
+Then the CAT backward cost in layer $\ell$ is approximately
+\[
+    C_{B,\mathrm{CAT}}^\ell
+    \approx
+    a_\ell^t C_{\mathrm{param}}^\ell
+    +
+    p_\ell^t C_{\mathrm{act}}^\ell
+    +
+    C_{\mathrm{CAT,overhead}}^\ell.
+\]
+The full backward cost is
+\[
+    C_B^\ell=C_{\mathrm{param}}^\ell+C_{\mathrm{act}}^\ell.
+\]
+For standard dense linear and convolutional layers, $C_{\mathrm{param}}^\ell\approx C_{\mathrm{act}}^\ell$.
+
+For a dense linear layer with batch size $B$, input width $m$, and output width $n$, this corresponds to $C_F^\ell\approx 2Bmn$ and $C_B^\ell\approx 4Bmn$.
+
+Thus the backward-FLOP ratio is approximately
+\[
+    \frac{C_{B,\mathrm{CAT}}^\ell}{C_B^\ell}
+    \approx
+    \frac{a_\ell^t+p_\ell^t}{2}
+    +
+    \frac{C_{\mathrm{CAT,overhead}}^\ell}{C_B^\ell}.
+\]
+This separates exact parameter-gradient sparsity from the adjoint propagation needed to reach earlier active gradients.
+
+If $p_\ell^t=1$, the adjoint path remains dense, and CAT saves only the omitted parameter-gradient work.
+
+For example, with $a_\ell^t=0.1$ and $p_\ell^t=1$, the backward ratio is about $0.55$ before overhead.
+
+If structure makes $p_\ell^t\approx a_\ell^t$, then both terms shrink together.
+
+For example, with $a_\ell^t=p_\ell^t=0.1$, the backward ratio is about $0.1$ before overhead.
+
+For full step accounting under backward sparsity, the forward pass is still counted.
+
+Since $C_B^\ell\approx 2C_F^\ell$, the full layer ratio is approximately
+\[
+    \frac{C_{\mathrm{CAT}}^\ell}{C_{\mathrm{full}}^\ell}
+    \approx
+    \frac{1+a_\ell^t+p_\ell^t}{3}
+    +
+    \frac{C_{\mathrm{CAT,overhead}}^\ell}{C_{\mathrm{full}}^\ell}.
+\]
+Thus $a_\ell^t=0.1,p_\ell^t=1$ gives about $70\%$ of the full layer cost, while $a_\ell^t=p_\ell^t=0.1$ gives about $40\%$.
+
+A stronger forward-sparse implementation executes a closed active forward graph.
+
+Let $q_\ell^t$ be the fraction of forward graph executed in layer $\ell$.
+
+Then
+\[
+    C_{\mathrm{CAT}}^\ell
+    \approx
+    q_\ell^t C_F^\ell
+    +
+    a_\ell^t C_{\mathrm{param}}^\ell
+    +
+    p_\ell^t C_{\mathrm{act}}^\ell
+    +
+    C_{\mathrm{CAT,overhead}}^\ell.
+\]
+Backward sparsity corresponds to $q_\ell^t=1$.
+
+Forward sparsity corresponds to $q_\ell^t<1$ and requires graph-execution closure.
+
+CAT therefore scales like $|A^t|/d$ only when the selector and implementation make $a_\ell^t$, $p_\ell^t$, and possibly $q_\ell^t$ scale with the active fraction.
+
+\subsubsection{Mixture of Experts}
+
+MoE layers are a natural CAT target because experts are graph-aligned blocks.
+
+Sparse MoE systems already reduce compute by routing each token to a small number of experts, for example top-$1$ Switch routing or top-$2$ GShard routing \cite{lepikhin2020gshardscalinggiantmodels}.
+
+CAT is complementary to this routing.
+
+It sparsifies exact expert-gradient computation and update traffic after the routed computation has defined the relevant expert blocks.
+
+Suppose there are $K=16$ expert blocks and CAT computes exact gradients for $M=4$ of them.
+
+If those selected experts capture $70\%$ of expert-gradient energy and expert layers account for $80\%$ of total gradient energy, define the illustrative active-energy fraction
+\[
+    \alpha_{\mathrm{MoE}}^t
+    :=0.7\times0.8
+    =0.56.
+\]
+This quantity describes only the true-gradient energy in the selected expert blocks; it is not the complete-update alignment $\gamma^t$. Any CAT contraction statement must additionally account for the direction and scale of the estimated inactive update. Exact expert-gradient work is applied to only $M/K=25\%$ of expert blocks in this example.
+
+For communication, let $d_e$ be the number of parameters in an expert, $f_e^t=|A_e^t|/d_e$ the active fraction inside that expert, $b$ the bytes per element, and $\zeta_e^t$ an amortised dependence-model payload fraction.
+
+The per-expert CAT update payload is approximately
+\[
+    M_{\mathrm{CAT},e}^t
+    \approx
+    b(f_e^t+\zeta_e^t)d_e.
+\]
+If $\zeta_e^t\ll f_e^t$ and $f_e^t=0.2$, the expert update payload is reduced by about $80\%$.
+
+The low-rank estimator also avoids dense covariance storage.
+
+A dense covariance for one expert costs $O(d_e^2)$ memory, while a diagonal-plus-rank-$r$ state stores $D_e\in\mathbb{R}^{d_e}$ and $U_e\in\mathbb{R}^{d_e\times r}$, giving $O(d_e(1+r))$ memory.
+
+If $r/d_e=1\%$, this is roughly a $100\times$ reduction relative to dense covariance storage.
+
+CAT does not remove MoE token-routing all-to-all communication.
+
+It primarily reduces exact gradient/update traffic and can improve overlap.
+
+Abrupt routing shifts can temporarily increase $\epsilon_{\mathrm{cond}}(A^t)$, so MoE-CAT should use warm-up, resets, or conservative estimator updates when routing changes quickly.
+
+\paragraph{CAT for dense router gradients}
+A 2025 MoE paper showed that standard top-k routers receive gradient information only from executed experts. Its DefaultMoE method inserts an exponential-moving-average expert output for unexecuted experts, thereby approximating a dense router gradient while retaining a sparse forward pass. The paper reports improved training and, in one reported configuration, reaching a specified perplexity about 9\% sooner than top-k.
+CAT gives a mathematically stronger version.
+Claim. Sparse routing alone does not create a CAT gain; route-conditioned gradient sufficiency does. Under an exact rank-r route-gradient law, CAT reconstructs the complete routed stochastic update from r exact backward anchors and exactly reproduces the dense routed-SGD trajectory. Under approximate recovery, a measurable relative-error condition gives an explicit time-to-quality break-even inequality. For MoE routers, CAT is the minimum-MSE completion of the dense straight-through router gradient and weakly dominates historical-mean and EMA default vectors at the same sparse expert execution pattern.
+
+Impact.
+
+It gives an upper-bound theorem and a no-free-lunch boundary.
+It separates speedup caused by routing from speedup caused by CAT.
+It supplies a direct competitor to DefaultMoE.
+It converts “LLMs are sparse routers” into measurable route sparsity, gradient $R^2$, effective rank, identifiability and closure conditions.
+It can prove identical dense-SGD trajectories at lower derivative-acquisition cost in the exact latent regime.
+It offers a realistic 1.5×, 3×, or potentially route-fraction-scaled systems frontier depending on which of parameter-gradient, adjoint and forward work can actually be removed.
+
+The most defensible initial paper would center on CAT-completed MoE router gradients, because existing results already show that dense router information from a sparse forward pass can improve language-model training. The broader claim that all modern language models are merely sparse routers should remain the motivating hypothesis, not the theorem.
+
+\subsubsection{Experimental FLOP Accounting}
+
+Sparse compute claims should specify the execution level used.
+
+\begin{itemize}
+    \item \textbf{Forward-sparse kernels:} the implementation executes a closed active forward graph, so $q_\ell^t<1$ and both forward and backward FLOPs may fall.
+    \item \textbf{Backward-sparse kernels:} the implementation runs the full forward pass but computes only the gradient-computation closure, so $q_\ell^t=1$ and $a_\ell^t,p_\ell^t$ determine the backward saving.
+    \item \textbf{Tensor or module selection:} PyTorch can often realise partial savings by disabling gradients on selected tensors or modules, but the saved FLOPs must be measured from the executed closure, not inferred from $|A^t|/d$.
+    \item \textbf{Mask-after-full-backward:} the full gradient is computed and then masked or sampled. This measures the statistical CAT update, communication, or shot-saving mechanism, but it gives no executed backward-FLOP saving.
+\end{itemize}
+
+All cumulative-FLOP plots should therefore use the corrected per-step cost
+\[
+    C_{\mathrm{CAT}}^t
+    =
+    \sum_\ell
+    \left(
+        q_\ell^t C_F^\ell
+        +
+        a_\ell^t C_{\mathrm{param}}^\ell
+        +
+        p_\ell^t C_{\mathrm{act}}^\ell
+    \right)
+    +
+    C_{\mathrm{CAT,overhead}}^t.
+\]
+
+\subsection{Minimise Communication}
+
+CAT can reduce communication when workers transmit exact gradients only on $A^t$ and reconstruct $S^t$ through a shared or periodically synchronised estimator.
+
+Let $f_t=|A^t|/d$, let $\zeta_t$ be the amortised dependence-model payload fraction, and let $b$ be bytes per element.
+
+The CAT payload per worker per step is approximately
+\[
+    M_{\mathrm{CAT}}^t
+    \approx
+    b(f_t+\zeta_t)d.
+\]
+For comparison, standard data-parallel gradient synchronisation is approximately $2bd$ bytes per worker per step, and ZeRO-3-style partitioning is often accounted as approximately $3bd$ bytes per worker per step.
+
+For BF16, $b=2$.
+
+With $d=10^9$, $f_t=0.05$, and $\zeta_t=0.05$,
+\[
+    M_{\mathrm{CAT}}^t
+    \approx
+    2(0.1)(10^9)
+    =
+    0.2\text{ GB}.
+\]
+The corresponding payloads are about $4$ GB for DP or ZeRO-1/2 and about $6$ GB for ZeRO-3.
+
+This gives an approximate $20\times$ payload reduction relative to DP or ZeRO-1/2, and an approximate $30\times$ payload reduction relative to ZeRO-3.
+
+These are payload estimates, not end-to-end wall-clock guarantees.
+
+Network topology, collectives, routing traffic, estimator synchronisation, and overlap determine realised speed.
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+\textbf{Method} & \textbf{Memory} & \textbf{Compute} & \textbf{Payload / worker / step} \\
+\midrule
+DP & Full replica & Full fwd/bwd & $\approx 2bd$ \\
+ZeRO-1/2 & Sharded states/grads & Full fwd/bwd & $\approx 2bd$ \\
+ZeRO-3 & Sharded states/grads/params & Full fwd/bwd & $\approx 3bd$ \\
+CAT & ZeRO-compatible & Closure-dependent & $\approx b(f_t+\zeta_t)d$ \\
+\bottomrule
+\end{tabular}
+\caption{Communication accounting. CAT reduces transmitted update payloads; compute savings require closure-aware sparse execution.}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \statusschematic\par\medskip
+    \resizebox{0.98\linewidth}{!}{\input{figures/JMLR_diagram/fig2_pride_timeline_body_safe}}
+    \caption{\textbf{Schematic---not empirical.} Time-ordered communication in PRIDE.  The direct payload-frequency reduction comes from the synchronisation schedule; CAT-specific effects arise only through completed local updates and any estimator state that is transmitted at synchronisation.}
+    \label{fig:pride_scematic}
+\end{figure}
+
+
+\subsection{Minimise Quantum Shots}
+\label{subsec:quantum_cat_completion}
+
+In variational quantum circuits, the bottleneck is often circuit evaluations rather than classical FLOPs.  Standard two-shift parameter-gradient rules evaluate two shifted circuits per scalar parameter \cite{Wierichs2022generalparameter}; finite-shot measurements make the observed active gradient stochastic rather than noise-free.
+
+\statusspecification
+For parameter $j$, let $Y_{j,r}^{t,+},Y_{j,r}^{t,-}\in[-1,1]$ denote independent measurement outcomes from the two shifted circuits, with $r=1,\ldots,n_{\mathrm{shots}}$.  Write
+\[
+    \overline Y_j^{t,\pm}
+    :=
+    \frac1{n_{\mathrm{shots}}}
+    \sum_{r=1}^{n_{\mathrm{shots}}}Y_{j,r}^{t,\pm},
+\]
+and let $c_j$ be the coefficient supplied by the applicable parameter-shift rule.  The shot-based stochastic-gradient coordinate is
+\begin{equation}
+\label{eq:quantum_shot_gradient}
+    G_{j,\mathrm{shot}}^t
+    :=
+    c_j\bigl(\overline Y_j^{t,+}-\overline Y_j^{t,-}\bigr).
+\end{equation}
+Its conditional mean is the corresponding parameter-shift gradient, and
+\begin{equation}
+\label{eq:quantum_shot_variance_bound}
+    \operatorname{Var}\!\left(
+        G_{j,\mathrm{shot}}^t
+        \middle|
+        F_{\mathrm{obs}}^{t-1}
+    \right)
+    \le
+    \frac{2c_j^2}{n_{\mathrm{shots}}}.
+\end{equation}
+This is proved in Appendix~\ref{proof:quantum_shot_variance}.
+
+A genuine quantum CAT step selects a previsible active block $A^t$, acquires only $G_{A^t,\mathrm{shot}}^t$, and completes the inactive shot-gradient coordinates with
+\begin{equation}
+\label{eq:quantum_cat_completion}
+    \widehat G_{S^t,\mathrm{shot}}^t
+    :=
+    \mathbb E_{\widehat P_t}\!\left[
+        G_{S^t,\mathrm{shot}}^t
+        \middle|
+        F_{\mathrm{obs}}^{t-1},
+        G_{A^t,\mathrm{shot}}^t
+    \right].
+\end{equation}
+The optimiser uses
+\[
+    \widetilde G_{D,\mathrm{QCAT}}^t
+    =
+    \mathcal I_{A^t,S^t}
+    \left(
+        G_{A^t,\mathrm{shot}}^t,
+        \widehat G_{S^t,\mathrm{shot}}^t
+    \right).
+\]
+The fitted model is trained only from exactly acquired shot-based coordinates; completed inactive coordinates are never fed back as circuit observations.  Exact conditional-mean completion is covered by the matched-SGD Rao--Blackwell theorem, while a fitted quantum estimator is covered by the stochastic bias--variance theorems with shot noise included in $V_{\mathrm{CAT}}^t$.
+
+For a dense warm-up of $T_0$ steps followed by two-shift active acquisition, the cumulative quantum-shot count through $T$ steps is
+\begin{equation}
+\label{eq:quantum_cumulative_shots}
+    N_{\mathrm{QCAT}}(T)
+    =
+    2n_{\mathrm{shots}}
+    \left(
+        dT_0+
+        \sum_{t=T_0}^{T-1}|A^t|
+    \right),
+\end{equation}
+compared with $N_{\mathrm{full}}(T)=2dn_{\mathrm{shots}}T$.  For a constant post-warm-up fraction $f$, the cumulative saving is
+\[
+    1-\frac{N_{\mathrm{QCAT}}(T)}{N_{\mathrm{full}}(T)}
+    =
+    \frac{T-T_0}{T}(1-f).
+\]
+Thus the post-warm-up per-step saving is $1-f$, while the run-level saving correctly includes dense warm-up.  For $d=252$, $n_{\mathrm{shots}}=1000$, and $f=0.05$, a post-warm-up full step uses $504{,}000$ shots and the active acquisition uses $25{,}200$ shots, a $95\%$ acquisition reduction before classical estimator overhead.
+
+The resource ledger must additionally report classical fitting/evaluation time, conditional-sampling cost when used, circuit latency, batching, device-interface overhead, and any diagnostic dense-refresh shots.  Quantum CAT is beneficial only when that complete overhead is smaller than the avoided circuit-acquisition cost at matched quality.
+
+\paragraph{Lie-algebraic quantum CAT}
+Recent work uses dynamical Lie algebras to characterize trainability, barren plateaus and gradient statistics in parameterized quantum circuits. Separate work also identifies a trade-off between gradient-measurement efficiency and the dimension of the circuit’s dynamical Lie algebra.
+Thus q exact parameter-gradient measurements can determine all d parameter gradients.This could turn Lie-algebraic trainability structure into a direct gradient-acquisition theorem. It is one of the few routes to a legitimate dramatic resource separation, but it requires a carefully chosen circuit family.
+
+\subsection{Adaptive Optimisers}
+
+CAT can also be used inside adaptive optimisers.
+
+For inactive coordinates, TIGER replaces Adam's raw squared-gradient statistic with a fitted conditional second moment.  At each operational use, $\widehat g_i^t$ and $\widehat\Sigma_{S^t\mid A^t}^t$ are supplied by the currently fitted CAT estimator.  The identity below is exact for the target conditional mean and variance; its plug-in use assumes that both fitted components are sufficiently calibrated.
+
+For $i\in S^t$,
+\[
+    \mathbb{E}\left[(G_i^t)^2\mid G_{A^t}^t=g_{A^t}^t\right]
+    =
+    (\hat g_i^t)^2
+    +
+    \operatorname{Var}(G_i^t\mid G_{A^t}^t=g_{A^t}^t).
+\]
+Therefore,
+\[
+    \mathbb{E}\left[G_{S^t}^{t,\odot 2}\mid g_{A^t}^t\right]
+    =
+    \hat g_{S^t}^{t,\odot 2}
+    +
+    \operatorname{diag}\left(\widehat\Sigma_{S^t\mid A^t}^t\right).
+\]
+On the active set, TIGER uses the exact squared gradient.
+
+The Adam-style second moment becomes
+\[
+    v^{t+1}
+    =
+    \beta_2 v^t
+    +
+    (1-\beta_2)
+    \mathcal I_{A^t,S^t}
+    \left(
+        g_{A^t}^{t,\odot 2},
+        \hat g_{S^t}^{t,\odot 2}
+        +
+        \operatorname{diag}(\widehat\Sigma_{S^t\mid A^t}^t)
+    \right).
+\]
+This is the law of total second moment applied coordinatewise.
+
+The active coordinates remain exact, while the inactive coordinates receive both the conditional mean-square and the conditional uncertainty.
+
+\statusproved
+\begin{proposition}[TIGER denominator perturbation]
+\label{prop:tiger_denominator_perturbation}
+For one coordinate, define the stabilised adaptive direction
+\[
+    U(m,v)
+    :=
+    \frac{m}{\sqrt v+\epsilon_{\mathrm{opt}}},
+    \qquad
+    v\ge0,
+    \quad
+    \epsilon_{\mathrm{opt}}>0.
+\]
+If $|\widehat m-m|\le\delta_m$ and $|\widehat v-v|\le\delta_v$, with $\widehat v\ge0$, then
+\begin{equation}
+\label{eq:tiger_denominator_general_bound}
+    |U(\widehat m,\widehat v)-U(m,v)|
+    \le
+    \frac{\delta_m}{\epsilon_{\mathrm{opt}}}
+    +
+    \frac{|m|\sqrt{\delta_v}}{\epsilon_{\mathrm{opt}}^2}.
+\end{equation}
+If additionally $v,\widehat v\ge v_{\min}>0$, then the sharper bound
+\begin{equation}
+\label{eq:tiger_denominator_positive_bound}
+    |U(\widehat m,\widehat v)-U(m,v)|
+    \le
+    \frac{\delta_m}{\epsilon_{\mathrm{opt}}}
+    +
+    \frac{|m|\delta_v}{2\sqrt{v_{\min}}\,\epsilon_{\mathrm{opt}}^2}
+\end{equation}
+holds.  Thus denominator error is controlled only after both conditional moments are calibrated and the stabiliser/variance floor is recorded.  In implementation, negative fitted variances are projected to zero, $v_{\min}$ may be enforced by clipping, and calibration error is reported separately from the exact conditional-second-moment identity.
+Proven in Appendix~\ref{proof:tiger_denominator_perturbation}.
+\end{proposition}

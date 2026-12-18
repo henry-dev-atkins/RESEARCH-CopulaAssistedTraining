@@ -1,0 +1,7453 @@
+\section{Proofs}
+
+\subsection{SGD Variance Ball Radius}
+\begin{proof}[Proof of Theorem \ref{theorem:sgd_variance_ball}]
+\label{proof:sgd_variance_ball}
+Assume Assumptions~\ref{assump:smoothness}, \ref{assump:control_step_size}, and \ref{assump:heavy_tailed}, and assume additionally that $\mathcal L$ is $\mu$-strongly convex.
+By Assumption \ref{assump:smoothness}, the loss $\mathcal{L}$ is $L$-smooth, so for any $\theta$ and any update vector $v$,
+\[
+    \mathcal{L}(\theta+v)
+    \le
+    \mathcal{L}(\theta)
+    +
+    \langle\nabla \mathcal{L}(\theta),v\rangle
+    +
+    \frac{L}{2} \|v\|_2^2.
+\]
+At iteration $t$, the SGD update is
+\[
+    \theta_{t+1}
+    =
+    \theta^t - \eta G^t.
+\]
+Substituting $v=-\eta G^t$ into the smoothness inequality with $\theta=\theta^t$ gives
+\[
+    \mathcal{L}(\theta_{t+1})
+    =
+    \mathcal{L}(\theta^t - \eta G^t)
+    \le
+    \mathcal{L}(\theta^t)
+    -
+    \eta\langle\nabla \mathcal{L}(\theta^t),G^t\rangle
+    +
+    \frac{L\eta^2}{2} \|G^t\|_2^2.
+\]
+Write $G^t=\nabla_D\mathcal L(\theta^t)+Z^t$ where $\nabla_D\mathcal L(\theta^t)=\mathbb{E}[G^t\mid F_D^{t-1}]=\nabla \mathcal{L}(\theta^t)$ and $Z^t$ is the martingale difference from Assumption \ref{assump:heavy_tailed}.
+Then
+\[
+    \langle\nabla \mathcal{L}(\theta^t),G^t\rangle
+    =
+    \langle\nabla \mathcal{L}(\theta^t),\nabla_D\mathcal L(\theta^t)+Z^t\rangle
+    =
+     \|\nabla \mathcal{L}(\theta^t)\|_2^2
+    +
+    \langle\nabla \mathcal{L}(\theta^t),Z^t\rangle.
+\]
+Similarly,
+\[
+     \|G^t\|_2^2
+    =
+     \|\nabla_D\mathcal L(\theta^t)+Z^t\|_2^2
+    =
+     \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    +
+    2\langle \nabla_D\mathcal L(\theta^t),Z^t\rangle
+    +
+     \|Z^t\|_2^2
+    =
+     \|\nabla \mathcal{L}(\theta^t)\|_2^2
+    +
+    2\langle\nabla \mathcal{L}(\theta^t),Z^t\rangle
+    +
+     \|Z^t\|_2^2.
+\]
+Taking conditional expectation given filtration $F_D^{t-1}$ and using $\mathbb{E}[Z^t\mid F_D^{t-1}]=0$ from Assumption \ref{assump:heavy_tailed} gives
+\[
+    \mathbb{E}\big[\langle\nabla \mathcal{L}(\theta^t),G^t\rangle \mid F_D^{t-1}\big]
+    =
+     \|\nabla \mathcal{L}(\theta^t)\|_2^2,
+\]
+and
+\[
+    \mathbb{E}\big[ \|G^t\|_2^2 \mid F_D^{t-1}\big]
+    =
+     \|\nabla \mathcal{L}(\theta^t)\|_2^2
+    +
+    \mathbb{E}\big[ \|Z^t\|_2^2\mid F_D^{t-1}\big].
+\]
+Using these identities inside the smoothness bound yields
+\[
+    \mathbb{E}\big[\mathcal{L}(\theta_{t+1}) \mid F_D^{t-1}\big]
+    \le
+    \mathcal{L}(\theta^t)
+    -
+    \eta \|\nabla \mathcal{L}(\theta^t)\|_2^2
+    +
+    \frac{L\eta^2}{2}
+    \Big(
+         \|\nabla \mathcal{L}(\theta^t)\|_2^2
+        +
+        \mathbb{E}\big[ \|Z^t\|_2^2\mid F_D^{t-1}\big]
+    \Big).
+\]
+Collect the gradient-squared terms to obtain
+\[
+    \mathbb{E}\big[\mathcal{L}(\theta_{t+1}) \mid F_D^{t-1}\big]
+    \le
+    \mathcal{L}(\theta^t)
+    -
+    \eta\Big(1-\frac{L\eta}{2}\Big) \|\nabla \mathcal{L}(\theta^t)\|_2^2
+    +
+    \frac{L\eta^2}{2}\mathbb{E}\big[ \|Z^t\|_2^2\mid F_D^{t-1}\big].
+\]
+By Assumption \ref{assump:control_step_size}, the constant step size satisfies $0<\eta\le 1/L$, hence $1-\tfrac{L\eta}{2}\ge\tfrac{1}{2}$.
+Therefore
+\[
+    \mathbb{E}\big[\mathcal{L}(\theta_{t+1}) \mid F_D^{t-1}\big]
+    \le
+    \mathcal{L}(\theta^t)
+    -
+    \frac{\eta}{2} \|\nabla \mathcal{L}(\theta^t)\|_2^2
+    +
+    \frac{L\eta^2}{2}\mathbb{E}\big[ \|Z^t\|_2^2\mid F_D^{t-1}\big].
+\]
+Invoking the PL inequality from Assumption \ref{assump:smoothness} gives
+\[
+     \|\nabla \mathcal{L}(\theta^t)\|_2^2
+    \ge
+    2\mu\big(\mathcal{L}(\theta^t)-\mathcal{L}_\star\big).
+\]
+Substituting this lower bound into the previous inequality yields
+\[
+    \mathbb{E}\big[\mathcal{L}(\theta_{t+1}) \mid F_D^{t-1}\big]
+    \le
+    \mathcal{L}(\theta^t)
+    -
+    \eta\mu\big(\mathcal{L}(\theta^t)-\mathcal{L}_\star\big)
+    +
+    \frac{L\eta^2}{2}\mathbb{E}\big[ \|Z^t\|_2^2\mid F_D^{t-1}\big].
+\]
+Rewriting this in terms of the loss suboptimality $\mathcal{L}(\theta^t)-\mathcal{L}_\star$ gives
+\[
+    \mathbb{E}\big[\mathcal{L}(\theta_{t+1})-\mathcal{L}_\star \mid F_D^{t-1}\big]
+    \le
+    \big(1-\mu\eta\big)\big(\mathcal{L}(\theta^t)-\mathcal{L}_\star\big)
+    +
+    \frac{L\eta^2}{2}\mathbb{E}\big[ \|Z^t\|_2^2\mid F_D^{t-1}\big].
+\]
+Taking full expectations on both sides and using the definition $\delta^t=\mathbb{E}[\mathcal{L}(\theta^t)-\mathcal{L}_\star]$ gives
+\[
+    \delta_{t+1}
+    \le
+    \big(1-\mu\eta\big)\delta^t
+    +
+    \frac{L\eta^2}{2}\mathbb{E}\big[ \|Z^t\|_2^2\big].
+\]
+By Assumption \ref{assump:heavy_tailed}, there is a finite $\sigma^2$ such that $\mathbb{E}\big[ \|Z^t\|_2^2\big]\le\sigma^2$ for all $t$, hence
+\[
+    \delta_{t+1}
+    \le
+    \big(1-\mu\eta\big)\delta^t
+    +
+    \frac{L\eta^2\sigma^2}{2}.
+\]
+Define $\rho:=1-\mu\eta$, so $0\le\rho<1$.
+The recursion becomes
+\[
+    \delta_{t+1}
+    \le
+    \rho\delta^t
+    +
+    c,
+\]
+where $c:=\frac{L\eta^2\sigma^2}{2}$.
+Unrolling this recursion gives
+\[
+    \delta^t
+    \le
+    \rho^t\delta_0
+    +
+    c\sum_{k=0}^{t-1}\rho^k
+    =
+    \rho^t\delta_0
+    +
+    c\frac{1-\rho^t}{1-\rho}
+    =
+    \rho^t\delta_0
+    +
+    \frac{L\eta^2\sigma^2}{2\mu\eta}\big(1-\rho^t\big)
+    =
+    \rho^t\delta_0
+    +
+    \frac{L\eta\sigma^2}{2\mu}\big(1-\rho^t\big).
+\]
+Since $0\le\rho<1$, we have $\rho^t\to 0$ as $t\to\infty$, so
+\[
+    \limsup_{t\to\infty}\delta^t
+    \le
+    \frac{L\eta\sigma^2}{2\mu}.
+\]
+This shows that the expected loss suboptimality converges to an $O(\eta\sigma^2)$ neighbourhood.
+A geometric parameter radius is stated only after the strong-convexity implication below.
+To convert this loss suboptimality bound into a bound on the mean-square distance to $\theta^\star$,
+use $\mu$-strong convexity of $\mathcal{L}$, which implies for all $\theta$ that
+\[
+    \mathcal{L}(\theta)-\mathcal{L}_\star
+    \ge
+    \frac{\mu}{2}\|\theta-\theta^\star\|_2^2.
+\]
+Rearranging gives the deterministic implication
+\[
+    \|\theta-\theta^\star\|_2^2
+    \le
+    \frac{2}{\mu}\big(\mathcal{L}(\theta)-\mathcal{L}_\star\big).
+\]
+Applying this with $\theta=\theta^t$ and taking expectations yields
+\[
+    \mathbb{E}\big[\|\theta^t-\theta^\star\|_2^2\big]
+    \le
+    \frac{2}{\mu} \mathbb{E}\big[\mathcal{L}(\theta^t)-\mathcal{L}_\star\big]
+    =
+    \frac{2}{\mu} \delta^t.
+\]
+Taking $\limsup_{t\to\infty}$ on both sides and using the previous bound $\limsup_{t\to\infty}\delta^t \le \frac{L\eta\sigma^2}{2\mu}$ gives
+\[
+    \limsup_{t\to\infty}\mathbb{E}\big[\|\theta^t-\theta^\star\|_2^2\big]
+    \le
+    \frac{2}{\mu}\cdot \frac{L\eta\sigma^2}{2\mu}
+    =
+    \frac{L\eta\sigma^2}{\mu^2}.
+\]
+Using the step size restriction $\eta\le \frac{1}{L}$ (Assumption \ref{assump:control_step_size}) implies $L\eta\le 1$,
+so
+\[
+    \limsup_{t\to\infty}\mathbb{E}\big[\|\theta^t-\theta^\star\|_2^2\big]
+    \le
+    \frac{\eta\sigma^2}{\mu^2}.
+\]
+This yields an asymptotic root-mean-square radius of order $\sqrt{L\eta}\,\sigma/\mu$.
+Moreover, since $\mathbb{E}[Z^t\mid F_D^{t-1}]=0$, we have
+\[
+    \mathbb{E}\big[\|Z^t\|_2^2\mid F_D^{t-1}\big]
+    =
+    \operatorname{tr}\Big(\mathbb{E}\big[Z^t {Z^t}{^\top} \mid F_D^{t-1}\big]\Big)
+    =
+    \operatorname{tr}\Big(\operatorname{Var}(G^t\mid F_D^{t-1})\Big),
+\]
+so the uniform bound $\mathbb{E}[\|Z^t\|_2^2\mid F_D^{t-1}]\le \sigma^2$ is equivalently
+$\operatorname{tr}(\operatorname{Var}(G^t\mid F_D^{t-1}))\le \sigma^2$.
+\end{proof}
+
+
+\subsection{Covariance Convergence}
+
+\subsubsection{Convergence to Empirical}
+\begin{proof}[Proof of Proposition~\ref{theorem:covariance_convergence_to_empirical}]
+\label{proof:covariance_convergence_to_empirical}
+For $t\ge2$,
+\[
+    \widehat\Sigma^t-\widehat\Sigma^{t-1}
+    =
+    \frac1t\left(u^t{u^t}^{\top}-\widehat\Sigma^{t-1}\right).
+\]
+Using the Frobenius norm, $\|u^t{u^t}^{\top}\|_F=\|u^t\|_2^2$, and therefore
+\[
+\begin{split}
+    \mathbb E\|\widehat\Sigma^t-\widehat\Sigma^{t-1}\|_F
+    &\le
+    \frac1t\left(
+        \mathbb E\|u^t\|_2^2
+        +
+        \mathbb E\|\widehat\Sigma^{t-1}\|_F
+    \right)\\
+    &\le
+    \frac2t\sup_{i\ge1}\mathbb E\|u^i\|_2^2.
+\end{split}
+\]
+Markov's inequality gives $\|\widehat\Sigma^t-\widehat\Sigma^{t-1}\|_F=O_{\mathbb P}(t^{-1})$ for each fixed $t$.
+
+For the fixed-time high-probability extension, set $p:=1+\kappa/2>1$.
+The additional moment assumption gives
+\[
+    \sup_i\mathbb E\|u^i{u^i}^{\top}\|_F^p
+    =
+    \sup_i\mathbb E\|u^i\|_2^{2p}
+    <\infty.
+\]
+Convexity of $M\mapsto\|M\|_F^p$ also yields $\sup_t\mathbb E\|\widehat\Sigma^t\|_F^p<\infty$.
+Hence, for a finite $C_p$ independent of the fixed time index,
+\[
+    \mathbb E\!\left[
+        t^p\|\widehat\Sigma^t-\widehat\Sigma^{t-1}\|_F^p
+    \right]
+    \le C_p.
+\]
+For any $\delta\in(0,1)$, choose $C_\delta=(C_p/\delta)^{1/p}$.
+Markov's inequality then gives, for each fixed $t\ge2$,
+\[
+    \Pr\!\left(
+        \|\widehat\Sigma^t-\widehat\Sigma^{t-1}\|_F
+        \le
+        \frac{C_\delta}{t}
+    \right)
+    \ge1-\delta.
+\]
+The constant is independent of the fixed time index, so the marginal failure probability is bounded uniformly in $t$; this does not assert one event holding simultaneously for all $t$.
+\end{proof}
+
+
+\subsubsection{Convergence to True}
+\begin{proof}[Proof of Proposition~\ref{theorem:covariance_convergence_to_true}]
+\label{proof:covariance_convergence_to_true}
+Assume Assumptions \ref{assump:bound_grad_moments} and \ref{assump:heavy_tailed} with $X_t \equiv Z^t$.
+Let $(X_t)_{t\ge1}$, $(\Sigma^t)_{t\ge1}$, $\Sigma$, and $\widehat\Sigma^t$ be as the Theorem defined.
+We decompose
+\[
+  \widehat\Sigma^t - \Sigma
+  = \frac1t \sum_{i=1}^t \Bigl(X_i X_i^\top
+      - \mathbb{E}[X_i X_i^\top \mid F_D^{i-1}]\Bigr)
+    + \frac1t \sum_{i=1}^t \bigl(\Sigma^i - \Sigma\bigr)
+   =  M_t + D_t.
+\]
+By definition of $R^t$ we have $\|D_t\|_F\le R^t$, so it remains to control $M_t$.
+Fix indices $(a,b)$ and define the scalar martingale differences
+\[
+  Y_i^{ab}
+  := X_{i,a} X_{i,b}
+     - \mathbb{E}[X_{i,a} X_{i,b} \mid F_D^{i-1}],
+  \qquad i\ge1.
+\]
+Then $\mathbb{E}[Y_i^{ab}\mid F_D^{i-1}]=0$ and
+\[
+  (M_t)_{ab}
+  = \frac1t \sum_{i=1}^t Y_i^{ab}.
+\]
+Set $p := \min\{2,1+\kappa/2\}$.
+Our assumption $\sup_t \mathbb{E}\|X_t\|_2^{2+\kappa}<\infty$ implies
+\[
+  \sup_i \mathbb{E}|Y_i^{ab}|^p < \infty,
+\]
+since $|X_{i,a}X_{i,b}|\le\|X_i\|_2^2$ and $p\le 1+\kappa/2$.
+A martingale version of the von Bahr–Esseen inequality (or Burkholder’s inequality for $p\in(1,2]$) then yields
+constants $C_p,C_p'<\infty$ such that
+\[
+  \mathbb{E}\bigl|\sum_{i=1}^t Y_i^{ab}\Bigr|^p
+   \le  C_p \sum_{i=1}^t \mathbb{E}|Y_i^{ab}|^p
+   \le  C_p' t,
+\]
+for all $t\ge1$.
+Consequently,
+\[
+  \mathbb{E}\bigl|(M_t)_{ab}\bigr|^p
+  = \mathbb{E}\bigl|\frac1t \sum_{i=1}^t Y_i^{ab}\Bigr|^p
+   \le  C_p' t^{1-p}.
+\]
+For the Frobenius norm we use
+$\|A\|_F^p\le d^p\max_{a,b}|A_{ab}|^p$ to obtain
+\[
+  \mathbb{E}\|M_t\|_F^p
+   \le  d^p \max_{a,b} \mathbb{E}|(M_t)_{ab}|^p
+   \le  C t^{1-p}.
+\]
+Let $a^t := t^{-(p-1)/p}$.
+Then
+\[
+  \mathbb{E}\left\|\frac{M_t}{a^t}\right\|_F^p
+  = {a^t}^{-p} \mathbb{E}\|M_t\|_F^p
+   \le  C  t^{p-1} t^{1-p}
+  = C,
+\]
+uniformly in $t$.
+By Markov’s inequality this implies that the sequence $(M_t/a^t)_{t\ge1}$ is tight, i.e.
+\[
+   \|M_t\|_F = O_p(a^t)
+  = O_p\bigl(t^{-(p-1)/p}\bigr).
+\]
+Combining with the deterministic bound on $D_t$ gives
+\[
+   \|\widehat\Sigma^t-\Sigma\|_F
+   \le   \|M_t\|_F +  \|D_t\|_F
+  = O_p\bigl(t^{-(p-1)/p}\bigr) + R^t.
+\]
+Since $\|M\|_{\mathrm{op}}\le\|M\|_F$ for every matrix $M$, the same bound holds in the spectral/operator norm.
+Finally, note that
+\[
+  \frac{p-1}{p}
+  = \min\Bigl\{\frac12,\frac{\kappa}{2+\kappa}\Bigr\},
+\]
+so we obtain the rate stated in the theorem.
+In particular, if $\sup_t\mathbb{E}\|X_t\|_2^4<\infty$ (i.e.$\kappa=2$), then $p=2$ and
+$\|\widehat\Sigma^t-\Sigma\|_F= O_p(t^{-1/2}) + R^t$.
+\end{proof}
+
+\subsection{Stochastic Optimisation}
+
+
+\subsubsection{Conditional Smoothness}
+\begin{proof}[Proof of Proposition~\ref{prop:conditional_smoothness}]
+\label{proof:conditional_smoothness}
+Assumptions used: Assumptions~\ref{assump:smoothness} and~\ref{assump:filter}.
+Assumption~\ref{assump:smoothness} gives
+\begin{equation}
+    \mathcal L(\theta^{t+1})
+    \le
+    \mathcal L(\theta^t)
+    +
+    \left\langle
+        \nabla_D\mathcal L(\theta^t),
+        \theta^{t+1}-\theta^t
+    \right\rangle
+    +
+    \frac{L}{2}
+    \|\theta^{t+1}-\theta^t\|_2^2.
+\end{equation}
+Substitute $\theta^{t+1}-\theta^t=-\eta_tH^t$.
+This gives
+\begin{equation}
+    \mathcal L(\theta^{t+1})
+    \le
+    \mathcal L(\theta^t)
+    -
+    \eta_t
+    \left\langle
+        \nabla_D\mathcal L(\theta^t),
+        H^t
+    \right\rangle
+    +
+    \frac{L\eta_t^2}{2}
+    \|H^t\|_2^2.
+\end{equation}
+Under Assumption~\ref{assump:filter}, $\theta^t$ is $F_{\mathrm{obs}}^{t-1}$-measurable.
+Therefore $\nabla_D\mathcal L(\theta^t)$ is also $F_{\mathrm{obs}}^{t-1}$-measurable.
+Taking conditional expectation yields
+\begin{equation}
+    \mathbb E\!\left[
+        \mathcal L(\theta^{t+1})
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \le
+    \mathcal L(\theta^t)
+    -
+    \eta_t
+    \left\langle
+        \nabla_D\mathcal L(\theta^t),
+        \mathbb E[H^t\mid F_{\mathrm{obs}}^{t-1}]
+    \right\rangle
+    +
+    \frac{L\eta_t^2}{2}
+    \mathbb E\!\left[
+        \|H^t\|_2^2
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right].
+\end{equation}
+This is Equation~\ref{eq:conditional_smoothness}.
+\end{proof}
+
+\subsubsection{CAT One-step Bound}
+\begin{proof}[Proof of Theorem~\ref{theorem:stochastic_cat_one_step}]
+\label{proof:stochastic_cat_one_step}
+Assumptions used: Assumptions~\ref{assump:smoothness}, \ref{assump:control_step_size}, and \ref{assump:filter}.
+Apply Proposition~\ref{prop:conditional_smoothness} with $H^t=\widetilde G_D^t$.
+Then
+\begin{equation}
+    \mathbb E[H^t\mid F_{\mathrm{obs}}^{t-1}]
+    =
+    \mathbb E[\widetilde G_D^t\mid F_{\mathrm{obs}}^{t-1}]
+    =
+    \overline g_{\mathrm{CAT},D}^t.
+\end{equation}
+The second-moment term becomes
+\begin{equation}
+    \mathbb E[\|H^t\|_2^2\mid F_{\mathrm{obs}}^{t-1}]
+    =
+    \mathbb E[\|\widetilde G_D^t\|_2^2\mid F_{\mathrm{obs}}^{t-1}].
+\end{equation}
+Substitution into Equation~\ref{eq:conditional_smoothness} proves Equation~\ref{eq:cat_master_equation}.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:cat_one_step_bias_variance}]
+\label{proof:cat_one_step_bias_variance}
+Assumptions used: the assumptions of Theorem~\ref{theorem:stochastic_cat_one_step}.
+Equation~\ref{eq:cat_conditional_bias_variance} gives
+\begin{equation}
+    \overline g_{\mathrm{CAT},D}^t
+    =
+    \nabla_D\mathcal L(\theta^t)+b_{\mathrm{CAT}}^t.
+\end{equation}
+The second moment decomposes as
+\begin{equation}
+    \mathbb E[\|\widetilde G_D^t\|_2^2\mid F_{\mathrm{obs}}^{t-1}]
+    =
+    \|\overline g_{\mathrm{CAT},D}^t\|_2^2
+    +
+    V_{\mathrm{CAT}}^t.
+\end{equation}
+The squared mean expands to
+\begin{equation}
+\begin{split}
+    \|\overline g_{\mathrm{CAT},D}^t\|_2^2
+    ={}&
+    \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    +
+    2\left\langle
+        \nabla_D\mathcal L(\theta^t),
+        b_{\mathrm{CAT}}^t
+    \right\rangle
+    +
+    \|b_{\mathrm{CAT}}^t\|_2^2.
+\end{split}
+\end{equation}
+The mean-alignment term expands as
+\begin{equation}
+    \left\langle
+        \nabla_D\mathcal L(\theta^t),
+        \overline g_{\mathrm{CAT},D}^t
+    \right\rangle
+    =
+    \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    +
+    \left\langle
+        \nabla_D\mathcal L(\theta^t),
+        b_{\mathrm{CAT}}^t
+    \right\rangle.
+\end{equation}
+Substitute these identities into Equation~\ref{eq:cat_master_equation}.
+The coefficient of $\|\nabla_D\mathcal L(\theta^t)\|_2^2$ is $-\eta_t+L\eta_t^2/2$.
+The coefficient of $\langle\nabla_D\mathcal L(\theta^t),b_{\mathrm{CAT}}^t\rangle$ is $-\eta_t+L\eta_t^2$.
+Collecting terms proves Equation~\ref{eq:stochastic_cat_one_step_bias_variance}.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:stochastic_cat_expected_descent}]
+\label{proof:stochastic_cat_expected_descent}
+Assumptions used: the assumptions of Theorem~\ref{theorem:stochastic_cat_one_step} and condition~\ref{eq:cat_expected_descent_condition}.
+Subtract $\mathcal L(\theta^t)$ from both sides of Equation~\ref{eq:cat_master_equation}.
+This gives
+\begin{equation}
+    \mathbb E[\mathcal L(\theta^{t+1})\mid F_{\mathrm{obs}}^{t-1}]
+    -
+    \mathcal L(\theta^t)
+    \le
+    -\eta_t\left\langle\nabla_D\mathcal L(\theta^t),\overline g_{\mathrm{CAT},D}^t\right\rangle
+    +
+    \frac{L\eta_t^2}{2}
+    \mathbb E[\|\widetilde G_D^t\|_2^2\mid F_{\mathrm{obs}}^{t-1}].
+\end{equation}
+Condition~\ref{eq:cat_expected_descent_condition} makes the right-hand side strictly negative.
+This proves the stated conditional expected descent.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:unbiased_stochastic_cat_one_step}]
+\label{proof:unbiased_stochastic_cat_one_step}
+Assumptions used: the assumptions of Corollary~\ref{cor:cat_one_step_bias_variance} and $b_{\mathrm{CAT}}^t=0$.
+Set $b_{\mathrm{CAT}}^t=0$ in Equation~\ref{eq:stochastic_cat_one_step_bias_variance}.
+The bias inner product and squared-bias term vanish.
+This gives Equation~\ref{eq:unbiased_stochastic_cat_one_step}.
+Assumption~\ref{assump:control_step_size} gives $L\eta_t\le1$.
+Therefore $1-L\eta_t/2\ge1/2$.
+Hence the coefficient of $\|\nabla_D\mathcal L(\theta^t)\|_2^2$ is at least $\eta_t/2$.
+\end{proof}
+
+\subsubsection{Smooth Objective Stationarity}
+\begin{proof}[Proof of Theorem~\ref{theorem:stochastic_cat_global_smooth}]
+\label{proof:stochastic_cat_global_smooth}
+Under Assumption~\ref{assump:filter}, condition on $F_{\mathrm{obs}}^{t-1}$.
+Apply Equations~\ref{eq:stochastic_cat_alignment_condition} and~\ref{eq:stochastic_cat_second_moment_condition} to Equation~\ref{eq:cat_master_equation}.
+This gives
+\[
+\begin{split}
+    \mathbb E\!\left[
+        \mathcal L(\theta^{t+1})
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \le{}&
+    \mathcal L(\theta^t)
+    -
+    \eta_t c_{\mathrm{align}}
+    \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \\
+    &+
+    \frac{L\eta_t^2}{2}
+    \left(
+        c_{\mathrm{size}}\|\nabla_D\mathcal L(\theta^t)\|_2^2
+        +
+        s_t^2
+    \right).
+\end{split}
+\]
+Use Equation~\ref{eq:stochastic_cat_step_coefficient} to collect the gradient terms:
+\[
+\begin{split}
+    \mathbb E\!\left[
+        \mathcal L(\theta^{t+1})
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \le
+    \mathcal L(\theta^t)
+    -
+    \eta_t c_t\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    +
+    \frac{L\eta_t^2}{2}s_t^2.
+\end{split}
+\]
+Take total expectations on both sides.
+The tower property gives
+\[
+    \mathbb E\!\left[
+        \mathbb E\!\left[
+            \mathcal L(\theta^{t+1})
+            \,\middle|\,
+            F_{\mathrm{obs}}^{t-1}
+        \right]
+    \right]
+    =
+    \mathbb E[\mathcal L(\theta^{t+1})].
+\]
+Therefore
+\[
+\begin{split}
+    \eta_t c_t
+    \mathbb E\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \le{}&
+    \mathbb E[\mathcal L(\theta^t)]
+    -
+    \mathbb E[\mathcal L(\theta^{t+1})]
+    +
+    \frac{L\eta_t^2}{2}\mathbb E[s_t^2].
+\end{split}
+\]
+Sum this inequality from $t=0$ to $T-1$.
+The loss differences telescope explicitly:
+\[
+\begin{split}
+    \sum_{t=0}^{T-1}
+    \left(
+        \mathbb E[\mathcal L(\theta^t)]
+        -
+        \mathbb E[\mathcal L(\theta^{t+1})]
+    \right)
+    =
+    \mathcal L(\theta^0)
+    -
+    \mathbb E[\mathcal L(\theta^T)].
+\end{split}
+\]
+Hence
+\[
+\begin{split}
+    \sum_{t=0}^{T-1}
+    \eta_t c_t
+    \mathbb E\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \le{}&
+    \mathcal L(\theta^0)
+    -
+    \mathbb E[\mathcal L(\theta^T)]
+    +
+    \frac L2
+    \sum_{t=0}^{T-1}
+    \eta_t^2\mathbb E[s_t^2].
+\end{split}
+\]
+Assumption~\ref{assump:smoothness} gives $\mathcal L(\theta^T)\ge\mathcal L_\star$.
+Substitution proves Equation~\ref{eq:stochastic_cat_global_smooth_weighted}.
+Because $c_t\ge c>0$,
+\[
+    c
+    \sum_{t=0}^{T-1}
+    \eta_t\mathbb E\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \le
+    \sum_{t=0}^{T-1}
+    \eta_t c_t\mathbb E\|\nabla_D\mathcal L(\theta^t)\|_2^2.
+\]
+Divide Equation~\ref{eq:stochastic_cat_global_smooth_weighted} by $c\sum_{t=0}^{T-1}\eta_t$ to obtain Equation~\ref{eq:stochastic_cat_global_smooth_average}.
+For $\eta_t=\eta$, divide numerator and denominator by $T\eta$ to obtain Equation~\ref{eq:stochastic_cat_global_smooth_constant}.
+\end{proof}
+
+\subsubsection{PL Convergence}
+\begin{proof}[Proof of Theorem~\ref{theorem:stochastic_cat_global_pl}]
+\label{proof:stochastic_cat_global_pl}
+The one-step inequality established in the proof of Theorem~\ref{theorem:stochastic_cat_global_smooth} is
+\[
+\begin{split}
+    \mathbb E\!\left[
+        \mathcal L(\theta^{t+1})
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \le
+    \mathcal L(\theta^t)
+    -
+    \eta_t c_t\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    +
+    \frac{L\eta_t^2}{2}s_t^2.
+\end{split}
+\]
+Invoke the PL part of Assumption~\ref{assump:smoothness}:
+\[
+    \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \ge
+    2\mu\bigl(\mathcal L(\theta^t)-\mathcal L_\star\bigr).
+\]
+Because $c_t\ge0$, multiplication by $-\eta_t c_t$ reverses the useful direction:
+\[
+    -\eta_t c_t\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \le
+    -2\mu\eta_t c_t
+    \bigl(\mathcal L(\theta^t)-\mathcal L_\star\bigr).
+\]
+Subtract $\mathcal L_\star$ and use Equation~\ref{eq:stochastic_cat_pl_factor} to obtain
+\[
+\begin{split}
+    \mathbb E\!\left[
+        \mathcal L(\theta^{t+1})-\mathcal L_\star
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \le
+    q_t
+    \bigl(\mathcal L(\theta^t)-\mathcal L_\star\bigr)
+    +
+    \frac{L\eta_t^2}{2}s_t^2.
+\end{split}
+\]
+Take total expectations and define
+\[
+    \Delta_t
+    :=
+    \mathbb E\!\left[
+        \mathcal L(\theta^t)-\mathcal L_\star
+    \right].
+\]
+Then
+\[
+    \Delta_{t+1}
+    \le
+    q_t\Delta_t
+    +
+    \frac{L\eta_t^2}{2}\mathbb E[s_t^2].
+\]
+For $T=1$, this is exactly
+\[
+    \Delta_1
+    \le
+    q_0\Delta_0
+    +
+    \frac{L\eta_0^2}{2}\mathbb E[s_0^2].
+\]
+Assume the product formula holds at time $T$.
+Apply the one-step recursion at time $T$:
+\[
+\begin{split}
+    \Delta_{T+1}
+    \le{}&
+    q_T\Delta_T
+    +
+    \frac{L\eta_T^2}{2}\mathbb E[s_T^2]
+    \\
+    \le{}&
+    \left(\prod_{j=0}^{T}q_j\right)\Delta_0
+    +
+    \frac L2
+    \sum_{t=0}^{T-1}
+    \eta_t^2\mathbb E[s_t^2]
+    \prod_{j=t+1}^{T}q_j
+    +
+    \frac{L\eta_T^2}{2}\mathbb E[s_T^2].
+\end{split}
+\]
+Write the final term as the $t=T$ summand with an empty product equal to one.
+This proves the product formula by induction and yields Equation~\ref{eq:stochastic_cat_global_pl}.
+For constant $\eta_t=\eta$ and $c_t=c$, let $q=1-2\mu\eta c$.
+The forcing term is bounded by
+\[
+    \frac{L\eta^2s^2}{2}
+    \sum_{j=0}^{T-1}q^j.
+\]
+Because $0\le q<1$,
+\[
+    \sum_{j=0}^{T-1}q^j
+    =
+    \frac{1-q^T}{1-q}.
+\]
+Since $1-q=2\mu\eta c$,
+\[
+\begin{split}
+    \frac{L\eta^2s^2}{2}
+    \frac{1-q^T}{1-q}
+    &=
+    \frac{L\eta^2s^2}{2}
+    \frac{1-q^T}{2\mu\eta c}
+    \\
+    &=
+    \frac{L\eta s^2}{4\mu c}
+    (1-q^T).
+\end{split}
+\]
+Substitution proves Equation~\ref{eq:stochastic_cat_global_pl_constant}.
+\end{proof}
+
+\subsubsection{Parameter Distance}
+\begin{proof}[Proof of Corollary~\ref{cor:stochastic_cat_parameter_distance}]
+\label{proof:stochastic_cat_parameter_distance}
+Assumption~\ref{assump:strong_convexity} gives
+\[
+    \mathcal L(\theta^T)-\mathcal L_\star
+    \ge
+    \frac{\mu_{\mathrm{sc}}}{2}
+    \|\theta^T-\theta^\star\|_2^2.
+\]
+Rearrange this deterministic inequality:
+\[
+    \|\theta^T-\theta^\star\|_2^2
+    \le
+    \frac{2}{\mu_{\mathrm{sc}}}
+    \bigl(\mathcal L(\theta^T)-\mathcal L_\star\bigr).
+\]
+Take expectations:
+\[
+    \mathbb E\|\theta^T-\theta^\star\|_2^2
+    \le
+    \frac{2}{\mu_{\mathrm{sc}}}
+    \mathbb E\!\left[
+        \mathcal L(\theta^T)-\mathcal L_\star
+    \right].
+\]
+Substitute Equation~\ref{eq:stochastic_cat_global_pl}.
+Multiplying its initial-gap term by $2/\mu_{\mathrm{sc}}$ gives the first term in Equation~\ref{eq:stochastic_cat_parameter_distance}.
+Multiplying its forcing term $L/2$ by $2/\mu_{\mathrm{sc}}$ gives $L/\mu_{\mathrm{sc}}$.
+This proves Equation~\ref{eq:stochastic_cat_parameter_distance}.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:relative_bias_cat}]
+\label{proof:relative_bias_cat}
+Write $\nabla_D\mathcal L(\theta^t)=\nabla_D\mathcal L(\theta^t)$.
+Because $\overline g_{\mathrm{CAT},D}^t=\nabla_D\mathcal L(\theta^t)+b_{\mathrm{CAT}}^t$,
+\[
+\begin{split}
+    \langle \nabla_D\mathcal L(\theta^t),\overline g_{\mathrm{CAT},D}^t\rangle
+    &=
+    \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    +
+    \langle \nabla_D\mathcal L(\theta^t),b_{\mathrm{CAT}}^t\rangle
+    \\
+    &\ge
+    \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    -
+    \|\nabla_D\mathcal L(\theta^t)\|_2\|b_{\mathrm{CAT}}^t\|_2
+    \\
+    &\ge
+    (1-r_{\mathrm{bias}})\|\nabla_D\mathcal L(\theta^t)\|_2^2.
+\end{split}
+\]
+The first inequality is Cauchy--Schwarz.
+The second uses Equation~\ref{eq:relative_bias_condition}.
+The conditional second moment decomposes as
+\[
+    \mathbb E[\|\widetilde G_D^t\|_2^2\mid F_{\mathrm{obs}}^{t-1}]
+    =
+    \|\overline g_{\mathrm{CAT},D}^t\|_2^2
+    +
+    V_{\mathrm{CAT}}^t.
+\]
+The conditional mean satisfies
+\[
+\begin{split}
+    \|\overline g_{\mathrm{CAT},D}^t\|_2
+    &\le
+    \|\nabla_D\mathcal L(\theta^t)\|_2
+    +
+    \|b_{\mathrm{CAT}}^t\|_2
+    \\
+    &\le
+    (1+r_{\mathrm{bias}})\|\nabla_D\mathcal L(\theta^t)\|_2.
+\end{split}
+\]
+Therefore
+\[
+\begin{split}
+    \mathbb E[\|\widetilde G_D^t\|_2^2\mid F_{\mathrm{obs}}^{t-1}]
+    \le
+    \left[(1+r_{\mathrm{bias}})^2+c_{\mathrm{var}}\right]
+    \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    +
+    s_t^2.
+\end{split}
+\]
+These are the controls in Equations~\ref{eq:stochastic_cat_alignment_condition} and~\ref{eq:stochastic_cat_second_moment_condition} with the constants in Equation~\ref{eq:relative_bias_controls}.
+Equation~\ref{eq:relative_bias_step_condition} makes the resulting $c_t$ positive.
+The stated smooth and PL conclusions then follow from Theorems~\ref{theorem:stochastic_cat_global_smooth} and~\ref{theorem:stochastic_cat_global_pl}.
+\end{proof}
+
+\subsection{CAT vs SGD}
+
+\subsubsection{Rao--Blackwell CAT}
+\begin{proof}[Proof of Theorem~\ref{theorem:cat_rao_blackwell}]
+\label{proof:cat_rao_blackwell}
+Under Assumption~\ref{assump:filter}, condition on $F_{\mathrm{obs}}^{t-1}$.
+The active set $A^t$ is fixed under this conditioning and was selected before the current stochastic-gradient draw.
+Define
+\[
+    \mathcal C_t
+    :=
+    \sigma\!\left(
+        F_{\mathrm{obs}}^{t-1},
+        G_{A^t}^t
+    \right).
+\]
+The information fields are nested:
+\[
+    F_{\mathrm{obs}}^{t-1}
+    \subseteq
+    \mathcal C_t.
+\]
+Exact CAT is
+\[
+    \widetilde G_D^t
+    =
+    \mathbb E[G_D^t\mid\mathcal C_t].
+\]
+Apply the tower property to the nested fields:
+\[
+\begin{split}
+    \mathbb E[\widetilde G_D^t\mid F_{\mathrm{obs}}^{t-1}]
+    &=
+    \mathbb E\!\left[
+        \mathbb E[G_D^t\mid\mathcal C_t]
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \\
+    &=
+    \mathbb E[G_D^t\mid F_{\mathrm{obs}}^{t-1}]
+    \\
+    &=
+    \nabla_D\mathcal L(\theta^t).
+\end{split}
+\]
+This proves Equation~\ref{eq:cat_unbiased}.
+Apply conditional total variance to the same two fields:
+\[
+\begin{split}
+    \operatorname{Var}(G_D^t\mid F_{\mathrm{obs}}^{t-1})
+    ={}&
+    \operatorname{Var}\!\left(
+        \mathbb E[G_D^t\mid\mathcal C_t]
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right)
+    \\
+    &+
+    \mathbb E\!\left[
+        \operatorname{Var}(G_D^t\mid\mathcal C_t)
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right].
+\end{split}
+\]
+The first covariance on the right is $\operatorname{Var}(\widetilde G_D^t\mid F_{\mathrm{obs}}^{t-1})$.
+Because $G_{A^t}^t$ is included in $\mathcal C_t$, the active block of the second conditional covariance is zero.
+Its inactive trace is
+\[
+    \mathbb E\!\left[
+        \operatorname{tr}\operatorname{Var}\!\left(
+            G_{S^t}^t
+            \,\middle|\,
+            F_{\mathrm{obs}}^{t-1},
+            G_{A^t}^t
+        \right)
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    =
+    \mathcal V_{\mathrm{res}}^t(A^t).
+\]
+Take traces of the total-variance identity and rearrange.
+This proves Equation~\ref{eq:cat_variance_reduction}.
+The explained/linkage variance is the difference between the inactive marginal variance and the residual variance by its definition.
+\end{proof}
+
+
+\subsubsection{Practical Bias and Variance}
+\begin{proof}[Proof of Proposition~\ref{prop:practical_cat_bias_variance}]
+\label{proof:practical_cat_bias_variance}
+Assumptions used: the assumptions of Theorem~\ref{theorem:cat_rao_blackwell}.
+Add and subtract $\widetilde G_{\mathrm{exact}}^t$ to obtain Equation~\ref{eq:practical_cat_population_bridge}.
+Take conditional expectation of that identity with respect to $F_{\mathrm{obs}}^{t-1}$.
+Theorem~\ref{theorem:cat_rao_blackwell} gives
+\begin{equation}
+    \mathbb E[\widetilde G_{\mathrm{exact}}^t\mid F_{\mathrm{obs}}^{t-1}]
+    =
+    \nabla_D\mathcal L(\theta^t).
+\end{equation}
+The exact-CAT term therefore has zero conditional bias.
+This proves Equation~\ref{eq:practical_cat_bias_from_exact}.
+For the variance identity, write
+\begin{equation}
+    \widetilde G_D^t-
+    \overline g_{\mathrm{CAT},D}^t
+    =
+    \left(
+        \widetilde G_{\mathrm{exact}}^t-
+        \nabla_D\mathcal L(\theta^t)
+    \right)
+    +
+    \left(
+        \widetilde G_D^t-
+        \widetilde G_{\mathrm{exact}}^t-
+        b_{\mathrm{CAT}}^t
+    \right).
+\end{equation}
+The first summand is centred conditionally on $F_{\mathrm{obs}}^{t-1}$ by Theorem~\ref{theorem:cat_rao_blackwell}.
+The second summand is centred conditionally on $F_{\mathrm{obs}}^{t-1}$ by Equation~\ref{eq:practical_cat_bias_from_exact}.
+Expanding the squared norm and taking conditional expectation gives a sum of the two trace variances plus twice their trace covariance.
+The exact-CAT trace variance is $V_{\mathrm{SGD}}^t-\mathcal V_{\mathrm{res}}^t(A^t)$ by Equation~\ref{eq:cat_variance_reduction}.
+Substitution gives Equation~\ref{eq:practical_cat_variance_decomposition}.
+\end{proof}
+
+\subsubsection{One-step SGD Comparison}
+\begin{proof}[Proof of Corollary~\ref{cor:exact_cat_vs_sgd}]
+\label{proof:exact_cat_vs_sgd}
+Under Assumption~\ref{assump:filter}, condition on $F_{\mathrm{obs}}^{t-1}$.
+Matched SGD uses $H^t=G_D^t$ in Proposition~\ref{prop:conditional_smoothness}.
+Conditional unbiasedness gives
+\[
+    \mathbb E[G_D^t\mid F_{\mathrm{obs}}^{t-1}]
+    =
+    \nabla_D\mathcal L(\theta^t).
+\]
+Therefore the matched SGD bound is
+\[
+\begin{split}
+    \mathbb E[\mathcal L(\theta^t-\eta_tG_D^t)\mid F_{\mathrm{obs}}^{t-1}]
+    \le{}&
+    \mathcal L(\theta^t)
+    -
+    \eta_t\left(1-\frac{L\eta_t}{2}\right)\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    +
+    \frac{L\eta_t^2}{2}V_{\mathrm{SGD}}^t.
+\end{split}
+\]
+Exact CAT is conditionally unbiased by Equation~\ref{eq:cat_unbiased}.
+Its variance is given by Equation~\ref{eq:cat_variance_reduction}.
+Hence its bound is
+\[
+\begin{split}
+    \mathbb E[\mathcal L(\theta^t-\eta_t\widetilde G_D^t)\mid F_{\mathrm{obs}}^{t-1}]
+    \le{}&
+    \mathcal L(\theta^t)
+    -
+    \eta_t\left(1-\frac{L\eta_t}{2}\right)\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \\
+    &+
+    \frac{L\eta_t^2}{2}
+    \left(
+        V_{\mathrm{SGD}}^t
+        -
+        \mathcal V_{\mathrm{res}}^t(A^t)
+    \right).
+\end{split}
+\]
+Subtract the CAT upper bound from the matched SGD upper bound.
+The common objective and gradient terms cancel.
+The remaining difference is
+\[
+    \frac{L\eta_t^2}{2}
+    \mathcal V_{\mathrm{res}}^t(A^t).
+\]
+This is non-negative and is strictly positive when $\mathcal V_{\mathrm{res}}^t(A^t)>0$.
+This proves Equation~\ref{eq:exact_cat_sgd_one_step_gain}.
+\end{proof}
+
+\subsubsection{Smooth and PL Corollaries}
+\begin{proof}[Proof of Corollary~\ref{cor:exact_cat_smooth}]
+\label{proof:exact_cat_smooth}
+\label{proof:global_convergence_rao_blackwell}
+Equation~\ref{eq:unbiased_stochastic_cat_one_step} and Theorem~\ref{theorem:cat_rao_blackwell} give
+\[
+\begin{split}
+    \mathbb E[\mathcal L(\theta^{t+1})\mid F_{\mathrm{obs}}^{t-1}]
+    \le{}&
+    \mathcal L(\theta^t)
+    -
+    \eta\left(1-\frac{L\eta}{2}\right)\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \\
+    &+
+    \frac{L\eta^2}{2}
+    \left(
+        V_{\mathrm{SGD}}^t
+        -
+        \mathcal V_{\mathrm{res}}^t(A^t)
+    \right).
+\end{split}
+\]
+Assumption~\ref{assump:control_step_size} gives $1-L\eta/2\ge1/2$.
+Therefore
+\[
+\begin{split}
+    \frac{\eta}{2}\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \le{}&
+    \mathcal L(\theta^t)
+    -
+    \mathbb E[\mathcal L(\theta^{t+1})\mid F_{\mathrm{obs}}^{t-1}]
+    \\
+    &+
+    \frac{L\eta^2}{2}
+    \left(
+        V_{\mathrm{SGD}}^t
+        -
+        \mathcal V_{\mathrm{res}}^t(A^t)
+    \right).
+\end{split}
+\]
+Take total expectations and sum from $t=0$ to $T-1$.
+The loss differences telescope to $\mathcal L(\theta^0)-\mathbb E[\mathcal L(\theta^T)]$.
+Use $\mathcal L(\theta^T)\ge\mathcal L_\star$.
+Then
+\[
+\begin{split}
+    \frac{\eta}{2}
+    \sum_{t=0}^{T-1}\mathbb E\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \le
+    \mathcal L(\theta^0)-\mathcal L_\star
+    +
+    \frac{L\eta^2}{2}
+    \sum_{t=0}^{T-1}
+    \mathbb E\!\left[
+        V_{\mathrm{SGD}}^t
+        -
+        \mathcal V_{\mathrm{res}}^t(A^t)
+    \right].
+\end{split}
+\]
+Multiply by $2/(\eta T)$ to obtain Equation~\ref{eq:global-avg-grad-rb}.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:exact_cat_pl}]
+\label{proof:exact_cat_pl}
+Start from the exact-CAT one-step bound used in the previous proof.
+Use $1-L\eta/2\ge1/2$ and the PL inequality:
+\[
+    \frac12\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \ge
+    \mu\bigl(\mathcal L(\theta^t)-\mathcal L_\star\bigr).
+\]
+This gives
+\[
+\begin{split}
+    \mathbb E[\mathcal L(\theta^{t+1})-\mathcal L_\star\mid F_{\mathrm{obs}}^{t-1}]
+    \le{}&
+    (1-\eta\mu)
+    \bigl(\mathcal L(\theta^t)-\mathcal L_\star\bigr)
+    \\
+    &+
+    \frac{L\eta^2}{2}
+    \left(
+        V_{\mathrm{SGD}}^t
+        -
+        \mathcal V_{\mathrm{res}}^t(A^t)
+    \right).
+\end{split}
+\]
+Take total expectations and let $q=1-\eta\mu$.
+The resulting recursion is
+\[
+    \Delta_{t+1}
+    \le
+    q\Delta_t
+    +
+    \frac{L\eta^2}{2}
+    \mathbb E\!\left[
+        V_{\mathrm{SGD}}^t
+        -
+        \mathcal V_{\mathrm{res}}^t(A^t)
+    \right],
+\]
+where $\Delta_t=\mathbb E[\mathcal L(\theta^t)-\mathcal L_\star]$.
+Repeated substitution gives
+\[
+\begin{split}
+    \Delta_T
+    \le{}&
+    q^T\Delta_0
+    +
+    \frac{L\eta^2}{2}
+    \sum_{t=0}^{T-1}
+    q^{T-1-t}
+    \mathbb E\!\left[
+        V_{\mathrm{SGD}}^t
+        -
+        \mathcal V_{\mathrm{res}}^t(A^t)
+    \right].
+\end{split}
+\]
+This is Equation~\ref{eq:global-PL-rb}.
+\end{proof}
+
+\subsubsection{Conditional Stochasticity}
+\begin{proof}[Proof of Proposition~\ref{prop:conditional_stochasticity_interpolation}]
+\label{proof:conditional_stochasticity_interpolation}
+By definition of conditional expectation,
+\[
+    \mathbb E[E_{\mathrm{cond}}^t\mid\mathcal C_t]
+    =0.
+\]
+The conditionally independent copy has the same conditional mean:
+\[
+    \mathbb E[E_{\mathrm{cond}}^{t,\prime}\mid\mathcal C_t]
+    =0.
+\]
+The active block of $E_{\mathrm{cond}}^t$ is zero because $G_{A^t}^t$ is included in $\mathcal C_t$.
+Therefore Equation~\ref{eq:conditional_stochasticity_update} preserves the exact active coordinates.
+Apply the tower property:
+\[
+\begin{split}
+    \mathbb E[\widetilde G_{D,r}^t\mid F_{\mathrm{obs}}^{t-1}]
+    &=
+    \mathbb E[\widetilde G_{D,0}^t\mid F_{\mathrm{obs}}^{t-1}]
+    \\
+    &=
+    \mathbb E[G_D^t\mid F_{\mathrm{obs}}^{t-1}]
+    \\
+    &=
+    \nabla_D\mathcal L(\theta^t).
+\end{split}
+\]
+Conditional total variance gives
+\[
+    V_{\mathrm{SGD}}^t
+    =
+    \operatorname{tr}\operatorname{Var}(\widetilde G_{D,0}^t\mid F_{\mathrm{obs}}^{t-1})
+    +
+    \mathcal V_{\mathrm{res}}^t(A^t).
+\]
+The copied residual is conditionally centred and conditionally independent of $\widetilde G_{D,0}^t$ given $\mathcal C_t$.
+Scaling it by $\sqrt{r_{\mathrm{noise}}^t}$ multiplies its conditional covariance by $r_{\mathrm{noise}}^t$.
+Therefore
+\[
+\begin{split}
+    \operatorname{tr}\operatorname{Var}(\widetilde G_{D,r}^t\mid F_{\mathrm{obs}}^{t-1})
+    &={}
+    V_{\mathrm{SGD}}^t
+    -
+    \mathcal V_{\mathrm{res}}^t(A^t)
+    +
+    r_{\mathrm{noise}}^t\mathcal V_{\mathrm{res}}^t(A^t)
+    \\
+    &=
+    V_{\mathrm{SGD}}^t
+    -
+    (1-r_{\mathrm{noise}}^t)
+    \mathcal V_{\mathrm{res}}^t(A^t).
+\end{split}
+\]
+This proves Equation~\ref{eq:conditional_stochasticity_mean_variance}.
+\end{proof}
+
+\subsection{Population Gradient Error}
+
+\subsubsection{Population Error}
+\subsubsection{One-step Population Bound}
+\begin{proof}[Proof of Proposition~\ref{theorem:one_step_convergance}]
+\label{proof:one_step_convergance}
+By Equation~\ref{eqn:pop_error_simple},
+\[
+    \widetilde g_D^t
+    =
+    \nabla_D\mathcal L(\theta^t)+e_{\mathrm{pop}}^t.
+\]
+The update is therefore
+\[
+    \theta^{t+1}
+    =
+    \theta^t
+    -
+    \eta_t\bigl(\nabla_D\mathcal L(\theta^t)+e_{\mathrm{pop}}^t\bigr).
+\]
+Assumption~\ref{assump:smoothness} gives
+\[
+\begin{split}
+    \mathcal L(\theta^{t+1})
+    \le{}&
+    \mathcal L(\theta^t)
+    -
+    \eta_t
+    \left\langle
+        \nabla_D\mathcal L(\theta^t),
+        \nabla_D\mathcal L(\theta^t)+e_{\mathrm{pop}}^t
+    \right\rangle
+    \\
+    &+
+    \frac{L\eta_t^2}{2}
+    \|\nabla_D\mathcal L(\theta^t)+e_{\mathrm{pop}}^t\|_2^2.
+\end{split}
+\]
+Expand both terms:
+\[
+\begin{split}
+    \mathcal L(\theta^{t+1})
+    \le{}&
+    \mathcal L(\theta^t)
+    -
+    \eta_t\left(1-\frac{L\eta_t}{2}\right)\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \\
+    &-
+    \eta_t(1-L\eta_t)
+    \langle \nabla_D\mathcal L(\theta^t),e_{\mathrm{pop}}^t\rangle
+    +
+    \frac{L\eta_t^2}{2}\|e_{\mathrm{pop}}^t\|_2^2.
+\end{split}
+\]
+Because $0<\eta_t\le1/L$, the coefficient $1-L\eta_t$ is non-negative.
+Young's inequality gives
+\[
+\begin{split}
+    -\eta_t(1-L\eta_t)
+    \langle \nabla_D\mathcal L(\theta^t),e_{\mathrm{pop}}^t\rangle
+    \le{}&
+    \frac{\eta_t(1-L\eta_t)}{2}\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \\
+    &+
+    \frac{\eta_t(1-L\eta_t)}{2}\|e_{\mathrm{pop}}^t\|_2^2.
+\end{split}
+\]
+The resulting gradient coefficient is
+\[
+    -\eta_t\left(1-\frac{L\eta_t}{2}\right)
+    +
+    \frac{\eta_t(1-L\eta_t)}{2}
+    =
+    -\frac{\eta_t}{2}.
+\]
+The resulting error coefficient is
+\[
+    \frac{L\eta_t^2}{2}
+    +
+    \frac{\eta_t(1-L\eta_t)}{2}
+    =
+    \frac{\eta_t}{2}.
+\]
+This proves Equation~\ref{eq:cat_single_step_descent}.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:reconstruction_noise_one_step}]
+\label{proof:reconstruction_noise_one_step}
+Equation~\ref{eq:population_reconstruction_realised_identity} gives
+\[
+    e_{\mathrm{pop}}^t
+    =
+    e_{\mathrm{rec}}^t
+    +
+    \left(g_D^t-\nabla_D\mathcal L(\theta^t)\right).
+\]
+Substitute this identity into the final term of Equation~\ref{eq:cat_single_step_descent}.
+This gives
+\[
+\begin{split}
+    \mathcal L(\theta^{t+1})
+    \le{}&
+    \mathcal L(\theta^t)
+    -
+    \frac{\eta_t}{2}
+    \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \\
+    &+
+    \frac{\eta_t}{2}
+    \left\|
+        e_{\mathrm{rec}}^t
+        +g_D^t-\nabla_D\mathcal L(\theta^t)
+    \right\|_2^2.
+\end{split}
+\]
+This is Equation~\ref{eq:reconstruction_noise_one_step}.
+The squared norm is retained intact, so no stochastic-gradient cross term is discarded.
+\end{proof}
+
+\subsubsection{Smooth and PL Bounds}
+\begin{proof}[Proof of Proposition~\ref{theorem:master_equation}]
+\label{proof:master_equation}
+Under Assumption~\ref{assump:filter}, condition on $F_{\mathrm{obs}}^{t-1}$.
+Then $\theta^t$, the active set, the fitted CAT state, and $\nabla_D\mathcal L(\theta^t)$ are fixed.
+For a realised CAT direction,
+\[
+    e_{\mathrm{pop}}^t
+    =
+    \widetilde g_D^t-\nabla_D\mathcal L(\theta^t).
+\]
+Equation~\ref{eq:cat_alignment_gain} gives
+\[
+    \langle \nabla_D\mathcal L(\theta^t),\widetilde g_D^t\rangle
+    =
+    \gamma^t\|\nabla_D\mathcal L(\theta^t)\|_2^2.
+\]
+Therefore
+\[
+    \langle \nabla_D\mathcal L(\theta^t),e_{\mathrm{pop}}^t\rangle
+    =
+    (\gamma^t-1)\|\nabla_D\mathcal L(\theta^t)\|_2^2.
+\]
+Use $\widetilde g_D^t=\nabla_D\mathcal L(\theta^t)+e_{\mathrm{pop}}^t$ to expand
+\begin{equation}
+\label{eq:population_aligned_direction_norm}
+\begin{split}
+    \|\widetilde g_D^t\|_2^2
+    &=
+    \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    +
+    2\langle \nabla_D\mathcal L(\theta^t),e_{\mathrm{pop}}^t\rangle
+    +
+    \|e_{\mathrm{pop}}^t\|_2^2
+    \\
+    &=
+    (2\gamma^t-1)\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    +
+    \|e_{\mathrm{pop}}^t\|_2^2.
+\end{split}
+\end{equation}
+By smoothness and the update $\theta^{t+1}=\theta^t-\eta_t\widetilde G_D^t$,
+\[
+\begin{split}
+    \mathbb E[\mathcal L(\theta^{t+1})\mid F_{\mathrm{obs}}^{t-1}]
+    \le{}&
+    \mathcal L(\theta^t)
+    -
+    \eta_t
+    \mathbb E[\gamma^t\mid F_{\mathrm{obs}}^{t-1}]
+    \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \\
+    &+
+    \frac{L\eta_t^2}{2}
+    \mathbb E[\|\widetilde G_D^t\|_2^2\mid F_{\mathrm{obs}}^{t-1}].
+\end{split}
+\]
+Taking conditional expectation of the norm identity gives
+\[
+\begin{split}
+    \mathbb E[\|\widetilde G_D^t\|_2^2\mid F_{\mathrm{obs}}^{t-1}]
+    ={}&
+    \left(
+        2\mathbb E[\gamma^t\mid F_{\mathrm{obs}}^{t-1}]-1
+    \right)
+    \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    +
+    \operatorname{MSE}_{\mathrm{pop}}^t.
+\end{split}
+\]
+Substitution gives
+\begin{equation}
+\label{eq:population_master_before_pl}
+\begin{split}
+    \mathbb E[\mathcal L(\theta^{t+1})\mid F_{\mathrm{obs}}^{t-1}]
+    \le
+    \mathcal L(\theta^t)
+    -
+    \eta_t c_t\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    +
+    \frac{L\eta_t^2}{2}
+    \operatorname{MSE}_{\mathrm{pop}}^t.
+\end{split}
+\end{equation}
+where $c_t$ is Equation~\ref{eq:population_alignment_coefficient}.
+Assumption~\ref{assump:control_step_size} gives
+\[
+    \frac{L\eta_t^2}{2}
+    \le
+    \frac{\eta_t}{2}.
+\]
+When $c_t\ge0$, the PL inequality gives
+\[
+    -\eta_t c_t\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \le
+    -2\mu\eta_t c_t
+    \bigl(\mathcal L(\theta^t)-\mathcal L_\star\bigr).
+\]
+Subtract $\mathcal L_\star$ and combine the two bounds.
+This proves Equation~\ref{eq:master_one_step_convergence}.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{theorem:global_smooth_cat}]
+\label{proof:global_smooth_cat}
+Use the pre-PL inequality from the proof of Proposition~\ref{theorem:master_equation}.
+Equation~\ref{eq:smooth_alignment_lower_bound} and Equation~\ref{eq:smooth_positive_coefficient} give
+\[
+\begin{split}
+    \mathbb E[\mathcal L(\theta^{t+1})]
+    \le
+    \mathbb E[\mathcal L(\theta^t)]
+    -
+    \eta c\mathbb E\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    +
+    \frac{\eta}{2}
+    \mathbb E[\operatorname{MSE}_{\mathrm{pop}}^t].
+\end{split}
+\]
+Rearrange:
+\[
+\begin{split}
+    \eta c\mathbb E\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \le
+    \mathbb E[\mathcal L(\theta^t)]
+    -
+    \mathbb E[\mathcal L(\theta^{t+1})]
+    +
+    \frac{\eta}{2}
+    \mathbb E[\operatorname{MSE}_{\mathrm{pop}}^t].
+\end{split}
+\]
+Sum from $t=0$ to $T-1$.
+The loss terms telescope:
+\[
+\begin{split}
+    \eta c
+    \sum_{t=0}^{T-1}\mathbb E\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \le
+    \mathcal L(\theta^0)
+    -
+    \mathbb E[\mathcal L(\theta^T)]
+    +
+    \frac{\eta}{2}
+    \sum_{t=0}^{T-1}
+    \mathbb E[\operatorname{MSE}_{\mathrm{pop}}^t].
+\end{split}
+\]
+Use $\mathcal L(\theta^T)\ge\mathcal L_\star$ and divide by $\eta cT$.
+This proves Equation~\ref{eq:global_smooth_cat}.
+The minimum is no larger than the average, which proves Equation~\ref{eq:global_smooth_cat_minimum}.
+Apply Equation~\ref{eq:population_error_reconstruction_expansion} term by term to obtain Equation~\ref{eq:global_smooth_cat_expanded}.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:global_smooth_reconstruction_noise}]
+\label{proof:global_smooth_reconstruction_noise}
+Corollary~\ref{theorem:global_smooth_cat} gives
+\[
+\begin{split}
+    \frac1T
+    \sum_{t=0}^{T-1}
+    \mathbb E\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \le{}&
+    \frac{\mathcal L(\theta^0)-\mathcal L_\star}{\eta cT}
+    \\
+    &+
+    \frac1{2cT}
+    \sum_{t=0}^{T-1}
+    \mathbb E[\operatorname{MSE}_{\mathrm{pop}}^t].
+\end{split}
+\]
+For every $t$, Corollary~\ref{cor:population_error_reconstruction_expansion} gives
+\[
+    \mathbb E[\operatorname{MSE}_{\mathrm{pop}}^t]
+    \le
+    2\mathbb E\!\left[\|G_D^t-\nabla_D\mathcal L(\theta^t)\|_2^2\right]
+    +
+    2\mathbb E\!\left[\operatorname{MSE}_{\mathrm{rec}}^t\right].
+\]
+Substitute this bound into the sum term by term.
+The prefactor $1/(2cT)$ cancels the factor $2$.
+Therefore,
+\[
+\begin{split}
+    \frac1T
+    \sum_{t=0}^{T-1}
+    \mathbb E\|\nabla_D\mathcal L(\theta^t)\|_2^2
+    \le{}&
+    \frac{\mathcal L(\theta^0)-\mathcal L_\star}{\eta cT}
+    \\
+    &+
+    \frac1{cT}
+    \sum_{t=0}^{T-1}
+    \left(
+        \mathbb E\!\left[\|G_D^t-\nabla_D\mathcal L(\theta^t)\|_2^2\right]
+        +
+        \mathbb E\!\left[\operatorname{MSE}_{\mathrm{rec}}^t\right]
+    \right).
+\end{split}
+\]
+This is Equation~\ref{eq:global_smooth_cat_expanded}.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{theorem:global_pl_cat}]
+\label{proof:global_pl_cat}
+Proposition~\ref{theorem:master_equation} and the uniform alignment lower bound give
+\[
+\begin{split}
+    \mathbb E[\mathcal L(\theta^{t+1})-\mathcal L_\star]
+    \le
+    q\,
+    \mathbb E[\mathcal L(\theta^t)-\mathcal L_\star]
+    +
+    \frac{\eta}{2}
+    \mathbb E[\operatorname{MSE}_{\mathrm{pop}}^t].
+\end{split}
+\]
+Define $\Delta_t=\mathbb E[\mathcal L(\theta^t)-\mathcal L_\star]$.
+Then
+\[
+    \Delta_{t+1}
+    \le
+    q\Delta_t
+    +
+    \frac{\eta}{2}
+    \mathbb E[\operatorname{MSE}_{\mathrm{pop}}^t].
+\]
+Repeated substitution gives
+\[
+\begin{split}
+    \Delta_T
+    \le{}&
+    q^T\Delta_0
+    +
+    \frac{\eta}{2}
+    \sum_{t=0}^{T-1}
+    q^{T-1-t}
+    \mathbb E[\operatorname{MSE}_{\mathrm{pop}}^t].
+\end{split}
+\]
+This is Equation~\ref{eq:global_pl_cat}.
+Apply Equation~\ref{eq:population_error_reconstruction_expansion} term by term to obtain Equation~\ref{eq:global_pl_cat_expanded}.
+If $\mathbb E[\operatorname{MSE}_{\mathrm{pop}}^t]\le\overline{\operatorname{MSE}}_{\mathrm{pop}}$, then
+\[
+\begin{split}
+    \frac{\eta}{2}
+    \sum_{t=0}^{T-1}
+    q^{T-1-t}
+    \mathbb E[\operatorname{MSE}_{\mathrm{pop}}^t]
+    &\le
+    \frac{\eta\overline{\operatorname{MSE}}_{\mathrm{pop}}}{2}
+    \sum_{j=0}^{T-1}q^j
+    \\
+    &=
+    \frac{\eta\overline{\operatorname{MSE}}_{\mathrm{pop}}}{2}
+    \frac{1-q^T}{1-q}.
+\end{split}
+\]
+Equation~\ref{eq:pl_cat_contraction_factor} gives $1-q=2\mu\eta c$.
+Therefore the forcing term is at most
+\[
+    \frac{\overline{\operatorname{MSE}}_{\mathrm{pop}}}{4\mu c}
+    (1-q^T).
+\]
+This proves Equations~\ref{eq:global_pl_cat_floor} and~\ref{eq:global_pl_cat_asymptote}.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:global_pl_reconstruction_noise}]
+\label{proof:global_pl_reconstruction_noise}
+Corollary~\ref{theorem:global_pl_cat} gives
+\[
+\begin{split}
+    \mathbb E[\mathcal L(\theta^T)-\mathcal L_\star]
+    \le{}&
+    q^T\left(\mathcal L(\theta^0)-\mathcal L_\star\right)
+    \\
+    &+
+    \frac\eta2
+    \sum_{t=0}^{T-1}
+    q^{T-1-t}
+    \mathbb E[\operatorname{MSE}_{\mathrm{pop}}^t].
+\end{split}
+\]
+For every $t$, Corollary~\ref{cor:population_error_reconstruction_expansion} gives
+\[
+    \mathbb E[\operatorname{MSE}_{\mathrm{pop}}^t]
+    \le
+    2\mathbb E\!\left[\|G_D^t-\nabla_D\mathcal L(\theta^t)\|_2^2\right]
+    +
+    2\mathbb E\!\left[\operatorname{MSE}_{\mathrm{rec}}^t\right].
+\]
+Substitute this inequality term by term into the weighted sum.
+The prefactor $\eta/2$ cancels the factor $2$.
+Hence
+\[
+\begin{split}
+    \mathbb E[\mathcal L(\theta^T)-\mathcal L_\star]
+    \le{}&
+    q^T\left(\mathcal L(\theta^0)-\mathcal L_\star\right)
+    \\
+    &+
+    \eta
+    \sum_{t=0}^{T-1}
+    q^{T-1-t}
+    \left(
+        \mathbb E\!\left[\|G_D^t-\nabla_D\mathcal L(\theta^t)\|_2^2\right]
+        +
+        \mathbb E\!\left[\operatorname{MSE}_{\mathrm{rec}}^t\right]
+    \right).
+\end{split}
+\]
+This is Equation~\ref{eq:global_pl_cat_expanded}.
+Any resulting neighbourhood depends on both reconstruction and stochastic-gradient terms.
+\end{proof}
+
+\subsection{Gradient Reconstruction}
+
+\subsubsection{Population Bridge}
+\begin{proof}[Proof of Proposition~\ref{prop:reconstruction_population_bridge}]
+\label{proof:reconstruction_population_bridge}
+Under Assumption~\ref{assump:filter}, condition on $F_{\mathrm{obs}}^{t-1}$.
+Equation~\ref{eq:population_reconstruction_identity} gives
+\[
+    \widetilde G_D^t-\nabla_D\mathcal L(\theta^t)
+    =
+    \bigl(\widetilde G_D^t-G_D^t\bigr)
+    +
+    \bigl(G_D^t-\nabla_D\mathcal L(\theta^t)\bigr).
+\]
+Square the Euclidean norm:
+\[
+\begin{split}
+    \|\widetilde G_D^t-\nabla_D\mathcal L(\theta^t)\|_2^2
+    ={}&
+    \|\widetilde G_D^t-G_D^t\|_2^2
+    +
+    \|G_D^t-\nabla_D\mathcal L(\theta^t)\|_2^2
+    \\
+    &+
+    2\left\langle
+        \widetilde G_D^t-G_D^t,
+        G_D^t-\nabla_D\mathcal L(\theta^t)
+    \right\rangle.
+\end{split}
+\]
+Take conditional expectation.
+The first two terms become $\operatorname{MSE}_{\mathrm{rec}}^t$ and $\mathbb E\!\left[\|G_D^t-\nabla_D\mathcal L(\theta^t)\|_2^2\,\middle|\,F_{\mathrm{obs}}^{t-1}\right]$.
+This proves Equation~\ref{eq:population_reconstruction_mse_identity}.
+The inequality
+\[
+    \|x+y\|_2^2
+    \le
+    2\|x\|_2^2
+    +
+    2\|y\|_2^2
+\]
+applied to the bridge proves Equation~\ref{eq:population_reconstruction_upper_bound}.
+For completeness, write
+\[
+    \widetilde G_D^t-\nabla_D\mathcal L(\theta^t)
+    =
+    \bigl(\widetilde G_D^t-\overline g_{\mathrm{CAT},D}^t\bigr)
+    +
+    b_{\mathrm{CAT}}^t.
+\]
+The first term is conditionally centred.
+The second term is $F_{\mathrm{obs}}^{t-1}$-measurable.
+Therefore their conditional cross term is
+\[
+\begin{split}
+    &\mathbb E\!\left[
+        \left\langle
+            \widetilde G_D^t-\overline g_{\mathrm{CAT},D}^t,
+            b_{\mathrm{CAT}}^t
+        \right\rangle
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \\
+    &\quad=
+    \left\langle
+        \mathbb E[\widetilde G_D^t-\overline g_{\mathrm{CAT},D}^t\mid F_{\mathrm{obs}}^{t-1}],
+        b_{\mathrm{CAT}}^t
+    \right\rangle
+    =0.
+\end{split}
+\]
+Hence Equation~\ref{eq:population_error_bias_variance} follows.
+\end{proof}
+
+\subsubsection{Error Decomposition}
+\begin{proof}[Proof of Proposition~\ref{theorem:general_error_decomp}]
+\label{proof:general_error_decomp}
+
+Assume Assumptions~\ref{assump:best_linear_predictor},
+\ref{assump:filter},
+and \ref{assump:asymptotic_linearity}.
+When Monte Carlo evaluation is used, also assume
+Assumption~\ref{assump:monte_carlo_iid}.
+
+First define the conditional gradient based on the complete filtration.
+Assumption~\ref{assump:best_linear_predictor} ensures that this conditional expectation exists in $L^2$:
+\[
+    g^t_{S^t\mid A^t}(G^t_{A^t})
+    :=
+    \mathbb E\!\left[
+        G^t_{S^t}
+        \,\middle|\,
+        G^t_{A^t},
+        F_D^{t-1}
+    \right].
+\]
+
+Then define the conditional gradient based on the filtration observed by CAT:
+\[
+    g^t_{\mathrm{obs}}(G^t_{A^t})
+    :=
+    \mathbb E\!\left[
+        G^t_{S^t}
+        \,\middle|\,
+        G^t_{A^t},
+        F_{\mathrm{obs}}^{t-1}
+    \right].
+\]
+
+Assumption~\ref{assump:asymptotic_linearity} denotes the pseudo-true model-class conditional gradient by
+\[
+    g^t_{\mathrm{model}}(G^t_{A^t}).
+\]
+This is the population conditional gradient selected by the fitted distribution or estimator class.
+
+The fitted model produces the analytic conditional gradient
+\[
+    \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+    :=
+    \mathbb E_{\widehat P_t}\!\left[
+        G^t_{S^t}
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1},
+        G^t_{A^t}
+    \right].
+\]
+
+For analytic evaluation,
+\[
+    \widehat g^t_{S^t}
+    =
+    \widehat g^t_{S^t\mid A^t}(G^t_{A^t}).
+\]
+For Monte Carlo evaluation, $\widehat g^t_{S^t}$ is the average of $n_t$ conditional draws from $\widehat P_t$.
+
+Start from the direct inactive-block reconstruction difference:
+\[
+    \widehat g^t_{S^t}-G^t_{S^t}
+    =
+    \widehat g^t_{S^t}
+    -
+    G^t_{S^t}.
+\]
+
+Introduce the fitted analytic conditional gradient:
+\[
+\begin{split}
+    \widehat g^t_{S^t}-G^t_{S^t}
+    ={}&
+    \widehat g^t_{S^t}
+    -
+    \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+    \\
+    &+
+    \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+    -
+    G^t_{S^t}.
+\end{split}
+\]
+
+Then add and subtract the model-class conditional gradient,
+the observable conditional gradient,
+and the full-information conditional gradient.
+This gives the exact telescoping identity
+\begin{equation}
+\label{eq:five_error_identity}
+\begin{split}
+    \widehat g^t_{S^t}-G^t_{S^t}
+    ={}&
+    \underbrace{
+        g^t_{S^t\mid A^t}(G^t_{A^t})
+        -
+        G^t_{S^t}
+    }_{\text{conditional residual}}
+    \\
+    &+
+    \underbrace{
+        g^t_{\mathrm{obs}}(G^t_{A^t})
+        -
+        g^t_{S^t\mid A^t}(G^t_{A^t})
+    }_{\text{observation residual}}
+    \\
+    &+
+    \underbrace{
+        g^t_{\mathrm{model}}(G^t_{A^t})
+        -
+        g^t_{\mathrm{obs}}(G^t_{A^t})
+    }_{\text{model-class residual}}
+    \\
+    &+
+    \underbrace{
+        \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+        -
+        g^t_{\mathrm{model}}(G^t_{A^t})
+    }_{\text{finite-sample residual}}
+    \\
+    &+
+    \underbrace{
+        \widehat g^t_{S^t}
+        -
+        \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+    }_{\text{Monte Carlo residual}}.
+\end{split}
+\end{equation}
+
+To transform Equation~\ref{eq:five_error_identity} to mean-squared error space, square it and take expectations.
+The five squared terms are labelled by the error quantities that they produce:
+\begin{equation}
+\label{eq:full_error_square}
+\begin{split}
+    \mathbb E[\|\widehat g^t_{S^t}-G^t_{S^t}\|_2^2]
+    ={}&
+    \underbrace{
+    \mathbb E\!\left[
+        \left\|
+            g^t_{S^t\mid A^t}(G^t_{A^t})
+            -
+            G^t_{S^t}
+        \right\|_2^2
+    \right]
+    }_{\varepsilon_{\mathrm{cond}}(A^t)}
+    \\
+    &+
+    \underbrace{
+    \mathbb E\!\left[
+        \left\|
+            g^t_{\mathrm{obs}}(G^t_{A^t})
+            -
+            g^t_{S^t\mid A^t}(G^t_{A^t})
+        \right\|_2^2
+    \right]
+    }_{\varepsilon_{\mathrm{obs}}(A^t,S^t)}
+    \\
+    &+
+    \underbrace{
+    \mathbb E\!\left[
+        \left\|
+            g^t_{\mathrm{model}}(G^t_{A^t})
+            -
+            g^t_{\mathrm{obs}}(G^t_{A^t})
+        \right\|_2^2
+    \right]
+    }_{\varepsilon_{\mathrm{mspec}}(t,A^t,S^t)}
+    \\
+    &+
+    \underbrace{
+    \mathbb E\!\left[
+        \left\|
+            \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+            -
+            g^t_{\mathrm{model}}(G^t_{A^t})
+        \right\|_2^2
+    \right]
+    }_{\varepsilon_{\mathrm{est}}(t,A^t,S^t)}
+    \\
+    &+
+    \underbrace{
+    \mathbb E\!\left[
+        \left\|
+            \widehat g^t_{S^t}
+            -
+            \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+        \right\|_2^2
+    \right]
+    }_{\varepsilon_{\mathrm{noise}}(t,A^t,S^t,n_t)}
+    \\
+    &+
+    2\mathbb E\!\left[
+        \left\langle
+            g^t_{S^t\mid A^t}(G^t_{A^t})-G^t_{S^t},
+            g^t_{\mathrm{obs}}(G^t_{A^t})
+            -
+            g^t_{S^t\mid A^t}(G^t_{A^t})
+        \right\rangle
+    \right]
+    \\
+    &+
+    2\mathbb E\!\left[
+        \left\langle
+            g^t_{S^t\mid A^t}(G^t_{A^t})-G^t_{S^t},
+            g^t_{\mathrm{model}}(G^t_{A^t})
+            -
+            g^t_{\mathrm{obs}}(G^t_{A^t})
+        \right\rangle
+    \right]
+    \\
+    &+
+    2\mathbb E\!\left[
+        \left\langle
+            g^t_{S^t\mid A^t}(G^t_{A^t})-G^t_{S^t},
+            \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+            -
+            g^t_{\mathrm{model}}(G^t_{A^t})
+        \right\rangle
+    \right]
+    \\
+    &+
+    2\mathbb E\!\left[
+        \left\langle
+            g^t_{S^t\mid A^t}(G^t_{A^t})-G^t_{S^t},
+            \widehat g^t_{S^t}
+            -
+            \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+        \right\rangle
+    \right]
+    \\
+    &+
+    2\mathbb E\!\left[
+        \left\langle
+            g^t_{\mathrm{obs}}(G^t_{A^t})
+            -
+            g^t_{S^t\mid A^t}(G^t_{A^t}),
+            g^t_{\mathrm{model}}(G^t_{A^t})
+            -
+            g^t_{\mathrm{obs}}(G^t_{A^t})
+        \right\rangle
+    \right]
+    \\
+    &+
+    2\mathbb E\!\left[
+        \left\langle
+            g^t_{\mathrm{obs}}(G^t_{A^t})
+            -
+            g^t_{S^t\mid A^t}(G^t_{A^t}),
+            \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+            -
+            g^t_{\mathrm{model}}(G^t_{A^t})
+        \right\rangle
+    \right]
+    \\
+    &+
+    2\mathbb E\!\left[
+        \left\langle
+            g^t_{\mathrm{obs}}(G^t_{A^t})
+            -
+            g^t_{S^t\mid A^t}(G^t_{A^t}),
+            \widehat g^t_{S^t}
+            -
+            \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+        \right\rangle
+    \right]
+    \\
+    &+
+    2\mathbb E\!\left[
+        \left\langle
+            g^t_{\mathrm{model}}(G^t_{A^t})
+            -
+            g^t_{\mathrm{obs}}(G^t_{A^t}),
+            \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+            -
+            g^t_{\mathrm{model}}(G^t_{A^t})
+        \right\rangle
+    \right]
+    \\
+    &+
+    2\mathbb E\!\left[
+        \left\langle
+            g^t_{\mathrm{model}}(G^t_{A^t})
+            -
+            g^t_{\mathrm{obs}}(G^t_{A^t}),
+            \widehat g^t_{S^t}
+            -
+            \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+        \right\rangle
+    \right]
+    \\
+    &+
+    2\mathbb E\!\left[
+        \left\langle
+            \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+            -
+            g^t_{\mathrm{model}}(G^t_{A^t}),
+            \widehat g^t_{S^t}
+            -
+            \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+        \right\rangle
+    \right].
+\end{split}
+\end{equation}
+
+Equation~\ref{eq:full_error_square} contains five squared terms and ten cross terms.
+We now handle them in the order produced by the expansion.
+
+\paragraph{The conditional square is $\varepsilon_{\mathrm{cond}}(A^t)$.}
+
+Because Assumption~\ref{assump:best_linear_predictor} gives finite second moments, the conditional-variance identity applies:
+\[
+\begin{split}
+    &\mathbb E\!\left[
+        \left\|
+            g^t_{S^t\mid A^t}(G^t_{A^t})
+            -
+            G^t_{S^t}
+        \right\|_2^2
+    \right]
+    \\
+    &\qquad=
+    \mathbb E\!\left[
+        \operatorname{tr}\!\left(
+            \operatorname{Var}\!\left(
+                G^t_{S^t}
+                \,\middle|\,
+                G^t_{A^t},
+                F_D^{t-1}
+            \right)
+        \right)
+    \right]
+    \\
+    &\qquad=
+    \varepsilon_{\mathrm{cond}}(A^t),
+\end{split}
+\]
+which proves Equation~\ref{eq:general_epsilon_cond_definition}.
+This is the irreducible Bayes risk of predicting the inactive gradient from the complete active observation.
+
+\paragraph{The observation square is $\varepsilon_{\mathrm{obs}}(A^t,S^t)$.}
+
+The second squared term is
+\[
+    \mathbb E\!\left[
+        \left\|
+            g^t_{\mathrm{obs}}(G^t_{A^t})
+            -
+            g^t_{S^t\mid A^t}(G^t_{A^t})
+        \right\|_2^2
+    \right].
+\]
+This term is zero when
+\[
+    F_{\mathrm{obs}}^{t-1}
+    =
+    F_D^{t-1},
+\]
+so it is precisely the observation gap in Equation~\ref{eqn:observation_error}:
+\[
+    \varepsilon_{\mathrm{obs}}(A^t,S^t)
+    :=
+    \mathbb E\!\left[
+        \left\|
+            g^t_{\mathrm{obs}}(G^t_{A^t})
+            -
+            g^t_{S^t\mid A^t}(G^t_{A^t})
+        \right\|_2^2
+    \right].
+\]
+
+\paragraph{The model-class square is $\varepsilon_{\mathrm{mspec}}(t,A^t,S^t)$.}
+
+The third squared term is
+\[
+    \mathbb E\!\left[
+        \left\|
+            g^t_{\mathrm{model}}(G^t_{A^t})
+            -
+            g^t_{\mathrm{obs}}(G^t_{A^t})
+        \right\|_2^2
+    \right].
+\]
+This discrepancy remains even with unlimited observed data whenever the chosen model class cannot represent the observable conditional gradient.
+It is therefore the misspecification term in Equation~\ref{eq:define_eps_mspec}.
+
+\paragraph{The finite-sample square is $\varepsilon_{\mathrm{est}}(t,A^t,S^t)$.}
+
+The fourth squared term is
+\[
+    \mathbb E\!\left[
+        \left\|
+            \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+            -
+            g^t_{\mathrm{model}}(G^t_{A^t})
+        \right\|_2^2
+    \right].
+\]
+This is the error caused by fitting the chosen model class from a finite observed history.
+It is therefore the estimation term in Equation~\ref{eq:cov_estimation}.
+No universal time rate is assigned here.
+Any rate for $\varepsilon_{\mathrm{est}}(t,A^t,S^t)$ must be supplied by an estimator-specific result under its own observation, approximation, and concentration conditions.
+
+\paragraph{The Monte Carlo square is $\varepsilon_{\mathrm{noise}}(t,A^t,S^t,n_t)$.}
+
+The fifth squared term is
+\[
+    \mathbb E\!\left[
+        \left\|
+            \widehat g^t_{S^t}
+            -
+            \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+        \right\|_2^2
+    \right].
+\]
+For analytic evaluation,
+\[
+    \widehat g^t_{S^t}
+    =
+    \widehat g^t_{S^t\mid A^t}(G^t_{A^t}),
+\]
+so this term is zero.
+
+For Monte Carlo evaluation, write
+\[
+    \widehat g^t_{S^t}
+    =
+    \frac{1}{n_t}
+    \sum_{j=1}^{n_t}
+    G^{t,(j)}_{S^t},
+\]
+where
+\[
+    G^{t,(j)}_{S^t}
+    \sim
+    \widehat P_t\!\left(
+        G^t_{S^t}
+        \,\middle|\,
+        G^t_{A^t}
+    \right).
+\]
+Under Assumption~\ref{assump:monte_carlo_iid},
+\[
+\begin{split}
+    &\operatorname{Var}\!\left(
+        \widehat g^t_{S^t}
+        \,\middle|\,
+        \widehat P_t,
+        G^t_{A^t},
+        F_{\mathrm{obs}}^{t-1}
+    \right)
+    \\
+    &\qquad=
+    \frac{1}{n_t}
+    \operatorname{Var}_{\widehat P_t}\!\left(
+        G^t_{S^t}
+        \,\middle|\,
+        G^t_{A^t}
+    \right).
+\end{split}
+\]
+Taking traces and expectations proves Equation~\ref{eq:define_eps_noise_mc}.
+
+\paragraph{The four cross terms containing the conditional residual vanish.}
+
+By the definition of $g^t_{S^t\mid A^t}$,
+\begin{equation}
+\label{eq:conditional_residual_centred}
+\begin{split}
+    &\mathbb E\!\left[
+        g^t_{S^t\mid A^t}(G^t_{A^t})
+        -
+        G^t_{S^t}
+        \,\middle|\,
+        G^t_{A^t},
+        F_D^{t-1}
+    \right]
+    \\
+    &\qquad=
+    0.
+\end{split}
+\end{equation}
+
+By Assumption~\ref{assump:filter}, the observation, model-class, and finite-sample residuals are measurable with respect to $(G^t_{A^t},F_D^{t-1})$.
+Therefore Equation~\ref{eq:conditional_residual_centred} makes their three cross terms with the conditional residual equal to zero.
+
+For analytic evaluation, the Monte Carlo residual is zero.
+For Monte Carlo evaluation, Assumption~\ref{assump:monte_carlo_iid} makes it conditionally centred and independent of the current realised inactive gradient after the fitted model and active observation are fixed.
+Therefore the fourth cross term containing the conditional residual is also zero.
+
+\paragraph{The three remaining cross terms containing the observation residual vanish.}
+
+Because Assumption~\ref{assump:filter} gives
+\[
+    F_{\mathrm{obs}}^{t-1}
+    \subseteq
+    F_D^{t-1},
+\]
+the tower property gives
+\[
+\begin{split}
+    &\mathbb E\!\left[
+        g^t_{S^t\mid A^t}(G^t_{A^t})
+        \,\middle|\,
+        G^t_{A^t},
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \\
+    &\qquad=
+    g^t_{\mathrm{obs}}(G^t_{A^t}).
+\end{split}
+\]
+Therefore,
+\begin{equation}
+\label{eq:observation_residual_centred}
+\begin{split}
+    &\mathbb E\!\left[
+        g^t_{\mathrm{obs}}(G^t_{A^t})
+        -
+        g^t_{S^t\mid A^t}(G^t_{A^t})
+        \,\middle|\,
+        G^t_{A^t},
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \\
+    &\qquad=
+    0.
+\end{split}
+\end{equation}
+
+By Assumption~\ref{assump:filter}, the model-class and finite-sample residuals are measurable with respect to $(G^t_{A^t},F_{\mathrm{obs}}^{t-1})$.
+Each cross term is set to zero only when one residual is centred with respect to a sigma-field containing the other factor; otherwise it is retained or bounded by Cauchy--Schwarz.
+Equation~\ref{eq:observation_residual_centred} therefore makes their two cross terms with the observation residual equal to zero.
+The remaining observation--Monte Carlo cross term is zero by Assumption~\ref{assump:monte_carlo_iid}.
+
+\paragraph{The two remaining Monte Carlo cross terms vanish.}
+
+Assumption~\ref{assump:monte_carlo_iid} gives
+\[
+\begin{split}
+    &\mathbb E\!\left[
+        \widehat g^t_{S^t}
+        -
+        \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+        \,\middle|\,
+        \widehat P_t,
+        G^t_{A^t},
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \\
+    &\qquad=
+    0.
+\end{split}
+\]
+The model-class and finite-sample residuals are fixed under this conditioning.
+Consequently, both of their cross terms with the Monte Carlo residual are zero.
+
+\paragraph{The misspecification--estimation cross term remains.}
+
+The only cross term not removed by conditional centring is
+\[
+\begin{split}
+    &2
+    \mathbb E\!\left[
+        \left\langle
+            g^t_{\mathrm{model}}(G^t_{A^t})
+            -
+            g^t_{\mathrm{obs}}(G^t_{A^t}),
+            \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+            -
+            g^t_{\mathrm{model}}(G^t_{A^t})
+        \right\rangle
+    \right].
+\end{split}
+\]
+This is the interaction between permanent model-class error and finite-history estimation error.
+The existing assumptions do not fix its sign.
+Applying Cauchy--Schwarz gives
+\[
+\begin{split}
+    &2
+    \mathbb E\!\left[
+        \left\langle
+            g^t_{\mathrm{model}}(G^t_{A^t})
+            -
+            g^t_{\mathrm{obs}}(G^t_{A^t}),
+            \widehat g^t_{S^t\mid A^t}(G^t_{A^t})
+            -
+            g^t_{\mathrm{model}}(G^t_{A^t})
+        \right\rangle
+    \right]
+    \\
+    &\qquad\le
+    2
+    \sqrt{
+        \varepsilon_{\mathrm{mspec}}(t,A^t,S^t)
+        \varepsilon_{\mathrm{est}}(t,A^t,S^t)
+    }.
+\end{split}
+\]
+If an estimator-specific result supplies a rate for $\varepsilon_{\mathrm{est}}$, the displayed Cauchy--Schwarz bound transfers that rate to the interaction term.
+The generic decomposition itself assumes no universal time rate.
+In the well-specified case,
+\[
+    \varepsilon_{\mathrm{mspec}}(t,A^t,S^t)
+    =
+    0,
+\]
+so the interaction vanishes exactly.
+
+\paragraph{Collect the terms that naturally remain.}
+
+Substituting the five squared-term definitions and all cross-term calculations into Equation~\ref{eq:full_error_square} gives the exact mean-squared identity.
+Applying the Cauchy--Schwarz bound to its remaining interaction gives Equation~\ref{eq:error_decomp_main}.
+
+Because the active block is exact, $\widetilde G^t_{A^t}-G^t_{A^t}=0$, so the full-vector reconstruction difference and inactive-block difference have the same squared norm.
+This completes the proof.
+
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:population_error_reconstruction_expansion}]
+\label{proof:population_error_reconstruction_expansion}
+Under Assumption~\ref{assump:filter}, condition on $F_{\mathrm{obs}}^{t-1}$.
+Proposition~\ref{prop:reconstruction_population_bridge} gives
+\[
+    \operatorname{MSE}_{\mathrm{pop}}^t
+    \le
+    2\operatorname{MSE}_{\mathrm{rec}}^t
+    +
+    2\mathbb E\!\left[\|G_D^t-\nabla_D\mathcal L(\theta^t)\|_2^2\,\middle|\,F_{\mathrm{obs}}^{t-1}\right].
+\]
+Take total expectations.
+This gives
+\[
+    \mathbb E[\operatorname{MSE}_{\mathrm{pop}}^t]
+    \le
+    2\mathbb E[\operatorname{MSE}_{\mathrm{rec}}^t]
+    +
+    2\mathbb E\!\left[\|G_D^t-\nabla_D\mathcal L(\theta^t)\|_2^2\right].
+\]
+Proposition~\ref{theorem:general_error_decomp} and Equation~\ref{eq:error_decomp_main} give
+\[
+    \mathbb E[\operatorname{MSE}_{\mathrm{rec}}^t]
+    \le
+    \mathbb E\!\left[\operatorname{MSE}_{\mathrm{rec}}^t\right].
+\]
+Substitute this inequality into the preceding display.
+Then
+\[
+    \mathbb E[\operatorname{MSE}_{\mathrm{pop}}^t]
+    \le
+    2\mathbb E\!\left[\|G_D^t-\nabla_D\mathcal L(\theta^t)\|_2^2\right]
+    +
+    2\mathbb E\!\left[\operatorname{MSE}_{\mathrm{rec}}^t\right].
+\]
+This is Equation~\ref{eq:population_error_reconstruction_expansion}.
+The inequality is conservative because Equation~\ref{eq:population_reconstruction_mse_identity} retains the exact cross term instead of bounding it.
+\end{proof}
+
+\subsubsection{Conditional Variance}
+\begin{proof}[Proof of Proposition~\ref{thm:ball_radius}]
+\label{proof:ball_radius}
+Assume Assumption \ref{assump:best_linear_predictor}.
+Write $X:=G^t_S$, $Y:=G^t_A$, $m(Y):=\mathbb{E}\bigl[X\big|Y\bigr]$, and $R:=X-m(Y)$.
+By definition of $R$,
+\[
+    X=m(Y)+R.
+\]
+Take conditional expectation given $Y$.
+We have $\mathbb{E}\bigl[R\big|Y\bigr]=0$ because $m(Y)=\mathbb{E}\bigl[X\big|Y\bigr]$.
+Write the conditional covariance as
+\[
+    \operatorname{Var}(X\mid Y)=\mathbb{E}\bigl[(X-m(Y))(X-m(Y))^\top\big|Y\bigr].
+\]
+Substitute $R=X-m(Y)$ to get
+\[
+    \operatorname{Var}(X\mid Y)=\mathbb{E}\bigl[RR^\top\big|Y\bigr].
+\]
+Take expectation to get
+\[
+    \mathbb{E}\bigl[\operatorname{Var}(X\mid Y)\bigr]=\mathbb{E}\bigl[RR^\top\bigr].
+\]
+Now expand the unconditional covariance of $X$.
+We have
+\[
+    \operatorname{Var}(X)=\mathbb{E}\bigl[(X-\mathbb{E}[X])(X-\mathbb{E}[X])^\top\bigr].
+\]
+Write $\mathbb{E}[X]=\mathbb{E}\bigl[m(Y)\bigr]$.
+Write $X-\mathbb{E}[X]=(m(Y)-\mathbb{E}[m(Y)])+R$.
+Substitute this into the previous line to get
+\[
+    \operatorname{Var}(X)
+    =
+    \mathbb{E}\bigl[\bigl((m(Y)-\mathbb{E}[m(Y)])+R\bigr)\bigl((m(Y)-\mathbb{E}[m(Y)])+R\bigr)^\top\bigr].
+\]
+Expand the product to get
+\[
+    \operatorname{Var}(X)
+    =
+    \mathbb{E}\bigl[(m(Y)-\mathbb{E}[m(Y)])(m(Y)-\mathbb{E}[m(Y)])^\top\bigr]
+    +
+    \mathbb{E}\bigl[RR^\top\bigr]
+    +
+    \mathbb{E}\bigl[(m(Y)-\mathbb{E}[m(Y)])R^\top\bigr]
+    +
+    \mathbb{E}\bigl[R(m(Y)-\mathbb{E}[m(Y)])^\top\bigr].
+\]
+The cross terms are zero.
+For the first cross term, take conditional expectation given $Y$ to get
+\[
+    \mathbb{E}\bigl[(m(Y)-\mathbb{E}[m(Y)])R^\top\bigr]
+    =
+    \mathbb{E}\bigl[\mathbb{E}\bigl[(m(Y)-\mathbb{E}[m(Y)])R^\top\big|Y\bigr]\bigr]
+    =
+    \mathbb{E}\bigl[(m(Y)-\mathbb{E}[m(Y)])\mathbb{E}\bigl[R^\top\big|Y\bigr]\bigr]
+    =
+    0.
+\]
+The second cross term is the transpose of the first, so it is also zero.
+Therefore,
+\[
+    \operatorname{Var}(X)
+    =
+    \operatorname{Var}(m(Y))
+    +
+    \mathbb{E}\bigl[RR^\top\bigr].
+\]
+Substitute $\mathbb{E}\bigl[RR^\top\bigr]=\mathbb{E}\bigl[\operatorname{Var}(X\mid Y)\bigr]$ to get
+\[
+    \operatorname{Var}(X)
+    =
+    \operatorname{Var}\bigl(\mathbb{E}\bigl[X\big|Y\bigr]\bigr)
+    +
+    \mathbb{E}\bigl[\operatorname{Var}(X\mid Y)\bigr].
+\]
+Rearrange to get
+\[
+    \mathbb{E}\bigl[\operatorname{Var}(X\mid Y)\bigr]
+    =
+    \operatorname{Var}(X)-\operatorname{Var}\bigl(\mathbb{E}\bigl[X\big|Y\bigr]\bigr).
+\]
+Both covariance matrices on the right-hand side are positive semidefinite, so
+\[
+    \mathbb{E}\bigl[\operatorname{Var}(X\mid Y)\bigr]\preceq \operatorname{Var}(X).
+\]
+Take traces to get
+\[
+    \operatorname{tr}\Bigl(\mathbb{E}\bigl[\operatorname{Var}(X\mid Y)\bigr]\Bigr)\le \operatorname{tr}\bigl(\operatorname{Var}(X)\bigr).
+\]
+By the definitions of $\mathcal{R}_{CAT}$ and $\mathcal{R}_{SGD}$, this is $\mathcal{R}_{CAT}\le \mathcal{R}_{SGD}$.
+If $\operatorname{Var}\bigl(\mathbb{E}[X\mid Y]\bigr)$ is non-zero, then the subtraction is strict in trace, so $\mathcal{R}_{CAT}<\mathcal{R}_{SGD}$.
+This completes the proof.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{lemma:epsilon_cond_equals_vrb}]
+\label{proof:reconstruction_rao_blackwell}
+Under Assumption~\ref{assump:filter}, condition on $F_{\mathrm{obs}}^{t-1}$.
+Let
+\[
+    \mathcal C_t
+    :=
+    \sigma\!\left(
+        F_{\mathrm{obs}}^{t-1},
+        G_{A^t}^t
+    \right).
+\]
+Exact CAT is $\widehat G_{\mathrm{RB}}^t=\mathbb E[G_D^t\mid\mathcal C_t]$.
+The conditional reconstruction MSE is
+\[
+\begin{split}
+    &\mathbb E\!\left[
+        \|\widehat G_{\mathrm{RB}}^t-G_D^t\|_2^2
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \\
+    &\quad=
+    \mathbb E\!\left[
+        \mathbb E\!\left[
+            \|G_D^t-\mathbb E[G_D^t\mid\mathcal C_t]\|_2^2
+            \,\middle|\,
+            \mathcal C_t
+        \right]
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right].
+\end{split}
+\]
+The inner expectation is the trace of $\operatorname{Var}(G_D^t\mid\mathcal C_t)$.
+The active block is observed exactly, so only the inactive block contributes.
+Therefore the expression equals $\mathcal V_{\mathrm{res}}^t(A^t)$.
+Taking total expectation gives the stated observed-information reconstruction risk.
+The complete-information decomposition in Proposition~\ref{theorem:general_error_decomp} splits this risk into $\varepsilon_{\mathrm{cond}}(A^t)+\varepsilon_{\mathrm{obs}}(A^t,S^t)$.
+If $F_{\mathrm{obs}}^{t-1}=F_D^{t-1}$, the observation term is zero.
+Finally, conditional total variance gives
+\[
+\begin{split}
+    &\operatorname{tr}\operatorname{Var}(G_D^t\mid F_{\mathrm{obs}}^{t-1})
+    -
+    \operatorname{tr}\operatorname{Var}(\widehat G_{\mathrm{RB}}^t\mid F_{\mathrm{obs}}^{t-1})
+    \\
+    &\quad=
+    \mathcal V_{\mathrm{res}}^t(A^t).
+\end{split}
+\]
+This proves all displayed identities in Proposition~\ref{lemma:epsilon_cond_equals_vrb}.
+\end{proof}
+
+
+\subsection{Master Equation and Selection Interface}
+\begin{proof}[Proof of Proposition~\ref{prop:proxy_value_selector}]
+\label{proof:proxy_value_selector}
+Let $A_\star^t$ maximise $Q^t(A)-\lambda_tC^t(A)$ over $\mathcal A_t$.
+The uniform proxy error gives
+\[
+    Q^t(\widehat A^t)
+    \ge
+    \widehat Q^t(\widehat A^t)-\delta_{\mathrm{proxy}}^t.
+\]
+Optimality of $\widehat A^t$ for the proxy score gives
+\[
+\begin{split}
+    \widehat Q^t(\widehat A^t)-\lambda_tC^t(\widehat A^t)
+    \ge
+    \widehat Q^t(A_\star^t)-\lambda_tC^t(A_\star^t).
+\end{split}
+\]
+The uniform proxy error also gives
+\[
+    \widehat Q^t(A_\star^t)
+    \ge
+    Q^t(A_\star^t)-\delta_{\mathrm{proxy}}^t.
+\]
+Combining the three inequalities yields
+\[
+\begin{split}
+    Q^t(\widehat A^t)-\lambda_tC^t(\widehat A^t)
+    \ge
+    Q^t(A_\star^t)-\lambda_tC^t(A_\star^t)-2\delta_{\mathrm{proxy}}^t.
+\end{split}
+\]
+This is Equation~\ref{eq:proxy_value_regret}.
+\end{proof}
+
+
+\subsection{Dependence Tracking}
+\subsubsection{Stationary Location--Scale Drift}
+\begin{proof}[Proof of Proposition~\ref{thm:general_stationary-copula}]
+\label{proof:general_stationary-copula}
+Assume Assumptions~\ref{assump:margins_stationary_copula} and~\ref{assump:Lipschitz}.
+Use Equation~\ref{eq:iterate_drift} for the iterate-motion bound invoked by Proposition~\ref{thm:general_stationary-copula}.
+By Assumption~\ref{assump:margins_stationary_copula}, write $G_D^t=\mu(\theta^t)+\sigma^t Z^t$.
+Under the stationary-dependence assumption, the standardised draws $Z^t$ share the same conditional law and fixed correlation $r$.
+The draws need not be the same random variable across iterations.
+By linearity of covariance under affine maps,
+\[
+    \Sigma^t = \operatorname{Cov}(G^t\mid F_D^{t-1})=\operatorname{Cov}(\mu^t(\theta^t)+\sigma^t Z^t\mid F_D^{t-1})=\sigma^t r\sigma^t.
+\]
+This is the displayed expression for $\Sigma^t$.
+For the drift, start from $\Sigma^t=\sigma^t r\sigma^t$ and $\Sigma^{t-1}=\sigma^{t-1} r\sigma^{t-1}$.
+Subtract to get
+\[
+	\Sigma^t-\Sigma^{t-1}=\sigma^t r\sigma^t-\sigma^{t-1} r\sigma^{t-1}.
+\]
+Add and subtract $\sigma^{t-1} r\sigma^t$ to get
+\[
+	\Sigma^t-\Sigma^{t-1}=\sigma^t r\sigma^t-\sigma^{t-1} r\sigma^t+\sigma^{t-1} r\sigma^t-\sigma^{t-1} r\sigma^{t-1}.
+\]
+Factor terms to get
+\[
+	\Sigma^t-\Sigma^{t-1}=(\sigma^t-\sigma^{t-1})r\sigma^t+\sigma^{t-1}r(\sigma^t-\sigma^{t-1}).
+\]
+Take the spectral/operator norm and apply the triangle inequality and submultiplicativity to get
+\[
+    \|\Sigma^t-\Sigma^{t-1}\|_{\mathrm{op}}
+    \le
+    \|\sigma^t-\sigma^{t-1}\|_{\mathrm{op}}\|r\|_{\mathrm{op}}\|\sigma^t\|_{\mathrm{op}}
+    +
+    \|\sigma^{t-1}\|_{\mathrm{op}}\|r\|_{\mathrm{op}}\|\sigma^t-\sigma^{t-1}\|_{\mathrm{op}}.
+\]
+By Assumption \ref{assump:Lipschitz}, $\|\sigma^t\|_{\mathrm{op}}\le\sigma_{\max}$ and $\|\sigma^{t-1}\|_{\mathrm{op}}\le\sigma_{\max}$.
+Because the spectral norm of a diagonal matrix is its largest absolute diagonal entry and differences are element-wise, the norm of the difference is the max difference in the diagonal elements.
+\[
+    \|\sigma^t-\sigma^{t-1}\|_{\mathrm{op}}
+    =
+    \max_{1\le i\le d}\left|\sigma_i(\theta^t)-\sigma_i(\theta^{t-1})\right|.
+\]
+By Assumption \ref{assump:Lipschitz}, $|\sigma_i(\theta^t)-\sigma_i(\theta^{t-1})|\le L_\sigma\|\theta^t-\theta^{t-1}\|_2 = L_\sigma\Delta_\theta^t$ for each $i$, so
+\[
+	 \|\sigma^t-\sigma^{t-1}\|_{\mathrm{op}}\le L_\sigma\Delta_\theta^t.
+\]
+Substitute these bounds to get
+\[
+    \|\Sigma^t-\Sigma^{t-1}\|_{\mathrm{op}}
+    \le
+    2\sigma_{\max}L_\sigma\|r\|_{\mathrm{op}}\Delta_\theta^t,
+\]
+which is Equation \ref{eq:cov-drift-general}.
+By Equation \ref{eq:iterate_drift},
+\[
+	\Delta_\theta^t= \|\theta^t-\theta^{t-1}\|_2
+	=
+	 \|\theta^{t-1}-\eta_{t-1}(\nabla \mathcal{L}(\theta^{t-1})+e_{\mathrm{pop}}^{t-1})-\theta^{t-1}\|_2
+	=
+	\eta_{t-1} \|\nabla \mathcal{L}(\theta^{t-1})+e_{\mathrm{pop}}^{t-1}\|_2.
+\]
+By the triangle inequality,
+\[
+	\Delta_\theta^t\le \eta_{t-1}(\|\nabla \mathcal{L}(\theta^{t-1})\|_2+\|e_{\mathrm{pop}}^{t-1}\|_2).
+\]
+Substitute this into Equation \ref{eq:cov-drift-general} to get Equation \ref{eq:cov-drift-update-general},
+\[
+    \|\Sigma^t-\Sigma^{t-1}\|_{\mathrm{op}}
+    \le
+    2\sigma_{\max}L_\sigma\|r\|_{\mathrm{op}}\eta_{t-1}
+    \left(\|\nabla \mathcal{L}(\theta^{t-1})\|_2+\|e_{\mathrm{pop}}^{t-1}\|_2\right).
+\]
+This completes the proof.
+\end{proof}
+
+\subsubsection{Gaussian specialisation of covariance drift}
+\begin{proof}[Proof of Corollary~\ref{theorem:gaussian_stationary-copula}]
+\label{proof:gaussian_stationary-copula}
+Under the stated Gaussian/MVN specialisation, the conditional covariance has the location--scale form
+We have $\Sigma^t=\sigma^t r\sigma^t$ with the same fixed correlation matrix $r$ used in Proposition~\ref{thm:general_stationary-copula}.
+Therefore Equation~\ref{eq:cov-drift-gaussian} follows from Equations~\ref{eq:cov-drift-general} and~\ref{eq:cov-drift-update-general}.
+No separate estimator-consistency conclusion is implied.
+\end{proof}
+
+
+\subsection{Markov-Blanket Result}
+\begin{proof}[Proof of Proposition~\ref{prop:gaussian_markov_blanket_completion}]
+\label{proof:gaussian_markov_blanket_completion}
+Under the proposition's assumptions, condition on $F_{\mathrm{obs}}^{t-1}$.
+The conditional mean $\mu^t$, covariance $\Sigma^t$, and precision $\Omega^t$ are then fixed.
+Partition the centred vector as
+\[
+    X_i
+    :=
+    G_i^t-\mu_i^t,
+    \qquad
+    X_{-i}
+    :=
+    G_{D\setminus\{i\}}^t-\mu_{D\setminus\{i\}}^t.
+\]
+The terms in the Gaussian log density that depend on $X_i$ are
+\[
+    -\frac12
+    \Omega_{ii}^tX_i^2
+    -
+    X_i\Omega_{i,-i}^tX_{-i}.
+\]
+Complete the square:
+\[
+\begin{split}
+    &-\frac12
+    \Omega_{ii}^tX_i^2
+    -
+    X_i\Omega_{i,-i}^tX_{-i}
+    \\
+    &\quad=
+    -\frac12
+    \Omega_{ii}^t
+    \left(
+        X_i
+        +
+        (\Omega_{ii}^t)^{-1}
+        \Omega_{i,-i}^tX_{-i}
+    \right)^2
+    +
+    C(X_{-i}),
+\end{split}
+\]
+where $C(X_{-i})$ does not depend on $X_i$.
+Therefore the conditional distribution of $X_i$ given $X_{-i}$ is Gaussian with mean
+\[
+    -(\Omega_{ii}^t)^{-1}
+    \Omega_{i,-i}^tX_{-i}
+\]
+and variance $(\Omega_{ii}^t)^{-1}$.
+By definition of $B_i^t$, the entries of $\Omega_{i,-i}^t$ outside $B_i^t$ are zero.
+Hence
+\[
+    \Omega_{i,-i}^tX_{-i}
+    =
+    \Omega_{iB_i^t}^tX_{B_i^t}.
+\]
+Adding back $\mu_i^t$ proves Equation~\ref{eq:gaussian_markov_blanket_mean}.
+The completed-square coefficient proves Equation~\ref{eq:gaussian_markov_blanket_variance}.
+For a multivariate normal distribution, zero precision entries encode conditional independence.
+If $B(S^t)$ separates $S^t$ from $A^t\setminus B(S^t)$ in the precision graph, the corresponding off-separator precision block is zero.
+The Gaussian conditional-independence criterion then gives the displayed separator statement.
+\end{proof}
+
+\subsection{Distribution-specific consequences}
+\subsubsection{MVN error decomposition}
+\begin{proof}[Proof of Corollary~\ref{theorem:gaussian_error_decomp}]
+\label{proof:gaussian_error_convergence}
+Under the multivariate-normal regime of Assumption~\ref{assump:gaussian_copula}, block conditioning gives
+\[
+    \mathbb E\!\left[G^t_{S^t}\mid F_D^{t-1},G^t_{A^t}\right]
+    =
+    \mu^t_{S^t}
+    +
+    \Sigma^t_{S^tA^t}(\Sigma^t_{A^tA^t})^{-1}
+    (G^t_{A^t}-\mu^t_{A^t}),
+\]
+and
+\[
+    \operatorname{Var}\!\left(G^t_{S^t}\mid F_D^{t-1},G^t_{A^t}\right)
+    =
+    \Sigma^t_{S^tS^t}
+    -
+    \Sigma^t_{S^tA^t}(\Sigma^t_{A^tA^t})^{-1}\Sigma^t_{A^tS^t}.
+\]
+Taking the trace of the latter gives Equation~\ref{eq:gaussian_epsilon_cond_definition}.
+The remaining terms are not changed by Gaussianity.
+Applying Proposition~\ref{theorem:general_error_decomp} gives the full observation, misspecification, finite-fit or plug-in, cross, and Monte Carlo decomposition in Equation~\ref{eq:error_decomp_main}.
+If the observed and full information sets coincide, the MVN law and its parameters are exact, and the analytic conditional mean is used, each additional term is zero by its definition, leaving only the conditional residual.
+This proves the corollary.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:mvn_stochastic_cat}]
+\label{proof:mvn_stochastic_cat}
+MVN block conditioning gives
+\[
+    \mathbb E\!\left[
+        G_{S^t}^t
+        \middle|
+        F_{\mathrm{obs}}^{t-1},G_{A^t}^t
+    \right]
+    =
+    \nabla_{S^t}\mathcal L(\theta^t)
+    +
+    \Sigma^t_{S^tA^t}(\Sigma^t_{A^tA^t})^{-1}
+    \bigl(G_{A^t}^t-\nabla_{A^t}\mathcal L(\theta^t)\bigr),
+\]
+with conditional covariance $\Sigma^t_{S^t\mid A^t}$.  Therefore Equation~\ref{eq:mvn_exact_cat_direction} is exactly
+\[
+    \mathbb E\!\left[
+        G_D^t
+        \middle|
+        F_{\mathrm{obs}}^{t-1},G_{A^t}^t
+    \right].
+\]
+The tower property yields zero conditional population bias.  Conditional total variance gives
+\[
+    V_{\mathrm{SGD}}^t
+    =
+    V_{\mathrm{CAT}}^t
+    +
+    \operatorname{tr}(\Sigma^t_{S^t\mid A^t}),
+\]
+which proves Equation~\ref{eq:mvn_stochastic_controls}.  Subtracting the conditionally unbiased CAT and SGD instances of Equation~\ref{eq:unbiased_stochastic_cat_one_step} proves Equation~\ref{eq:mvn_sgd_improvement}.  Finally,
+\[
+    \mathbb E\!\left[
+        \|\widetilde G_{D,\mathrm{MVN}}^t\|_2^2
+        \middle|
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    =
+    \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    +V_{\mathrm{CAT}}^t,
+\]
+so the global stochastic controls hold with the stated constants.
+\end{proof}
+
+\paragraph{Covariance plug-in error.}
+\begin{proposition}[Conditional transfer from covariance estimation to plug-in error]
+\label{theorem:CovarianceEstimationCopulaMisspec}
+Suppose the analytic MVN conditional-mean map
+\[
+    T_A(\Sigma,g_A)
+    :=
+    \mu_S+\Sigma_{SA}\Sigma_{AA}^{-1}(g_A-\mu_A)
+\]
+is locally Lipschitz in $\Sigma$ on a set where $\lambda_{\min}(\Sigma_{AA})\ge\lambda_0>0$. If an estimator-specific result supplies
+\[
+    \mathbb E\|\widehat\Sigma^t-\Sigma^t\|_{\mathrm{op}}^2\le r_t,
+\]
+then the corresponding covariance plug-in component satisfies
+\[
+    \varepsilon_{\mathrm{plugin}}^t\le C_A r_t
+\]
+for a finite local constant $C_A$. Model-class misspecification remains the separate term $\varepsilon_{\mathrm{mspec}}^t$; it is not absorbed into $\varepsilon_{\mathrm{plugin}}^t$ or $\varepsilon_{\mathrm{est}}^t$.
+\end{proposition}
+
+\begin{proof}[Proof of Proposition~\ref{theorem:CovarianceEstimationCopulaMisspec}]
+\label{proof:CovarianceEstimationCopulaMisspec}
+The local Lipschitz condition gives
+\[
+    \|T_A(\widehat\Sigma^t,G^t_{A^t})-T_A(\Sigma^t,G^t_{A^t})\|_2
+    \le
+    L_{T,A}(G^t_{A^t})\|\widehat\Sigma^t-\Sigma^t\|_{\mathrm{op}}.
+\]
+Under the stated local moment bound absorbed into $C_A:=\mathbb E[L_{T,A}(G^t_{A^t})^2]$, squaring and taking expectations yields the claim. No universal rate in the optimisation index $t$ follows without the separately supplied covariance-estimation bound $r_t$.
+\end{proof}
+
+\paragraph{Monte Carlo evaluation error.}
+\begin{proposition}[Conditional Monte Carlo mean error]
+\label{theorem:MonteCarloSamplingNoise}
+Let $Y^{t,1},\ldots,Y^{t,n_t}$ be conditionally independent draws from the fitted inactive-block conditional law, given $F_{\mathrm{obs}}^{t-1}$ and $G^t_{A^t}$, with conditional mean $\widehat m_t$ and conditional covariance $\widehat V_t$. For
+\[
+    \overline Y_t:=\frac1{n_t}\sum_{j=1}^{n_t}Y^{t,j},
+\]
+the Monte Carlo component is
+\begin{equation}
+    \label{eq:mc-noise-generic}
+    \varepsilon_{\mathrm{noise}}^t
+    =
+    \frac1{n_t}
+    \mathbb E\!\left[
+        \operatorname{tr}(\widehat V_t)
+    \right].
+\end{equation}
+Any additional rate in $t$ requires a separate plug-in or tracking theorem for $\widehat V_t$.
+\end{proposition}
+
+\begin{proof}[Proof of Proposition~\ref{theorem:MonteCarloSamplingNoise}]
+\label{proof:MonteCarloSamplingNoise}
+Conditionally on $F_{\mathrm{obs}}^{t-1}$ and $G^t_{A^t}$,
+\[
+    \operatorname{Var}(\overline Y_t)
+    =
+    \frac1{n_t}\widehat V_t.
+\]
+The conditional mean is $\widehat m_t$, so the conditional mean-squared Monte Carlo deviation is $n_t^{-1}\operatorname{tr}(\widehat V_t)$. Taking the outer expectation proves Equation~\ref{eq:mc-noise-generic}.
+\end{proof}
+
+\paragraph{Conditional transfer of estimator-specific rates.}
+\begin{proposition}[Rate transfer through the CAT error decomposition]
+\label{theorem:CATConvergenceRate}
+The generic CAT theory does not assign a universal rate to $\varepsilon_{\mathrm{est}}^t$. If separately proved estimator-specific results provide nonnegative bounds
+\[
+    \varepsilon_{\mathrm{obs}}^t\le r_{\mathrm{obs},t},\quad
+    \varepsilon_{\mathrm{mspec}}^t\le r_{\mathrm{mspec},t},\quad
+    \varepsilon_{\mathrm{est}}^t\le r_{\mathrm{est},t},\quad
+    \varepsilon_{\mathrm{noise}}^t\le r_{\mathrm{noise},t},
+\]
+then Proposition~\ref{theorem:general_error_decomp} yields
+\begin{equation}
+\label{eq:error_convergance_with_conditional}
+\begin{split}
+    \mathbb E\!\left[\operatorname{MSE}_{\mathrm{rec}}^t\right]
+    \le{}&
+    \varepsilon_{\mathrm{cond}}^t
+    +r_{\mathrm{obs},t}
+    +r_{\mathrm{mspec},t}
+    +r_{\mathrm{est},t}
+    +2\sqrt{r_{\mathrm{mspec},t}r_{\mathrm{est},t}}
+    +r_{\mathrm{noise},t}.
+\end{split}
+\end{equation}
+Thus any concrete $O(t^{-1})$, $O(t^{-1/2})$, dictionary-size, or Monte Carlo rate is conditional on the matching estimator-specific theorem and effective sample size.
+\end{proposition}
+
+\begin{proof}[Proof of Proposition~\ref{theorem:CATConvergenceRate}]
+\label{proof:CATConvergenceRate}
+Substitute the supplied componentwise bounds into Equation~\ref{eq:error_decomp_main}. The cross term is bounded by monotonicity of the square root. No further estimator-rate claim is used.
+\end{proof}
+
+
+\subsubsection{Student-\(t\)-CAT}
+\label{app:student-t-proofs}
+
+
+
+
+\paragraph{Proof of Proposition~\ref{prop:student-t-conditional-mean}}
+\label{app:proof-student-t-conditional-mean}
+
+\begin{proposition}[Student-\(t\) conditional mean]
+\label{prop:student-t-conditional-mean}
+Under Assumption~\ref{ass:local-student-t}, define
+\[
+    B_{S^t\mid A^t}^{t,\mathrm{St}}
+    :=
+    \Omega_{S^tA^t}^t
+    \left(
+        \Omega_{A^tA^t}^t
+    \right)^{-1}.
+\]
+Then
+\[
+    \mathbb{E}
+    \left[
+        G_{S^t}^t
+        \mid
+        G_{A^t}^t=g_{A^t}^t,
+        F_D^{t-1}
+    \right]
+    =
+    \mu_{S^t}^t
+    +
+    B_{S^t\mid A^t}^{t,\mathrm{St}}
+    \left(
+        g_{A^t}^t-\mu_{A^t}^t
+    \right).
+\]
+\end{proposition}
+
+\begin{proof}
+All quantities below are conditional on \(F_D^{t-1}\). To simplify notation inside the proof, write
+\[
+    A:=A^t,
+    \qquad
+    S:=S^t,
+    \qquad
+    \nu:=\nu_t,
+    \qquad
+    \mu:=\mu_D^t,
+    \qquad
+    \Omega:=\Omega^t.
+\]
+This abbreviation is only local to the proof. The document-level variables remain \(A^t\), \(S^t\), \(\nu_t\), \(\mu_D^t\), and \(\Omega^t\).
+
+The multivariate Student-\(t\) law admits the normal-gamma mixture representation
+\[
+    G_D^t\mid \Lambda
+    \sim
+    \mathcal N
+    \left(
+        \mu,
+        \frac{1}{\Lambda}\Omega
+    \right),
+    \qquad
+    \Lambda
+    \sim
+    \operatorname{Gamma}
+    \left(
+        \frac{\nu}{2},
+        \frac{\nu}{2}
+    \right),
+\]
+where the gamma distribution is parameterised by shape and rate. Partition
+\[
+    \mu
+    =
+    \begin{pmatrix}
+        \mu_A\\
+        \mu_S
+    \end{pmatrix},
+    \qquad
+    \Omega
+    =
+    \begin{pmatrix}
+        \Omega_{AA} & \Omega_{AS}\\
+        \Omega_{SA} & \Omega_{SS}
+    \end{pmatrix}.
+\]
+Conditional on \(\Lambda=\lambda\), the random vector \(G_D^t\) is Gaussian. Hence the Gaussian conditioning formula gives
+\[
+\begin{split}
+    G_S^t
+    \mid
+    G_A^t=g_A,
+    \Lambda=\lambda
+    &\sim
+    \mathcal N
+    \left(
+        \mu_S
+        +
+        \Omega_{SA}
+        \Omega_{AA}^{-1}
+        (g_A-\mu_A),
+        \frac{1}{\lambda}
+        \Omega_{S\mid A}
+    \right),
+\end{split}
+\]
+where
+\[
+    \Omega_{S\mid A}
+    :=
+    \Omega_{SS}
+    -
+    \Omega_{SA}
+    \Omega_{AA}^{-1}
+    \Omega_{AS}.
+\]
+Therefore,
+\[
+\begin{split}
+    \mathbb{E}
+    \left[
+        G_S^t
+        \mid
+        G_A^t=g_A,
+        \Lambda=\lambda
+    \right]
+    &=
+    \mu_S
+    +
+    \Omega_{SA}
+    \Omega_{AA}^{-1}
+    (g_A-\mu_A).
+\end{split}
+\]
+The right-hand side does not depend on \(\lambda\). Applying the tower property with respect to the posterior law of \(\Lambda\mid G_A^t=g_A\), we obtain
+\[
+\begin{split}
+    \mathbb{E}
+    \left[
+        G_S^t
+        \mid
+        G_A^t=g_A
+    \right]
+    &=
+    \mathbb{E}
+    \left[
+        \mathbb{E}
+        \left[
+            G_S^t
+            \mid
+            G_A^t=g_A,
+            \Lambda
+        \right]
+        \mid
+        G_A^t=g_A
+    \right]
+    \\
+    &=
+    \mathbb{E}
+    \left[
+        \mu_S
+        +
+        \Omega_{SA}
+        \Omega_{AA}^{-1}
+        (g_A-\mu_A)
+        \mid
+        G_A^t=g_A
+    \right]
+    \\
+    &=
+    \mu_S
+    +
+    \Omega_{SA}
+    \Omega_{AA}^{-1}
+    (g_A-\mu_A).
+\end{split}
+\]
+Returning to document notation,
+\[
+    \mathbb{E}
+    \left[
+        G_{S^t}^t
+        \mid
+        G_{A^t}^t=g_{A^t}^t,
+        F_D^{t-1}
+    \right]
+    =
+    \mu_{S^t}^t
+    +
+    \Omega_{S^tA^t}^t
+    \left(
+        \Omega_{A^tA^t}^t
+    \right)^{-1}
+    \left(
+        g_{A^t}^t-\mu_{A^t}^t
+    \right).
+\]
+Finally, since
+\[
+    \Sigma^t
+    =
+    \frac{\nu_t}{\nu_t-2}\Omega^t,
+\]
+the scalar factor cancels in the regression matrix, giving
+\[
+    \Omega_{S^tA^t}^t
+    \left(
+        \Omega_{A^tA^t}^t
+    \right)^{-1}
+    =
+    \Sigma_{S^tA^t}^t
+    \left(
+        \Sigma_{A^tA^t}^t
+    \right)^{-1}.
+\]
+This proves the claim.
+\end{proof}
+
+
+\paragraph{Proof of Proposition~\ref{prop:student-t-conditional-covariance}}
+\label{app:proof-student-t-conditional-covariance}
+
+\begin{proposition}[Student-\(t\) conditional law and residual covariance]
+\label{prop:student-t-conditional-covariance}
+Under Assumption~\ref{ass:local-student-t}, define
+\[
+    \delta_{A^t}^{t,\Omega}
+    :=
+    \left(
+        g_{A^t}^t-\mu_{A^t}^t
+    \right)^\top
+    \left(
+        \Omega_{A^tA^t}^t
+    \right)^{-1}
+    \left(
+        g_{A^t}^t-\mu_{A^t}^t
+    \right).
+\]
+Then
+\[
+    G_{S^t}^t
+    \mid
+    G_{A^t}^t=g_{A^t}^t,
+    F_D^{t-1}
+    \sim
+    t_{\nu_t+|A^t|}
+    \left(
+        m_{S^t\mid A^t}^{t,\mathrm{St}}(g_{A^t}^t),
+        \frac{
+            \nu_t+\delta_{A^t}^{t,\Omega}
+        }{
+            \nu_t+|A^t|
+        }
+        \Omega_{S^t\mid A^t}^t
+    \right),
+\]
+and
+\[
+    \mathbb{E}
+    \left[
+        \operatorname{Var}
+        \left(
+            G_{S^t}^t
+            \mid
+            G_{A^t}^t,
+            F_D^{t-1}
+        \right)
+        \mid
+        F_D^{t-1}
+    \right]
+    =
+    \Sigma_{S^t\mid A^t}^t.
+\]
+Consequently,
+\[
+    \varepsilon_{\mathrm{cond}}^{t,\mathrm{St}}(A^t)
+    =
+    \operatorname{tr}
+    \left(
+        \Sigma_{S^t\mid A^t}^t
+    \right).
+\]
+\end{proposition}
+
+\begin{proof}
+Again condition on \(F_D^{t-1}\) and use the local abbreviations
+\[
+    A:=A^t,\quad
+    S:=S^t,\quad
+    \nu:=\nu_t,\quad
+    \mu:=\mu_D^t,\quad
+    \Omega:=\Omega^t.
+\]
+From the normal-gamma representation,
+\[
+    G_D^t\mid \Lambda
+    \sim
+    \mathcal N
+    \left(
+        \mu,
+        \frac{1}{\Lambda}\Omega
+    \right),
+    \qquad
+    \Lambda
+    \sim
+    \operatorname{Gamma}
+    \left(
+        \frac{\nu}{2},
+        \frac{\nu}{2}
+    \right).
+\]
+The marginal active block satisfies
+\[
+    G_A^t\mid \Lambda
+    \sim
+    \mathcal N
+    \left(
+        \mu_A,
+        \frac{1}{\Lambda}\Omega_{AA}
+    \right).
+\]
+The Gaussian likelihood of \(G_A^t=g_A\) given \(\Lambda=\lambda\) is proportional to
+\[
+\begin{split}
+    p(g_A\mid \lambda)
+    &\propto
+    \lambda^{|A|/2}
+    \exp
+    \left(
+        -
+        \frac{\lambda}{2}
+        (g_A-\mu_A)^\top
+        \Omega_{AA}^{-1}
+        (g_A-\mu_A)
+    \right)
+    \\
+    &=
+    \lambda^{|A|/2}
+    \exp
+    \left(
+        -
+        \frac{\lambda}{2}
+        \delta_A^\Omega
+    \right),
+\end{split}
+\]
+where
+\[
+    \delta_A^\Omega
+    :=
+    (g_A-\mu_A)^\top
+    \Omega_{AA}^{-1}
+    (g_A-\mu_A).
+\]
+The prior density of \(\Lambda\) is proportional to
+\[
+    p(\lambda)
+    \propto
+    \lambda^{\nu/2-1}
+    \exp
+    \left(
+        -
+        \frac{\nu}{2}\lambda
+    \right).
+\]
+Therefore the posterior density is proportional to
+\[
+\begin{split}
+    p(\lambda\mid g_A)
+    &\propto
+    p(g_A\mid \lambda)p(\lambda)
+    \\
+    &\propto
+    \lambda^{|A|/2}
+    \exp
+    \left(
+        -
+        \frac{\lambda}{2}
+        \delta_A^\Omega
+    \right)
+    \lambda^{\nu/2-1}
+    \exp
+    \left(
+        -
+        \frac{\nu}{2}\lambda
+    \right)
+    \\
+    &=
+    \lambda^{(\nu+|A|)/2-1}
+    \exp
+    \left(
+        -
+        \frac{\nu+\delta_A^\Omega}{2}\lambda
+    \right).
+\end{split}
+\]
+Hence
+\[
+    \Lambda
+    \mid
+    G_A^t=g_A
+    \sim
+    \operatorname{Gamma}
+    \left(
+        \frac{\nu+|A|}{2},
+        \frac{\nu+\delta_A^\Omega}{2}
+    \right).
+\]
+From Gaussian conditioning,
+\[
+    G_S^t
+    \mid
+    G_A^t=g_A,
+    \Lambda=\lambda
+    \sim
+    \mathcal N
+    \left(
+        m_{S\mid A}^{\mathrm{St}}(g_A),
+        \frac{1}{\lambda}
+        \Omega_{S\mid A}
+    \right).
+\]
+Mixing this Gaussian law over the gamma posterior of \(\Lambda\mid G_A^t=g_A\) gives
+\[
+    G_S^t
+    \mid
+    G_A^t=g_A
+    \sim
+    t_{\nu+|A|}
+    \left(
+        m_{S\mid A}^{\mathrm{St}}(g_A),
+        \frac{\nu+\delta_A^\Omega}{\nu+|A|}
+        \Omega_{S\mid A}
+    \right).
+\]
+The covariance of a \(t_\rho(m,\Omega_0)\) random vector is
+\[
+    \frac{\rho}{\rho-2}\Omega_0
+    \qquad
+    \text{when } \rho>2.
+\]
+Here \(\rho=\nu+|A|\), so
+\[
+\begin{split}
+    \operatorname{Var}
+    \left(
+        G_S^t
+        \mid
+        G_A^t=g_A
+    \right)
+    &=
+    \frac{\nu+|A|}{\nu+|A|-2}
+    \cdot
+    \frac{\nu+\delta_A^\Omega}{\nu+|A|}
+    \Omega_{S\mid A}
+    \\
+    &=
+    \frac{\nu+\delta_A^\Omega}{\nu+|A|-2}
+    \Omega_{S\mid A}.
+\end{split}
+\]
+Taking expectation over \(G_A^t\), we obtain
+\[
+\begin{split}
+    \mathbb{E}
+    \left[
+        \operatorname{Var}
+        \left(
+            G_S^t
+            \mid
+            G_A^t
+        \right)
+    \right]
+    &=
+    \mathbb{E}
+    \left[
+        \frac{\nu+\delta_A^\Omega}{\nu+|A|-2}
+        \Omega_{S\mid A}
+    \right]
+    \\
+    &=
+    \frac{
+        \nu+\mathbb{E}[\delta_A^\Omega]
+    }{
+        \nu+|A|-2
+    }
+    \Omega_{S\mid A}.
+\end{split}
+\]
+Now,
+\[
+\begin{split}
+    \mathbb{E}[\delta_A^\Omega]
+    &=
+    \mathbb{E}
+    \left[
+        (G_A^t-\mu_A)^\top
+        \Omega_{AA}^{-1}
+        (G_A^t-\mu_A)
+    \right]
+    \\
+    &=
+    \operatorname{tr}
+    \left(
+        \Omega_{AA}^{-1}
+        \operatorname{Var}(G_A^t)
+    \right).
+\end{split}
+\]
+Since
+\[
+    \operatorname{Var}(G_A^t)
+    =
+    \frac{\nu}{\nu-2}\Omega_{AA},
+\]
+we have
+\[
+\begin{split}
+    \mathbb{E}[\delta_A^\Omega]
+    &=
+    \operatorname{tr}
+    \left(
+        \Omega_{AA}^{-1}
+        \frac{\nu}{\nu-2}\Omega_{AA}
+    \right)
+    \\
+    &=
+    \frac{\nu}{\nu-2}
+    \operatorname{tr}
+    \left(
+        I_{|A|}
+    \right)
+    \\
+    &=
+    \frac{\nu}{\nu-2}|A|.
+\end{split}
+\]
+Thus
+\[
+\begin{split}
+    \frac{
+        \nu+\mathbb{E}[\delta_A^\Omega]
+    }{
+        \nu+|A|-2
+    }
+    &=
+    \frac{
+        \nu+
+        \frac{\nu}{\nu-2}|A|
+    }{
+        \nu+|A|-2
+    }
+    \\
+    &=
+    \frac{
+        \frac{\nu(\nu-2)}{\nu-2}
+        +
+        \frac{\nu|A|}{\nu-2}
+    }{
+        \nu+|A|-2
+    }
+    \\
+    &=
+    \frac{
+        \frac{\nu(\nu+|A|-2)}{\nu-2}
+    }{
+        \nu+|A|-2
+    }
+    \\
+    &=
+    \frac{\nu}{\nu-2}.
+\end{split}
+\]
+Therefore,
+\[
+    \mathbb{E}
+    \left[
+        \operatorname{Var}
+        \left(
+            G_S^t
+            \mid
+            G_A^t
+        \right)
+    \right]
+    =
+    \frac{\nu}{\nu-2}
+    \Omega_{S\mid A}.
+\]
+But
+\[
+    \Sigma
+    =
+    \frac{\nu}{\nu-2}\Omega,
+\]
+so its Schur complement satisfies
+\[
+\begin{split}
+    \Sigma_{S\mid A}
+    &=
+    \Sigma_{SS}
+    -
+    \Sigma_{SA}
+    \Sigma_{AA}^{-1}
+    \Sigma_{AS}
+    \\
+    &=
+    \frac{\nu}{\nu-2}\Omega_{SS}
+    -
+    \frac{\nu}{\nu-2}\Omega_{SA}
+    \left(
+        \frac{\nu}{\nu-2}\Omega_{AA}
+    \right)^{-1}
+    \frac{\nu}{\nu-2}\Omega_{AS}
+    \\
+    &=
+    \frac{\nu}{\nu-2}
+    \left(
+        \Omega_{SS}
+        -
+        \Omega_{SA}
+        \Omega_{AA}^{-1}
+        \Omega_{AS}
+    \right)
+    \\
+    &=
+    \frac{\nu}{\nu-2}
+    \Omega_{S\mid A}.
+\end{split}
+\]
+Consequently,
+\[
+    \mathbb{E}
+    \left[
+        \operatorname{Var}
+        \left(
+            G_S^t
+            \mid
+            G_A^t
+        \right)
+    \right]
+    =
+    \Sigma_{S\mid A}.
+\]
+Taking traces and returning to document notation gives
+\[
+    \varepsilon_{\mathrm{cond}}^{t,\mathrm{St}}(A^t)
+    =
+    \operatorname{tr}
+    \left(
+        \Sigma_{S^t\mid A^t}^t
+    \right).
+\]
+\end{proof}
+
+
+\paragraph{Proof of Corollary~\ref{thm:student-t-cat-convergence}}
+\label{app:proof-student-t-convergence}
+
+\begin{corollary}[Exact Student-\(t\)-CAT convergence]
+\label{thm:student-t-cat-convergence}
+Suppose Assumptions~\ref{ass:local-student-t}, \ref{ass:smooth-objective}, and \ref{ass:exact-student-t-cat} hold. Let
+\[
+    \theta^{t+1}
+    =
+    \theta^t
+    -
+    \eta
+    \widetilde G_D^{\star,t,\mathrm{St}},
+\]
+where \(0<\eta\le1/L\). Define
+\[
+    V_{\mathrm{CAT}}^{t,\mathrm{St}}(A^t)
+    :=
+    \operatorname{tr}
+    \operatorname{Var}
+    \left(
+        \widetilde G_D^{\star,t,\mathrm{St}}
+        \mid
+        F_D^{t-1}
+    \right).
+\]
+Then, for every \(T\ge1\),
+\[
+    \frac1T
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        \left\|
+            \nabla_D\mathcal L(\theta^t)
+        \right\|_2^2
+    \right]
+    \le
+    \frac{
+        2
+        \left(
+            \mathcal L(\theta^0)-\mathcal L_\star
+        \right)
+    }{
+        \eta T
+    }
+    +
+    \frac{
+        L\eta
+    }{
+        T
+    }
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        V_{\mathrm{CAT}}^{t,\mathrm{St}}(A^t)
+    \right].
+\]
+Moreover,
+\[
+    V_{\mathrm{CAT}}^{t,\mathrm{St}}(A^t)
+    =
+    \operatorname{tr}(\Sigma^t)
+    -
+    \operatorname{tr}
+    \left(
+        \Sigma_{S^t\mid A^t}^t
+    \right).
+\]
+\end{corollary}
+
+\begin{proof}
+By Assumption~\ref{ass:exact-student-t-cat},
+\[
+    \widetilde G_D^{\star,t,\mathrm{St}}
+    =
+    \mathbb{E}
+    \left[
+        G_D^t
+        \mid
+        G_{A^t}^t,
+        F_D^{t-1}
+    \right].
+\]
+Therefore, by the tower property,
+\[
+\begin{split}
+    \mathbb{E}
+    \left[
+        \widetilde G_D^{\star,t,\mathrm{St}}
+        \mid
+        F_D^{t-1}
+    \right]
+    &=
+    \mathbb{E}
+    \left[
+        \mathbb{E}
+        \left[
+            G_D^t
+            \mid
+            G_{A^t}^t,
+            F_D^{t-1}
+        \right]
+        \mid
+        F_D^{t-1}
+    \right]
+    \\
+    &=
+    \mathbb{E}
+    \left[
+        G_D^t
+        \mid
+        F_D^{t-1}
+    \right]
+    \\
+    &=
+    \mu_D^t
+    \\
+    &=
+    \nabla_D\mathcal L(\theta^t).
+\end{split}
+\]
+Thus exact Student-\(t\)-CAT is conditionally unbiased for the population gradient.
+
+By \(L\)-smoothness,
+\[
+\begin{split}
+    \mathcal L(\theta^{t+1})
+    &=
+    L
+    \left(
+        \theta^t
+        -
+        \eta
+        \widetilde G_D^{\star,t,\mathrm{St}}
+    \right)
+    \\
+    &\le
+    \mathcal L(\theta^t)
+    -
+    \eta
+    \left\langle
+        \nabla_D\mathcal L(\theta^t),
+        \widetilde G_D^{\star,t,\mathrm{St}}
+    \right\rangle
+    +
+    \frac{L\eta^2}{2}
+    \left\|
+        \widetilde G_D^{\star,t,\mathrm{St}}
+    \right\|_2^2.
+\end{split}
+\]
+Take conditional expectation given \(F_D^{t-1}\):
+\[
+\begin{split}
+    \mathbb{E}
+    \left[
+        \mathcal L(\theta^{t+1})
+        \mid
+        F_D^{t-1}
+    \right]
+    &\le
+    \mathcal L(\theta^t)
+    -
+    \eta
+    \left\langle
+        \nabla_D\mathcal L(\theta^t),
+        \mathbb{E}
+        \left[
+            \widetilde G_D^{\star,t,\mathrm{St}}
+            \mid
+            F_D^{t-1}
+        \right]
+    \right\rangle
+    \\
+    &\quad+
+    \frac{L\eta^2}{2}
+    \mathbb{E}
+    \left[
+        \left\|
+            \widetilde G_D^{\star,t,\mathrm{St}}
+        \right\|_2^2
+        \mid
+        F_D^{t-1}
+    \right].
+\end{split}
+\]
+Using conditional unbiasedness,
+\[
+    \mathbb{E}
+    \left[
+        \widetilde G_D^{\star,t,\mathrm{St}}
+        \mid
+        F_D^{t-1}
+    \right]
+    =
+    \nabla_D\mathcal L(\theta^t),
+\]
+so
+\[
+\begin{split}
+    \mathbb{E}
+    \left[
+        \mathcal L(\theta^{t+1})
+        \mid
+        F_D^{t-1}
+    \right]
+    &\le
+    \mathcal L(\theta^t)
+    -
+    \eta
+    \left\|
+        \nabla_D\mathcal L(\theta^t)
+    \right\|_2^2
+    \\
+    &\quad+
+    \frac{L\eta^2}{2}
+    \mathbb{E}
+    \left[
+        \left\|
+            \widetilde G_D^{\star,t,\mathrm{St}}
+        \right\|_2^2
+        \mid
+        F_D^{t-1}
+    \right].
+\end{split}
+\]
+Now decompose the second moment:
+\[
+\begin{split}
+    \mathbb{E}
+    \left[
+        \left\|
+            \widetilde G_D^{\star,t,\mathrm{St}}
+        \right\|_2^2
+        \mid
+        F_D^{t-1}
+    \right]
+    &=
+    \left\|
+        \mathbb{E}
+        \left[
+            \widetilde G_D^{\star,t,\mathrm{St}}
+            \mid
+            F_D^{t-1}
+        \right]
+    \right\|_2^2
+    \\
+    &\quad+
+    \operatorname{tr}
+    \operatorname{Var}
+    \left(
+        \widetilde G_D^{\star,t,\mathrm{St}}
+        \mid
+        F_D^{t-1}
+    \right)
+    \\
+    &=
+    \left\|
+        \nabla_D\mathcal L(\theta^t)
+    \right\|_2^2
+    +
+    V_{\mathrm{CAT}}^{t,\mathrm{St}}(A^t).
+\end{split}
+\]
+Substituting,
+\[
+\begin{split}
+    \mathbb{E}
+    \left[
+        \mathcal L(\theta^{t+1})
+        \mid
+        F_D^{t-1}
+    \right]
+    &\le
+    \mathcal L(\theta^t)
+    -
+    \eta
+    \left\|
+        \nabla_D\mathcal L(\theta^t)
+    \right\|_2^2
+    \\
+    &\quad+
+    \frac{L\eta^2}{2}
+    \left(
+        \left\|
+            \nabla_D\mathcal L(\theta^t)
+        \right\|_2^2
+        +
+        V_{\mathrm{CAT}}^{t,\mathrm{St}}(A^t)
+    \right)
+    \\
+    &=
+    \mathcal L(\theta^t)
+    -
+    \eta
+    \left(
+        1-\frac{L\eta}{2}
+    \right)
+    \left\|
+        \nabla_D\mathcal L(\theta^t)
+    \right\|_2^2
+    \\
+    &\quad+
+    \frac{L\eta^2}{2}
+    V_{\mathrm{CAT}}^{t,\mathrm{St}}(A^t).
+\end{split}
+\]
+Since \(0<\eta\le1/L\),
+\[
+    1-\frac{L\eta}{2}
+    \ge
+    \frac12.
+\]
+Hence
+\[
+\begin{split}
+    \mathbb{E}
+    \left[
+        \mathcal L(\theta^{t+1})
+        \mid
+        F_D^{t-1}
+    \right]
+    &\le
+    \mathcal L(\theta^t)
+    -
+    \frac{\eta}{2}
+    \left\|
+        \nabla_D\mathcal L(\theta^t)
+    \right\|_2^2
+    +
+    \frac{L\eta^2}{2}
+    V_{\mathrm{CAT}}^{t,\mathrm{St}}(A^t).
+\end{split}
+\]
+Taking full expectation,
+\[
+\begin{split}
+    \mathbb{E}
+    \left[
+        \mathcal L(\theta^{t+1})
+    \right]
+    &\le
+    \mathbb{E}
+    \left[
+        \mathcal L(\theta^t)
+    \right]
+    -
+    \frac{\eta}{2}
+    \mathbb{E}
+    \left[
+        \left\|
+            \nabla_D\mathcal L(\theta^t)
+        \right\|_2^2
+    \right]
+    \\
+    &\quad+
+    \frac{L\eta^2}{2}
+    \mathbb{E}
+    \left[
+        V_{\mathrm{CAT}}^{t,\mathrm{St}}(A^t)
+    \right].
+\end{split}
+\]
+Rearranging,
+\[
+\begin{split}
+    \frac{\eta}{2}
+    \mathbb{E}
+    \left[
+        \left\|
+            \nabla_D\mathcal L(\theta^t)
+        \right\|_2^2
+    \right]
+    &\le
+    \mathbb{E}
+    \left[
+        \mathcal L(\theta^t)-\mathcal L(\theta^{t+1})
+    \right]
+    \\
+    &\quad+
+    \frac{L\eta^2}{2}
+    \mathbb{E}
+    \left[
+        V_{\mathrm{CAT}}^{t,\mathrm{St}}(A^t)
+    \right].
+\end{split}
+\]
+Summing from \(t=0\) to \(T-1\),
+\[
+\begin{split}
+    \frac{\eta}{2}
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        \left\|
+            \nabla_D\mathcal L(\theta^t)
+        \right\|_2^2
+    \right]
+    &\le
+    \mathbb{E}
+    \left[
+        \mathcal L(\theta^0)-\mathcal L(\theta^T)
+    \right]
+    \\
+    &\quad+
+    \frac{L\eta^2}{2}
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        V_{\mathrm{CAT}}^{t,\mathrm{St}}(A^t)
+    \right].
+\end{split}
+\]
+Since \(\mathcal L(\theta^T)\ge \mathcal L_\star\),
+\[
+\begin{split}
+    \frac{\eta}{2}
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        \left\|
+            \nabla_D\mathcal L(\theta^t)
+        \right\|_2^2
+    \right]
+    &\le
+    \mathcal L(\theta^0)-\mathcal L_\star
+    \\
+    &\quad+
+    \frac{L\eta^2}{2}
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        V_{\mathrm{CAT}}^{t,\mathrm{St}}(A^t)
+    \right].
+\end{split}
+\]
+Divide by \(\eta T/2\):
+\[
+    \frac1T
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        \left\|
+            \nabla_D\mathcal L(\theta^t)
+        \right\|_2^2
+    \right]
+    \le
+    \frac{
+        2
+        \left(
+            \mathcal L(\theta^0)-\mathcal L_\star
+        \right)
+    }{
+        \eta T
+    }
+    +
+    \frac{
+        L\eta
+    }{
+        T
+    }
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        V_{\mathrm{CAT}}^{t,\mathrm{St}}(A^t)
+    \right].
+\]
+
+It remains to identify \(V_{\mathrm{CAT}}^{t,\mathrm{St}}(A^t)\). By the law of total variance,
+\[
+\begin{split}
+    \operatorname{Var}
+    \left(
+        G_D^t
+        \mid
+        F_D^{t-1}
+    \right)
+    &=
+    \operatorname{Var}
+    \left(
+        \mathbb{E}
+        \left[
+            G_D^t
+            \mid
+            G_{A^t}^t,
+            F_D^{t-1}
+        \right]
+        \mid
+        F_D^{t-1}
+    \right)
+    \\
+    &\quad+
+    \mathbb{E}
+    \left[
+        \operatorname{Var}
+        \left(
+            G_D^t
+            \mid
+            G_{A^t}^t,
+            F_D^{t-1}
+        \right)
+        \mid
+        F_D^{t-1}
+    \right].
+\end{split}
+\]
+The first term is the variance of \(\widetilde G_D^{\star,t,\mathrm{St}}\). The second term has zero active-active block because \(G_{A^t}^t\) is observed, and its inactive-inactive trace is
+\[
+    \operatorname{tr}
+    \left(
+        \Sigma_{S^t\mid A^t}^t
+    \right)
+\]
+by Proposition~\ref{prop:student-t-conditional-covariance}. Taking traces gives
+\[
+\begin{split}
+    \operatorname{tr}(\Sigma^t)
+    &=
+    V_{\mathrm{CAT}}^{t,\mathrm{St}}(A^t)
+    +
+    \operatorname{tr}
+    \left(
+        \Sigma_{S^t\mid A^t}^t
+    \right).
+\end{split}
+\]
+Therefore,
+\[
+    V_{\mathrm{CAT}}^{t,\mathrm{St}}(A^t)
+    =
+    \operatorname{tr}(\Sigma^t)
+    -
+    \operatorname{tr}
+    \left(
+        \Sigma_{S^t\mid A^t}^t
+    \right).
+\]
+This proves the theorem.
+\end{proof}
+
+
+\paragraph{Proof of Proposition~\ref{prop:student-t-selection}}
+\label{app:proof-student-t-selection}
+
+\begin{proposition}[Student-\(t\) conditional-residual selection gain]
+\label{prop:student-t-selection}
+Let
+\[
+    R_{S^t\mid A^t}^t
+    :=
+    \Sigma_{S^t\mid A^t}^t
+\]
+be the inactive residual covariance after observing \(A^t\). Let \(j\in S^t\), and define
+\[
+    T^t:=S^t\setminus\{j\}.
+\]
+Partition
+\[
+    R_{S^t\mid A^t}^t
+    =
+    \begin{pmatrix}
+        R_{jj}^t & R_{jT^t}^t\\
+        R_{T^tj}^t & R_{T^tT^t}^t
+    \end{pmatrix}.
+\]
+Then the reduction in reconstruction floor obtained by adding \(j\) to the active set is
+\[
+    \Delta^t(j\mid A^t)
+    :=
+    \operatorname{tr}
+    \left(
+        R_{S^t\mid A^t}^t
+    \right)
+    -
+    \operatorname{tr}
+    \left(
+        R_{T^t\mid A^t\cup\{j\}}^t
+    \right)
+    =
+    R_{jj}^t
+    +
+    \frac{
+        \left\|
+            R_{T^tj}^t
+        \right\|_2^2
+    }{
+        R_{jj}^t
+    }.
+\]
+\end{proposition}
+
+\begin{proof}
+The residual covariance over the current inactive set \(S^t=\{j\}\cup T^t\) is
+\[
+    R_{S^t\mid A^t}^t
+    =
+    \begin{pmatrix}
+        R_{jj}^t & R_{jT^t}^t\\
+        R_{T^tj}^t & R_{T^tT^t}^t
+    \end{pmatrix}.
+\]
+Before adding \(j\), the residual trace is
+\[
+\begin{split}
+    \operatorname{tr}
+    \left(
+        R_{S^t\mid A^t}^t
+    \right)
+    &=
+    R_{jj}^t
+    +
+    \operatorname{tr}
+    \left(
+        R_{T^tT^t}^t
+    \right).
+\end{split}
+\]
+After adding \(j\) to the active set, the remaining inactive set is \(T^t\). The residual covariance over \(T^t\) is the Schur complement of \(R_{jj}^t\) in \(R_{S^t\mid A^t}^t\):
+\[
+    R_{T^t\mid A^t\cup\{j\}}^t
+    =
+    R_{T^tT^t}^t
+    -
+    R_{T^tj}^t
+    (R_{jj}^t)^{-1}
+    R_{jT^t}^t.
+\]
+Therefore,
+\[
+\begin{split}
+    \Delta^t(j\mid A^t)
+    &=
+    \operatorname{tr}
+    \left(
+        R_{S^t\mid A^t}^t
+    \right)
+    -
+    \operatorname{tr}
+    \left(
+        R_{T^t\mid A^t\cup\{j\}}^t
+    \right)
+    \\
+    &=
+    R_{jj}^t
+    +
+    \operatorname{tr}
+    \left(
+        R_{T^tT^t}^t
+    \right)
+    -
+    \operatorname{tr}
+    \left(
+        R_{T^tT^t}^t
+        -
+        R_{T^tj}^t
+        (R_{jj}^t)^{-1}
+        R_{jT^t}^t
+    \right)
+    \\
+    &=
+    R_{jj}^t
+    +
+    \operatorname{tr}
+    \left(
+        R_{T^tj}^t
+        (R_{jj}^t)^{-1}
+        R_{jT^t}^t
+    \right).
+\end{split}
+\]
+Since \(R_{jj}^t\) is scalar,
+\[
+\begin{split}
+    \operatorname{tr}
+    \left(
+        R_{T^tj}^t
+        (R_{jj}^t)^{-1}
+        R_{jT^t}^t
+    \right)
+    &=
+    \frac1{R_{jj}^t}
+    \operatorname{tr}
+    \left(
+        R_{T^tj}^t
+        R_{jT^t}^t
+    \right)
+    \\
+    &=
+    \frac1{R_{jj}^t}
+    \left\|
+        R_{T^tj}^t
+    \right\|_2^2.
+\end{split}
+\]
+Hence
+\[
+    \Delta^t(j\mid A^t)
+    =
+    R_{jj}^t
+    +
+    \frac{
+        \left\|
+            R_{T^tj}^t
+        \right\|_2^2
+    }{
+        R_{jj}^t
+    }.
+\]
+This proves the claimed selection gain.
+\end{proof}
+
+
+\paragraph{Approximate Student-\(t\) perturbation bound}
+\label{app:proof-student-t-perturbation}
+
+
+Let
+\[
+    \widehat B_{S^t\mid A^t}^{t,\mathrm{St}}
+    :=
+    \widehat\Omega_{S^tA^t}^t
+    \left(
+        \widehat\Omega_{A^tA^t}^t
+        +
+        \lambda_{\mathrm{ridge}}I_{|A^t|}
+    \right)^{-1}
+\]
+and
+\[
+    B_{S^t\mid A^t}^{t,\mathrm{St}}
+    :=
+    \Omega_{S^tA^t}^t
+    \left(
+        \Omega_{A^tA^t}^t
+    \right)^{-1}.
+\]
+Assume
+\[
+    \left\|
+        \widehat\mu_D^t-\mu_D^t
+    \right\|_2
+    \le
+    \varepsilon_\mu^t,
+\]
+\[
+    \left\|
+        \widehat\Omega^t-\Omega^t
+    \right\|_{\mathrm{op}}
+    \le
+    \varepsilon_\Omega^t,
+\]
+and
+\[
+    \lambda_{\min}
+    \left(
+        \Omega_{A^tA^t}^t
+    \right)
+    \ge
+    \kappa_A^t>0.
+\]
+Let
+\[
+    \rho_A^t
+    :=
+    \kappa_A^t
+    -
+    \varepsilon_\Omega^t
+    +
+    \lambda_{\mathrm{ridge}}.
+\]
+Assume \(\rho_A^t>0\). Then
+\[
+\begin{split}
+    \left\|
+        \widehat B_{S^t\mid A^t}^{t,\mathrm{St}}
+        -
+        B_{S^t\mid A^t}^{t,\mathrm{St}}
+    \right\|_{\mathrm{op}}
+    &\le
+    K_B^t,
+\end{split}
+\]
+where
+\[
+    K_B^t
+    :=
+    \frac{
+        \varepsilon_\Omega^t
+    }{
+        \rho_A^t
+    }
+    +
+    \frac{
+        \left\|
+            \Omega_{S^tA^t}^t
+        \right\|_{\mathrm{op}}
+        \left(
+            \varepsilon_\Omega^t+\lambda_{\mathrm{ridge}}
+        \right)
+    }{
+        \rho_A^t\kappa_A^t
+    }.
+\]
+Consequently,
+\[
+\begin{split}
+    \left\|
+        \delta_{S^t}^{t,\mathrm{St}}
+    \right\|_2
+    &\le
+    \varepsilon_\mu^t
+    +
+    K_B^t
+    \left\|
+        g_{A^t}^t-\mu_{A^t}^t
+    \right\|_2
+    +
+    \left\|
+        \widehat B_{S^t\mid A^t}^{t,\mathrm{St}}
+    \right\|_{\mathrm{op}}
+    \varepsilon_\mu^t.
+\end{split}
+\]
+
+\begin{proof}
+For readability, write
+\[
+    A:=A^t,
+    \qquad
+    S:=S^t.
+\]
+Define
+\[
+    \widehat M_{AA}
+    :=
+    \widehat\Omega_{AA}^t
+    +
+    \lambda_{\mathrm{ridge}}I_{|A|}.
+\]
+Then
+\[
+    \widehat B_{S\mid A}^{t,\mathrm{St}}
+    =
+    \widehat\Omega_{SA}^t
+    \widehat M_{AA}^{-1},
+    \qquad
+    B_{S\mid A}^{t,\mathrm{St}}
+    =
+    \Omega_{SA}^t
+    \left(
+        \Omega_{AA}^t
+    \right)^{-1}.
+\]
+First, lower-bound the minimum eigenvalue of \(\widehat M_{AA}\). Since
+\[
+    \left\|
+        \widehat\Omega_{AA}^t-\Omega_{AA}^t
+    \right\|_2
+    \le
+    \left\|
+        \widehat\Omega^t-\Omega^t
+    \right\|_{\mathrm{op}}
+    \le
+    \varepsilon_\Omega^t,
+\]
+Weyl's inequality gives
+\[
+\begin{split}
+    \lambda_{\min}
+    \left(
+        \widehat M_{AA}
+    \right)
+    &=
+    \lambda_{\min}
+    \left(
+        \widehat\Omega_{AA}^t
+        +
+        \lambda_{\mathrm{ridge}}I_{|A|}
+    \right)
+    \\
+    &\ge
+    \lambda_{\min}
+    \left(
+        \Omega_{AA}^t
+    \right)
+    -
+    \left\|
+        \widehat\Omega_{AA}^t-\Omega_{AA}^t
+    \right\|_2
+    +
+    \lambda_{\mathrm{ridge}}
+    \\
+    &\ge
+    \kappa_A^t
+    -
+    \varepsilon_\Omega^t
+    +
+    \lambda_{\mathrm{ridge}}
+    \\
+    &=
+    \rho_A^t.
+\end{split}
+\]
+Thus
+\[
+    \left\|
+        \widehat M_{AA}^{-1}
+    \right\|_2
+    \le
+    \frac1{\rho_A^t}.
+\]
+Also,
+\[
+    \left\|
+        \left(
+            \Omega_{AA}^t
+        \right)^{-1}
+    \right\|_2
+    \le
+    \frac1{\kappa_A^t}.
+\]
+
+Now decompose the regression-matrix error:
+\[
+\begin{split}
+    \widehat B_{S\mid A}^{t,\mathrm{St}}
+    -
+    B_{S\mid A}^{t,\mathrm{St}}
+    &=
+    \widehat\Omega_{SA}^t
+    \widehat M_{AA}^{-1}
+    -
+    \Omega_{SA}^t
+    \left(
+        \Omega_{AA}^t
+    \right)^{-1}
+    \\
+    &=
+    \left(
+        \widehat\Omega_{SA}^t-\Omega_{SA}^t
+    \right)
+    \widehat M_{AA}^{-1}
+    \\
+    &\quad+
+    \Omega_{SA}^t
+    \left[
+        \widehat M_{AA}^{-1}
+        -
+        \left(
+            \Omega_{AA}^t
+        \right)^{-1}
+    \right].
+\end{split}
+\]
+Taking operator norms,
+\[
+\begin{split}
+    \left\|
+        \widehat B_{S\mid A}^{t,\mathrm{St}}
+        -
+        B_{S\mid A}^{t,\mathrm{St}}
+    \right\|_2
+    &\le
+    \left\|
+        \widehat\Omega_{SA}^t-\Omega_{SA}^t
+    \right\|_2
+    \left\|
+        \widehat M_{AA}^{-1}
+    \right\|_2
+    \\
+    &\quad+
+    \left\|
+        \Omega_{SA}^t
+    \right\|_2
+    \left\|
+        \widehat M_{AA}^{-1}
+        -
+        \left(
+            \Omega_{AA}^t
+        \right)^{-1}
+    \right\|_2.
+\end{split}
+\]
+The first term is bounded by
+\[
+    \left\|
+        \widehat\Omega_{SA}^t-\Omega_{SA}^t
+    \right\|_2
+    \left\|
+        \widehat M_{AA}^{-1}
+    \right\|_2
+    \le
+    \frac{
+        \varepsilon_\Omega^t
+    }{
+        \rho_A^t
+    }.
+\]
+For the inverse difference, use
+\[
+    X^{-1}-Y^{-1}
+    =
+    X^{-1}(Y-X)Y^{-1}
+\]
+with
+\[
+    X=\widehat M_{AA},
+    \qquad
+    Y=\Omega_{AA}^t.
+\]
+Then
+\[
+\begin{split}
+    \left\|
+        \widehat M_{AA}^{-1}
+        -
+        \left(
+            \Omega_{AA}^t
+        \right)^{-1}
+    \right\|_2
+    &=
+    \left\|
+        \widehat M_{AA}^{-1}
+        \left(
+            \Omega_{AA}^t-\widehat M_{AA}
+        \right)
+        \left(
+            \Omega_{AA}^t
+        \right)^{-1}
+    \right\|_2
+    \\
+    &\le
+    \left\|
+        \widehat M_{AA}^{-1}
+    \right\|_2
+    \left\|
+        \Omega_{AA}^t-\widehat M_{AA}
+    \right\|_2
+    \left\|
+        \left(
+            \Omega_{AA}^t
+        \right)^{-1}
+    \right\|_2.
+\end{split}
+\]
+Since
+\[
+\begin{split}
+    \Omega_{AA}^t-\widehat M_{AA}
+    &=
+    \Omega_{AA}^t
+    -
+    \widehat\Omega_{AA}^t
+    -
+    \lambda_{\mathrm{ridge}}I_{|A|},
+\end{split}
+\]
+we have
+\[
+    \left\|
+        \Omega_{AA}^t-\widehat M_{AA}
+    \right\|_2
+    \le
+    \varepsilon_\Omega^t
+    +
+    \lambda_{\mathrm{ridge}}.
+\]
+Therefore,
+\[
+    \left\|
+        \widehat M_{AA}^{-1}
+        -
+        \left(
+            \Omega_{AA}^t
+        \right)^{-1}
+    \right\|_2
+    \le
+    \frac{
+        \varepsilon_\Omega^t+\lambda_{\mathrm{ridge}}
+    }{
+        \rho_A^t\kappa_A^t
+    }.
+\]
+Combining the two terms gives
+\[
+    \left\|
+        \widehat B_{S\mid A}^{t,\mathrm{St}}
+        -
+        B_{S\mid A}^{t,\mathrm{St}}
+    \right\|_2
+    \le
+    \frac{
+        \varepsilon_\Omega^t
+    }{
+        \rho_A^t
+    }
+    +
+    \frac{
+        \left\|
+            \Omega_{SA}^t
+        \right\|_2
+        \left(
+            \varepsilon_\Omega^t+\lambda_{\mathrm{ridge}}
+        \right)
+    }{
+        \rho_A^t\kappa_A^t
+    }
+    =
+    K_B^t.
+\]
+
+Now expand the estimator error. By definition,
+\[
+\begin{split}
+    \delta_S^{t,\mathrm{St}}
+    &=
+    \widehat g_S^{t,\mathrm{St}}
+    -
+    \widehat g_S^{\star,t,\mathrm{St}}
+    \\
+    &=
+    \left[
+        \widehat\mu_S^t
+        +
+        \widehat B_{S\mid A}^{t,\mathrm{St}}
+        \left(
+            g_A^t-\widehat\mu_A^t
+        \right)
+    \right]
+    -
+    \left[
+        \mu_S^t
+        +
+        B_{S\mid A}^{t,\mathrm{St}}
+        \left(
+            g_A^t-\mu_A^t
+        \right)
+    \right]
+    \\
+    &=
+    \widehat\mu_S^t-\mu_S^t
+    +
+    \widehat B_{S\mid A}^{t,\mathrm{St}}
+    \left(
+        g_A^t-\mu_A^t+\mu_A^t-\widehat\mu_A^t
+    \right)
+    -
+    B_{S\mid A}^{t,\mathrm{St}}
+    \left(
+        g_A^t-\mu_A^t
+    \right)
+    \\
+    &=
+    \widehat\mu_S^t-\mu_S^t
+    +
+    \left(
+        \widehat B_{S\mid A}^{t,\mathrm{St}}
+        -
+        B_{S\mid A}^{t,\mathrm{St}}
+    \right)
+    \left(
+        g_A^t-\mu_A^t
+    \right)
+    -
+    \widehat B_{S\mid A}^{t,\mathrm{St}}
+    \left(
+        \widehat\mu_A^t-\mu_A^t
+    \right).
+\end{split}
+\]
+Taking norms and using the triangle inequality,
+\[
+\begin{split}
+    \left\|
+        \delta_S^{t,\mathrm{St}}
+    \right\|_2
+    &\le
+    \left\|
+        \widehat\mu_S^t-\mu_S^t
+    \right\|_2
+    \\
+    &\quad+
+    \left\|
+        \widehat B_{S\mid A}^{t,\mathrm{St}}
+        -
+        B_{S\mid A}^{t,\mathrm{St}}
+    \right\|_2
+    \left\|
+        g_A^t-\mu_A^t
+    \right\|_2
+    \\
+    &\quad+
+    \left\|
+        \widehat B_{S\mid A}^{t,\mathrm{St}}
+    \right\|_2
+    \left\|
+        \widehat\mu_A^t-\mu_A^t
+    \right\|_2.
+\end{split}
+\]
+Since the subvector errors are bounded by the full-vector error,
+\[
+    \left\|
+        \widehat\mu_S^t-\mu_S^t
+    \right\|_2
+    \le
+    \varepsilon_\mu^t,
+    \qquad
+    \left\|
+        \widehat\mu_A^t-\mu_A^t
+    \right\|_2
+    \le
+    \varepsilon_\mu^t,
+\]
+we obtain
+\[
+    \left\|
+        \delta_S^{t,\mathrm{St}}
+    \right\|_2
+    \le
+    \varepsilon_\mu^t
+    +
+    K_B^t
+    \left\|
+        g_A^t-\mu_A^t
+    \right\|_2
+    +
+    \left\|
+        \widehat B_{S\mid A}^{t,\mathrm{St}}
+    \right\|_2
+    \varepsilon_\mu^t.
+\]
+Returning to document notation \(A=A^t\), \(S=S^t\) gives the stated result.
+\end{proof}
+
+
+\paragraph{Proof of Proposition~\ref{prop:student-t-copula-mean}}
+\label{app:proof-student-t-copula}
+
+\begin{proposition}[Student-\(t\) copula CAT conditional mean]
+\label{prop:student-t-copula-mean}
+Let
+\[
+    U_i^t=F_i^t(G_i^t),
+    \qquad
+    Z_i^t=T_{\nu_t}^{-1}(U_i^t),
+\]
+and suppose
+\[
+    Z_D^t
+    \sim
+    t_{\nu_t}(0,R^t).
+\]
+For observed \(g_{A^t}^t\), define
+\[
+    z_{A^t}^t
+    :=
+    T_{\nu_t}^{-1}
+    \left(
+        F_{A^t}^t(g_{A^t}^t)
+    \right).
+\]
+Then
+\[
+    m_{S^t\mid A^t}^{t,\mathrm{tcop}}
+    \left(
+        g_{A^t}^t
+    \right)
+    =
+    \int_{\mathbb R^{|S^t|}}
+    (F_{S^t}^t)^{-1}
+    \left(
+        T_{\nu_t}(z_{S^t})
+    \right)
+    f_{Z_{S^t}\mid Z_{A^t}}^t
+    \left(
+        z_{S^t}
+        \mid
+        z_{A^t}^t
+    \right)
+    dz_{S^t}.
+\]
+\end{proposition}
+
+\begin{proof}
+For each coordinate \(i\in D\), the Student-\(t\) copula construction defines
+\[
+    U_i^t
+    =
+    F_i^t(G_i^t),
+    \qquad
+    Z_i^t
+    =
+    T_{\nu_t}^{-1}(U_i^t).
+\]
+Therefore,
+\[
+    U_i^t
+    =
+    T_{\nu_t}(Z_i^t),
+\]
+and
+\[
+    G_i^t
+    =
+    (F_i^t)^{-1}(U_i^t)
+    =
+    (F_i^t)^{-1}
+    \left(
+        T_{\nu_t}(Z_i^t)
+    \right).
+\]
+For the inactive block,
+\[
+    G_{S^t}^t
+    =
+    (F_{S^t}^t)^{-1}
+    \left(
+        T_{\nu_t}(Z_{S^t}^t)
+    \right).
+\]
+Conditioning on \(G_{A^t}^t=g_{A^t}^t\) is equivalent, under continuous margins, to conditioning on
+\[
+    U_{A^t}^t
+    =
+    F_{A^t}^t(g_{A^t}^t),
+\]
+which is equivalent to conditioning on
+\[
+    Z_{A^t}^t
+    =
+    T_{\nu_t}^{-1}
+    \left(
+        F_{A^t}^t(g_{A^t}^t)
+    \right)
+    =
+    z_{A^t}^t.
+\]
+Thus
+\[
+\begin{split}
+    m_{S^t\mid A^t}^{t,\mathrm{tcop}}
+    \left(
+        g_{A^t}^t
+    \right)
+    &=
+    \mathbb{E}
+    \left[
+        G_{S^t}^t
+        \mid
+        G_{A^t}^t=g_{A^t}^t
+    \right]
+    \\
+    &=
+    \mathbb{E}
+    \left[
+        (F_{S^t}^t)^{-1}
+        \left(
+            T_{\nu_t}(Z_{S^t}^t)
+        \right)
+        \mid
+        Z_{A^t}^t=z_{A^t}^t
+    \right]
+    \\
+    &=
+    \int_{\mathbb R^{|S^t|}}
+    (F_{S^t}^t)^{-1}
+    \left(
+        T_{\nu_t}(z_{S^t})
+    \right)
+    f_{Z_{S^t}\mid Z_{A^t}}^t
+    \left(
+        z_{S^t}
+        \mid
+        z_{A^t}^t
+    \right)
+    dz_{S^t}.
+\end{split}
+\]
+This proves the formula.
+\end{proof}
+
+
+\subsubsection{Vine-Copula CAT}
+\label{app:vine-proofs}
+
+
+
+
+\paragraph{Proof of Proposition~\ref{prop:vine-conditional-mean}}
+\label{app:proof-vine-density}
+
+\begin{proposition}[Vine-CAT conditional mean]
+\label{prop:vine-conditional-mean}
+Under Assumptions~\ref{ass:vine-law} and \ref{ass:vine-integrability}, the exact vine-CAT inactive conditional mean is
+\[
+    m_{S^t\mid A^t}^{t,\mathcal V}
+    \left(
+        g_{A^t}^t
+    \right)
+    =
+    \int_{[0,1]^{|S^t|}}
+    (F_{S^t}^t)^{-1}(u_{S^t})
+    c_{\mathcal V^t}
+    \left(
+        u_{S^t}
+        \mid
+        u_{A^t}^t
+    \right)
+    du_{S^t},
+\]
+where
+\[
+    u_{A^t}^t
+    =
+    F_{A^t}^t(g_{A^t}^t).
+\]
+\end{proposition}
+
+\begin{proof}
+By the marginal transform,
+\[
+    U_i^t=F_i^t(G_i^t),
+    \qquad
+    i\in D.
+\]
+Since the margins are continuous, the inverse relation is
+\[
+    G_i^t=(F_i^t)^{-1}(U_i^t).
+\]
+Therefore,
+\[
+    G_{S^t}^t
+    =
+    (F_{S^t}^t)^{-1}(U_{S^t}^t).
+\]
+The joint density of \(G_D^t\) under the vine-copula model is
+\[
+    f_G^t(g_D)
+    =
+    \left[
+        \prod_{i=1}^d
+        f_i^t(g_i)
+    \right]
+    c_{\mathcal V^t}
+    \left(
+        F_1^t(g_1),
+        \ldots,
+        F_d^t(g_d)
+    \right).
+\]
+Equivalently, on the probability scale, \(U_D^t\) has density
+\[
+    c_{\mathcal V^t}(u_D).
+\]
+For a realised active gradient \(g_{A^t}^t\), define
+\[
+    u_{A^t}^t
+    =
+    F_{A^t}^t(g_{A^t}^t).
+\]
+By Assumption~\ref{ass:vine-law}, the active marginal density \(c_{\mathcal V^t,A^t}(u_{A^t}^t)\) is positive on the evaluation set, so the following ratio is well defined.
+Assumption~\ref{ass:vine-integrability} ensures that the inverse-marginal transform in the subsequent conditional-mean integral is integrable.
+The conditional density of \(U_{S^t}^t\) given \(U_{A^t}^t=u_{A^t}^t\) is
+\[
+    c_{\mathcal V^t}
+    \left(
+        u_{S^t}
+        \mid
+        u_{A^t}^t
+    \right)
+    =
+    \frac{
+        c_{\mathcal V^t}
+        \left(
+            u_{A^t}^t,
+            u_{S^t}
+        \right)
+    }{
+        c_{\mathcal V^t,A^t}
+        \left(
+            u_{A^t}^t
+        \right)
+    },
+\]
+where
+\[
+    c_{\mathcal V^t,A^t}
+    \left(
+        u_{A^t}^t
+    \right)
+    :=
+    \int_{[0,1]^{|S^t|}}
+    c_{\mathcal V^t}
+    \left(
+        u_{A^t}^t,
+        v_{S^t}
+    \right)
+    dv_{S^t}.
+\]
+Thus
+\[
+\begin{split}
+    m_{S^t\mid A^t}^{t,\mathcal V}
+    \left(
+        g_{A^t}^t
+    \right)
+    &=
+    \mathbb{E}_{\mathcal V^t}
+    \left[
+        G_{S^t}^t
+        \mid
+        G_{A^t}^t=g_{A^t}^t
+    \right]
+    \\
+    &=
+    \mathbb{E}_{\mathcal V^t}
+    \left[
+        (F_{S^t}^t)^{-1}(U_{S^t}^t)
+        \mid
+        U_{A^t}^t=u_{A^t}^t
+    \right]
+    \\
+    &=
+    \int_{[0,1]^{|S^t|}}
+    (F_{S^t}^t)^{-1}(u_{S^t})
+    c_{\mathcal V^t}
+    \left(
+        u_{S^t}
+        \mid
+        u_{A^t}^t
+    \right)
+    du_{S^t}.
+\end{split}
+\]
+This is the claimed formula.
+\end{proof}
+
+
+\paragraph{Proof of Corollary~\ref{thm:vine-rb}}
+\label{app:proof-vine-rb}
+
+\begin{corollary}[Exact vine-CAT is Rao--Blackwellised SGD]
+\label{thm:vine-rb}
+Assume the vine-copula model gives the true conditional law of \(G_D^t\) given \(F_D^{t-1}\).
+Define
+\[
+    \widetilde G_D^{\star,t,\mathcal V}
+    :=
+    \mathbb{E}
+    \left[
+        G_D^t
+        \mid
+        G_{A^t}^t,
+        F_D^{t-1}
+    \right].
+\]
+Then
+\[
+    \mathbb{E}
+    \left[
+        \widetilde G_D^{\star,t,\mathcal V}
+        \mid
+        F_D^{t-1}
+    \right]
+    =
+    \nabla_D\mathcal L(\theta^t),
+\]
+and
+\[
+    \operatorname{tr}
+    \operatorname{Var}
+    \left(
+        \widetilde G_D^{\star,t,\mathcal V}
+        \mid
+        F_D^{t-1}
+    \right)
+    =
+    \operatorname{tr}
+    \operatorname{Var}
+    \left(
+        G_D^t
+        \mid
+        F_D^{t-1}
+    \right)
+    -
+    \varepsilon_{\mathrm{cond}}^{t,\mathcal V}(A^t),
+\]
+where
+\[
+    \varepsilon_{\mathrm{cond}}^{t,\mathcal V}(A^t)
+    :=
+    \mathbb{E}
+    \left[
+        \operatorname{tr}
+        \operatorname{Var}
+        \left(
+            G_{S^t}^t
+            \mid
+            G_{A^t}^t,
+            F_D^{t-1}
+        \right)
+        \mid
+        F_D^{t-1}
+    \right].
+\]
+\end{corollary}
+
+\begin{proof}
+The exact vine-CAT update is defined as
+\[
+    \widetilde G_D^{\star,t,\mathcal V}
+    =
+    \mathbb{E}
+    \left[
+        G_D^t
+        \mid
+        G_{A^t}^t,
+        F_D^{t-1}
+    \right].
+\]
+Taking conditional expectation with respect to \(F_D^{t-1}\) and applying the tower property gives
+\[
+\begin{split}
+    \mathbb{E}
+    \left[
+        \widetilde G_D^{\star,t,\mathcal V}
+        \mid
+        F_D^{t-1}
+    \right]
+    &=
+    \mathbb{E}
+    \left[
+        \mathbb{E}
+        \left[
+            G_D^t
+            \mid
+            G_{A^t}^t,
+            F_D^{t-1}
+        \right]
+        \mid
+        F_D^{t-1}
+    \right]
+    \\
+    &=
+    \mathbb{E}
+    \left[
+        G_D^t
+        \mid
+        F_D^{t-1}
+    \right]
+    \\
+    &=
+    \nabla_D\mathcal L(\theta^t).
+\end{split}
+\]
+This proves conditional unbiasedness.
+
+For the variance identity, apply the law of total variance conditional on \(F_D^{t-1}\):
+\[
+\begin{split}
+    \operatorname{Var}
+    \left(
+        G_D^t
+        \mid
+        F_D^{t-1}
+    \right)
+    &=
+    \operatorname{Var}
+    \left(
+        \mathbb{E}
+        \left[
+            G_D^t
+            \mid
+            G_{A^t}^t,
+            F_D^{t-1}
+        \right]
+        \mid
+        F_D^{t-1}
+    \right)
+    \\
+    &\quad+
+    \mathbb{E}
+    \left[
+        \operatorname{Var}
+        \left(
+            G_D^t
+            \mid
+            G_{A^t}^t,
+            F_D^{t-1}
+        \right)
+        \mid
+        F_D^{t-1}
+    \right].
+\end{split}
+\]
+The first term is
+\[
+    \operatorname{Var}
+    \left(
+        \widetilde G_D^{\star,t,\mathcal V}
+        \mid
+        F_D^{t-1}
+    \right).
+\]
+The second term has no contribution from the active block because \(G_{A^t}^t\) is conditioned on exactly.
+Its trace is therefore
+\[
+    \varepsilon_{\mathrm{cond}}^{t,\mathcal V}(A^t)
+    =
+    \mathbb{E}
+    \left[
+        \operatorname{tr}
+        \operatorname{Var}
+        \left(
+            G_{S^t}^t
+            \mid
+            G_{A^t}^t,
+            F_D^{t-1}
+        \right)
+        \mid
+        F_D^{t-1}
+    \right].
+\]
+Taking traces in the total-variance identity gives
+\[
+\begin{split}
+    \operatorname{tr}
+    \operatorname{Var}
+    \left(
+        G_D^t
+        \mid
+        F_D^{t-1}
+    \right)
+    &=
+    \operatorname{tr}
+    \operatorname{Var}
+    \left(
+        \widetilde G_D^{\star,t,\mathcal V}
+        \mid
+        F_D^{t-1}
+    \right)
+    \\
+    &\quad+
+    \varepsilon_{\mathrm{cond}}^{t,\mathcal V}(A^t).
+\end{split}
+\]
+Rearranging yields
+\[
+    \operatorname{tr}
+    \operatorname{Var}
+    \left(
+        \widetilde G_D^{\star,t,\mathcal V}
+        \mid
+        F_D^{t-1}
+    \right)
+    =
+    \operatorname{tr}
+    \operatorname{Var}
+    \left(
+        G_D^t
+        \mid
+        F_D^{t-1}
+    \right)
+    -
+    \varepsilon_{\mathrm{cond}}^{t,\mathcal V}(A^t).
+\]
+This proves the theorem.
+\end{proof}
+
+
+\paragraph{Proof of Proposition~\ref{prop:vine-error-decomposition}}
+\label{app:proof-vine-error-decomposition}
+
+\begin{proposition}[Approximate vine-CAT error decomposition]
+\label{prop:vine-error-decomposition}
+Let
+\[
+    m_{S^t\mid A^t}^{t,\star}
+\]
+be the true conditional mean,
+\[
+    m_{S^t\mid A^t}^{t,\mathcal V}
+\]
+the best conditional mean in the chosen vine class,
+\[
+    m_{S^t\mid A^t}^{t,\widehat{\mathcal V}}
+\]
+the fitted-vine conditional mean, and
+\[
+    \widehat m_{S^t\mid A^t}^{t,\widehat{\mathcal V},M_t}
+\]
+the Monte Carlo conditional mean based on \(M_t\) conditional samples.
+Define
+\[
+    \Delta_{S^t}^{t,\mathcal V}
+    :=
+    \widehat m_{S^t\mid A^t}^{t,\widehat{\mathcal V},M_t}
+    \left(
+        G_{A^t}^t
+    \right)
+    -
+    m_{S^t\mid A^t}^{t,\star}
+    \left(
+        G_{A^t}^t
+    \right).
+\]
+Then
+\[
+\begin{split}
+    \mathbb{E}
+    \left[
+        \left\|
+            \Delta_{S^t}^{t,\mathcal V}
+        \right\|_2^2
+        \mid
+        F_D^{t-1}
+    \right]
+    &\le
+    3
+    \varepsilon_{\mathrm{model}}^{t,\mathcal V}
+    +
+    3
+    \varepsilon_{\mathrm{est}}^{t,\mathcal V}
+    +
+    3
+    \varepsilon_{\mathrm{MC}}^{t,\mathcal V},
+\end{split}
+\]
+where
+\[
+\begin{split}
+    \varepsilon_{\mathrm{model}}^{t,\mathcal V}
+    &:=
+    \mathbb{E}
+    \left[
+        \left\|
+            m_{S^t\mid A^t}^{t,\mathcal V}
+            \left(
+                G_{A^t}^t
+            \right)
+            -
+            m_{S^t\mid A^t}^{t,\star}
+            \left(
+                G_{A^t}^t
+            \right)
+        \right\|_2^2
+        \mid
+        F_D^{t-1}
+    \right],
+    \\
+    \varepsilon_{\mathrm{est}}^{t,\mathcal V}
+    &:=
+    \mathbb{E}
+    \left[
+        \left\|
+            m_{S^t\mid A^t}^{t,\widehat{\mathcal V}}
+            \left(
+                G_{A^t}^t
+            \right)
+            -
+            m_{S^t\mid A^t}^{t,\mathcal V}
+            \left(
+                G_{A^t}^t
+            \right)
+        \right\|_2^2
+        \mid
+        F_D^{t-1}
+    \right],
+    \\
+    \varepsilon_{\mathrm{MC}}^{t,\mathcal V}
+    &:=
+    \mathbb{E}
+    \left[
+        \left\|
+            \widehat m_{S^t\mid A^t}^{t,\widehat{\mathcal V},M_t}
+            \left(
+                G_{A^t}^t
+            \right)
+            -
+            m_{S^t\mid A^t}^{t,\widehat{\mathcal V}}
+            \left(
+                G_{A^t}^t
+            \right)
+        \right\|_2^2
+        \mid
+        F_D^{t-1}
+    \right].
+\end{split}
+\]
+\end{proposition}
+
+\begin{proof}
+For notational compactness inside this proof, define
+\[
+    X
+    :=
+    G_{A^t}^t.
+\]
+Now write the total error as the sum of three errors:
+\[
+\begin{split}
+    \Delta_{S^t}^{t,\mathcal V}
+    &=
+    \widehat m_{S^t\mid A^t}^{t,\widehat{\mathcal V},M_t}(X)
+    -
+    m_{S^t\mid A^t}^{t,\star}(X)
+    \\
+    &=
+    \left[
+        m_{S^t\mid A^t}^{t,\mathcal V}(X)
+        -
+        m_{S^t\mid A^t}^{t,\star}(X)
+    \right]
+    \\
+    &\quad+
+    \left[
+        m_{S^t\mid A^t}^{t,\widehat{\mathcal V}}(X)
+        -
+        m_{S^t\mid A^t}^{t,\mathcal V}(X)
+    \right]
+    \\
+    &\quad+
+    \left[
+        \widehat m_{S^t\mid A^t}^{t,\widehat{\mathcal V},M_t}(X)
+        -
+        m_{S^t\mid A^t}^{t,\widehat{\mathcal V}}(X)
+    \right].
+\end{split}
+\]
+Define
+\[
+\begin{split}
+    a(X)
+    &:=
+    m_{S^t\mid A^t}^{t,\mathcal V}(X)
+    -
+    m_{S^t\mid A^t}^{t,\star}(X),
+    \\
+    b(X)
+    &:=
+    m_{S^t\mid A^t}^{t,\widehat{\mathcal V}}(X)
+    -
+    m_{S^t\mid A^t}^{t,\mathcal V}(X),
+    \\
+    c(X)
+    &:=
+    \widehat m_{S^t\mid A^t}^{t,\widehat{\mathcal V},M_t}(X)
+    -
+    m_{S^t\mid A^t}^{t,\widehat{\mathcal V}}(X).
+\end{split}
+\]
+Then
+\[
+    \Delta_{S^t}^{t,\mathcal V}
+    =
+    a(X)+b(X)+c(X).
+\]
+For any three vectors \(a,b,c\),
+\[
+    \|a+b+c\|_2^2
+    \le
+    3\|a\|_2^2
+    +
+    3\|b\|_2^2
+    +
+    3\|c\|_2^2.
+\]
+Therefore,
+\[
+\begin{split}
+    \left\|
+        \Delta_{S^t}^{t,\mathcal V}
+    \right\|_2^2
+    &\le
+    3\|a(X)\|_2^2
+    +
+    3\|b(X)\|_2^2
+    +
+    3\|c(X)\|_2^2.
+\end{split}
+\]
+Taking conditional expectation given \(F_D^{t-1}\) gives
+\[
+\begin{split}
+    \mathbb{E}
+    \left[
+        \left\|
+            \Delta_{S^t}^{t,\mathcal V}
+        \right\|_2^2
+        \mid
+        F_D^{t-1}
+    \right]
+    &\le
+    3
+    \mathbb{E}
+    \left[
+        \|a(X)\|_2^2
+        \mid
+        F_D^{t-1}
+    \right]
+    \\
+    &\quad+
+    3
+    \mathbb{E}
+    \left[
+        \|b(X)\|_2^2
+        \mid
+        F_D^{t-1}
+    \right]
+    \\
+    &\quad+
+    3
+    \mathbb{E}
+    \left[
+        \|c(X)\|_2^2
+        \mid
+        F_D^{t-1}
+    \right]
+    \\
+    &=
+    3
+    \varepsilon_{\mathrm{model}}^{t,\mathcal V}
+    +
+    3
+    \varepsilon_{\mathrm{est}}^{t,\mathcal V}
+    +
+    3
+    \varepsilon_{\mathrm{MC}}^{t,\mathcal V}.
+\end{split}
+\]
+This proves the decomposition.
+\end{proof}
+
+
+\paragraph{Proof of Proposition~\ref{prop:vine-mc-error}}
+\label{app:proof-vine-mc-error}
+
+\begin{proposition}[Vine conditional Monte Carlo error]
+\label{prop:vine-mc-error}
+Assume that, conditional on \(G_{A^t}^t=g_{A^t}^t\), the samples
+\[
+    U_{S^t}^{t,1},\ldots,U_{S^t}^{t,M_t}
+\]
+are independent draws from
+\[
+    C_{\widehat{\mathcal V}^t}
+    \left(
+        \cdot
+        \mid
+        U_{A^t}
+        =
+        \widehat u_{A^t}^t
+    \right).
+\]
+Define
+\[
+    Y_{S^t}^{t,m}
+    :=
+    \left(
+        \widehat F_{S^t}^t
+    \right)^{-1}
+    \left(
+        U_{S^t}^{t,m}
+    \right),
+\]
+and
+\[
+    \widehat m_{S^t\mid A^t}^{t,\widehat{\mathcal V},M_t}
+    \left(
+        g_{A^t}^t
+    \right)
+    :=
+    \frac1{M_t}
+    \sum_{m=1}^{M_t}
+    Y_{S^t}^{t,m}.
+\]
+Then
+\[
+    \mathbb{E}_{\mathrm{MC}}
+    \left[
+        \widehat m_{S^t\mid A^t}^{t,\widehat{\mathcal V},M_t}
+        \left(
+            g_{A^t}^t
+        \right)
+    \right]
+    =
+    m_{S^t\mid A^t}^{t,\widehat{\mathcal V}}
+    \left(
+        g_{A^t}^t
+    \right),
+\]
+and
+\[
+    \mathbb{E}_{\mathrm{MC}}
+    \left[
+        \left\|
+            \widehat m_{S^t\mid A^t}^{t,\widehat{\mathcal V},M_t}
+            \left(
+                g_{A^t}^t
+            \right)
+            -
+            m_{S^t\mid A^t}^{t,\widehat{\mathcal V}}
+            \left(
+                g_{A^t}^t
+            \right)
+        \right\|_2^2
+    \right]
+    =
+    \frac1{M_t}
+    \operatorname{tr}
+    \operatorname{Var}_{\widehat{\mathcal V}^t}
+    \left(
+        G_{S^t}^t
+        \mid
+        G_{A^t}^t=g_{A^t}^t
+    \right).
+\]
+\end{proposition}
+
+\begin{proof}
+Under the conditional-sampling setup of Proposition~
+ef{prop:vine-mc-error}, condition on
+\[
+    G_{A^t}^t=g_{A^t}^t.
+\]
+The conditional samples
+\[
+    U_{S^t}^{t,1},\ldots,U_{S^t}^{t,M_t}
+\]
+are independent and identically distributed from the fitted conditional vine copula.
+Therefore the transformed vectors
+\[
+    Y_{S^t}^{t,m}
+    =
+    \left(
+        \widehat F_{S^t}^t
+    \right)^{-1}
+    \left(
+        U_{S^t}^{t,m}
+    \right)
+\]
+are independent and identically distributed from the fitted conditional gradient law
+\[
+    \widehat{\mathcal L}
+    \left(
+        G_{S^t}^t
+        \mid
+        G_{A^t}^t=g_{A^t}^t
+    \right).
+\]
+Hence
+\[
+    \mathbb{E}_{\mathrm{MC}}
+    \left[
+        Y_{S^t}^{t,m}
+    \right]
+    =
+    m_{S^t\mid A^t}^{t,\widehat{\mathcal V}}
+    \left(
+        g_{A^t}^t
+    \right)
+\]
+for every \(m\).
+Therefore,
+\[
+\begin{split}
+    \mathbb{E}_{\mathrm{MC}}
+    \left[
+        \widehat m_{S^t\mid A^t}^{t,\widehat{\mathcal V},M_t}
+        \left(
+            g_{A^t}^t
+        \right)
+    \right]
+    &=
+    \mathbb{E}_{\mathrm{MC}}
+    \left[
+        \frac1{M_t}
+        \sum_{m=1}^{M_t}
+        Y_{S^t}^{t,m}
+    \right]
+    \\
+    &=
+    \frac1{M_t}
+    \sum_{m=1}^{M_t}
+    \mathbb{E}_{\mathrm{MC}}
+    \left[
+        Y_{S^t}^{t,m}
+    \right]
+    \\
+    &=
+    m_{S^t\mid A^t}^{t,\widehat{\mathcal V}}
+    \left(
+        g_{A^t}^t
+    \right).
+\end{split}
+\]
+This proves unbiasedness of the Monte Carlo conditional mean under the fitted vine model.
+
+Now compute the covariance of the Monte Carlo average:
+\[
+\begin{split}
+    \operatorname{Var}_{\mathrm{MC}}
+    \left(
+        \widehat m_{S^t\mid A^t}^{t,\widehat{\mathcal V},M_t}
+        \left(
+            g_{A^t}^t
+        \right)
+    \right)
+    &=
+    \operatorname{Var}_{\mathrm{MC}}
+    \left(
+        \frac1{M_t}
+        \sum_{m=1}^{M_t}
+        Y_{S^t}^{t,m}
+    \right)
+    \\
+    &=
+    \frac1{M_t^2}
+    \sum_{m=1}^{M_t}
+    \operatorname{Var}_{\mathrm{MC}}
+    \left(
+        Y_{S^t}^{t,m}
+    \right)
+    \\
+    &=
+    \frac1{M_t}
+    \operatorname{Var}_{\widehat{\mathcal V}^t}
+    \left(
+        G_{S^t}^t
+        \mid
+        G_{A^t}^t=g_{A^t}^t
+    \right),
+\end{split}
+\]
+where independence removes all cross-covariance terms.
+Since the Monte Carlo estimator is unbiased, its mean-squared error is the trace of this covariance:
+\[
+\begin{split}
+    \mathbb{E}_{\mathrm{MC}}
+    \left[
+        \left\|
+            \widehat m_{S^t\mid A^t}^{t,\widehat{\mathcal V},M_t}
+            \left(
+                g_{A^t}^t
+            \right)
+            -
+            m_{S^t\mid A^t}^{t,\widehat{\mathcal V}}
+            \left(
+                g_{A^t}^t
+            \right)
+        \right\|_2^2
+    \right]
+    &=
+    \operatorname{tr}
+    \operatorname{Var}_{\mathrm{MC}}
+    \left(
+        \widehat m_{S^t\mid A^t}^{t,\widehat{\mathcal V},M_t}
+        \left(
+            g_{A^t}^t
+        \right)
+    \right)
+    \\
+    &=
+    \frac1{M_t}
+    \operatorname{tr}
+    \operatorname{Var}_{\widehat{\mathcal V}^t}
+    \left(
+        G_{S^t}^t
+        \mid
+        G_{A^t}^t=g_{A^t}^t
+    \right).
+\end{split}
+\]
+This proves the claim.
+\end{proof}
+
+
+\paragraph{Proof of Proposition~\ref{prop:vine-truncation-valid}}
+\label{app:proof-vine-truncation}
+
+\begin{proposition}[Validity of truncated vine-CAT]
+\label{prop:vine-truncation-valid}
+Let
+\[
+    c_{\mathcal V^t}(u_D)
+    =
+    \prod_{m=1}^{d-1}
+    \prod_{e\in E_m^t}
+    c_e^t
+    \left(
+        u_{j_e\mid Q_e},
+        u_{k_e\mid Q_e};
+        \vartheta_e^t
+    \right)
+\]
+be a valid simplified vine-copula density.
+For an integer
+\[
+    K_{\mathrm{vine}}\in\{1,\ldots,d-1\},
+\]
+define the truncated density
+\[
+    c_{\mathcal V^t}^{(K_{\mathrm{vine}})}(u_D)
+    =
+    \prod_{m=1}^{K_{\mathrm{vine}}}
+    \prod_{e\in E_m^t}
+    c_e^t
+    \left(
+        u_{j_e\mid Q_e},
+        u_{k_e\mid Q_e};
+        \vartheta_e^t
+    \right),
+\]
+where every edge \(e\in E_m^t\) with \(m>K_{\mathrm{vine}}\) is replaced by the independence pair-copula density
+\[
+    c_e^t(u,v;\vartheta_e^t)\equiv 1.
+\]
+Then \(c_{\mathcal V^t}^{(K_{\mathrm{vine}})}\) is a valid simplified vine-copula density.
+\end{proposition}
+
+\begin{proof}
+A simplified vine density is built recursively from pair-copula identities of the form
+\[
+    f_{j,k\mid Q}(x_j,x_k\mid x_Q)
+    =
+    c_{j,k\mid Q}
+    \left(
+        F_{j\mid Q}(x_j\mid x_Q),
+        F_{k\mid Q}(x_k\mid x_Q)
+    \right)
+    f_{j\mid Q}(x_j\mid x_Q)
+    f_{k\mid Q}(x_k\mid x_Q).
+\]
+For every edge \(e\), the pair-copula density \(c_e^t\) is nonnegative and integrates to one on \([0,1]^2\).
+The independence copula density
+\[
+    c_{\mathrm{ind}}(u,v)=1
+\]
+is also a valid bivariate copula density because
+\[
+    c_{\mathrm{ind}}(u,v)\ge0
+\]
+and
+\[
+    \int_0^1\int_0^1 c_{\mathrm{ind}}(u,v)\,du\,dv
+    =
+    \int_0^1\int_0^1 1\,du\,dv
+    =
+    1.
+\]
+Replacing a pair-copula density in a valid vine construction by another valid pair-copula density preserves the recursive pair-copula construction.
+Setting all pair-copulas above level \(K_{\mathrm{vine}}\) to the independence copula therefore gives a vine model whose pair-copula factors are all valid.
+Consequently, the resulting product
+\[
+    c_{\mathcal V^t}^{(K_{\mathrm{vine}})}(u_D)
+\]
+is the density of a valid simplified vine copula.
+Hence truncated vine-CAT remains a valid CAT distributional model, with approximation error captured by
+\[
+    \varepsilon_{\mathrm{trunc}}^{t,\mathcal V}
+    =
+    \mathbb{E}
+    \left[
+        \left\|
+            m_{S^t\mid A^t}^{t,\mathcal V}
+            (G_{A^t}^t)
+            -
+            m_{S^t\mid A^t}^{t,\mathcal V^{(K_{\mathrm{vine}})}}
+            (G_{A^t}^t)
+        \right\|_2^2
+        \mid
+        F_D^{t-1}
+    \right].
+\]
+This proves the proposition.
+\end{proof}
+
+
+\paragraph{Proof of Proposition~\ref{thm:vine-approx-convergence}}
+\label{app:proof-vine-approx-convergence}
+
+\statusconditional
+\begin{proposition}[Approximate vine-CAT convergence]
+\label{thm:vine-approx-convergence}
+Let
+\[
+    \widehat G_D^{t,\mathcal V}
+    =
+    \widetilde G_D^{\star,t,\mathcal V}
+    +
+    \Delta_D^{t,\mathcal V},
+\]
+where
+\[
+    \widetilde G_D^{\star,t,\mathcal V}
+    =
+    \mathbb{E}
+    \left[
+        G_D^t
+        \mid
+        G_{A^t}^t,
+        F_D^{t-1}
+    \right]
+\]
+is the exact vine-CAT estimator and
+\[
+    \Delta_D^{t,\mathcal V}
+    =
+    \mathcal I_{A^t,S^t}
+    \left(
+        0_{A^t},
+        \Delta_{S^t}^{t,\mathcal V}
+    \right)
+\]
+is the implemented-vine error.
+Define
+\[
+    b_t^{\mathcal V}
+    :=
+    \mathbb{E}
+    \left[
+        \Delta_D^{t,\mathcal V}
+        \mid
+        F_D^{t-1}
+    \right],
+\]
+and
+\[
+    E_t^{\mathcal V}
+    :=
+    \mathbb{E}
+    \left[
+        \left\|
+            \widehat G_D^{t,\mathcal V}
+            -
+            \nabla_D\mathcal L(\theta^t)
+        \right\|_2^2
+        \mid
+        F_D^{t-1}
+    \right].
+\]
+If \(\mathcal L\) is \(L\)-smooth, bounded below by \(\mathcal L_\star\), and \(0<\eta\le1/(4L)\), then
+\[
+    \frac1T
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        \left\|
+            \nabla_D\mathcal L(\theta^t)
+        \right\|_2^2
+    \right]
+    \le
+    \frac{
+        4
+        \left(
+            \mathcal L(\theta^0)-\mathcal L_\star
+        \right)
+    }{
+        \eta T
+    }
+    +
+    \frac2T
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        \left\|
+            b_t^{\mathcal V}
+        \right\|_2^2
+    \right]
+    +
+    \frac{
+        4L\eta
+    }{
+        T
+    }
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        E_t^{\mathcal V}
+    \right].
+\]
+\end{proposition}
+
+\begin{proof}
+The update is
+\[
+    \theta^{t+1}
+    =
+    \theta^t
+    -
+    \eta
+    \widehat G_D^{t,\mathcal V}.
+\]
+By \(L\)-smoothness,
+\[
+\begin{split}
+    \mathcal L(\theta^{t+1})
+    &=
+    L
+    \left(
+        \theta^t
+        -
+        \eta
+        \widehat G_D^{t,\mathcal V}
+    \right)
+    \\
+    &\le
+    \mathcal L(\theta^t)
+    -
+    \eta
+    \left\langle
+        \nabla_D\mathcal L(\theta^t),
+        \widehat G_D^{t,\mathcal V}
+    \right\rangle
+    +
+    \frac{L\eta^2}{2}
+    \left\|
+        \widehat G_D^{t,\mathcal V}
+    \right\|_2^2.
+\end{split}
+\]
+Taking conditional expectation given \(F_D^{t-1}\),
+\[
+\begin{split}
+    \mathbb{E}
+    \left[
+        \mathcal L(\theta^{t+1})
+        \mid
+        F_D^{t-1}
+    \right]
+    &\le
+    \mathcal L(\theta^t)
+    -
+    \eta
+    \left\langle
+        \nabla_D\mathcal L(\theta^t),
+        \mathbb{E}
+        \left[
+            \widehat G_D^{t,\mathcal V}
+            \mid
+            F_D^{t-1}
+        \right]
+    \right\rangle
+    \\
+    &\quad+
+    \frac{L\eta^2}{2}
+    \mathbb{E}
+    \left[
+        \left\|
+            \widehat G_D^{t,\mathcal V}
+        \right\|_2^2
+        \mid
+        F_D^{t-1}
+    \right].
+\end{split}
+\]
+Since exact vine-CAT is conditionally unbiased,
+\[
+    \mathbb{E}
+    \left[
+        \widetilde G_D^{\star,t,\mathcal V}
+        \mid
+        F_D^{t-1}
+    \right]
+    =
+    \nabla_D\mathcal L(\theta^t).
+\]
+Thus
+\[
+\begin{split}
+    \mathbb{E}
+    \left[
+        \widehat G_D^{t,\mathcal V}
+        \mid
+        F_D^{t-1}
+    \right]
+    &=
+    \mathbb{E}
+    \left[
+        \widetilde G_D^{\star,t,\mathcal V}
+        +
+        \Delta_D^{t,\mathcal V}
+        \mid
+        F_D^{t-1}
+    \right]
+    \\
+    &=
+    \nabla_D\mathcal L(\theta^t)
+    +
+    b_t^{\mathcal V}.
+\end{split}
+\]
+Therefore,
+\[
+\begin{split}
+    -\eta
+    \left\langle
+        \nabla_D\mathcal L(\theta^t),
+        \mathbb{E}
+        \left[
+            \widehat G_D^{t,\mathcal V}
+            \mid
+            F_D^{t-1}
+        \right]
+    \right\rangle
+    &=
+    -\eta
+    \left\|
+        \nabla_D\mathcal L(\theta^t)
+    \right\|_2^2
+    -
+    \eta
+    \left\langle
+        \nabla_D\mathcal L(\theta^t),
+        b_t^{\mathcal V}
+    \right\rangle.
+\end{split}
+\]
+Using Young's inequality,
+\[
+    -\left\langle x,y\right\rangle
+    \le
+    \frac12\|x\|_2^2+\frac12\|y\|_2^2,
+\]
+with
+\[
+    x=\nabla_D\mathcal L(\theta^t),
+    \qquad
+    y=b_t^{\mathcal V},
+\]
+we get
+\[
+    -
+    \left\langle
+        \nabla_D\mathcal L(\theta^t),
+        b_t^{\mathcal V}
+    \right\rangle
+    \le
+    \frac12
+    \left\|
+        \nabla_D\mathcal L(\theta^t)
+    \right\|_2^2
+    +
+    \frac12
+    \left\|
+        b_t^{\mathcal V}
+    \right\|_2^2.
+\]
+Hence
+\[
+\begin{split}
+    -\eta
+    \left\langle
+        \nabla_D\mathcal L(\theta^t),
+        \mathbb{E}
+        \left[
+            \widehat G_D^{t,\mathcal V}
+            \mid
+            F_D^{t-1}
+        \right]
+    \right\rangle
+    &\le
+    -\frac{\eta}{2}
+    \left\|
+        \nabla_D\mathcal L(\theta^t)
+    \right\|_2^2
+    +
+    \frac{\eta}{2}
+    \left\|
+        b_t^{\mathcal V}
+    \right\|_2^2.
+\end{split}
+\]
+Now bound the second moment of the implemented estimator. By definition,
+\[
+    E_t^{\mathcal V}
+    =
+    \mathbb{E}
+    \left[
+        \left\|
+            \widehat G_D^{t,\mathcal V}
+            -
+            \nabla_D\mathcal L(\theta^t)
+        \right\|_2^2
+        \mid
+        F_D^{t-1}
+    \right].
+\]
+Therefore,
+\[
+\begin{split}
+    \mathbb{E}
+    \left[
+        \left\|
+            \widehat G_D^{t,\mathcal V}
+        \right\|_2^2
+        \mid
+        F_D^{t-1}
+    \right]
+    &=
+    \mathbb{E}
+    \left[
+        \left\|
+            \nabla_D\mathcal L(\theta^t)
+            +
+            \left(
+                \widehat G_D^{t,\mathcal V}
+                -
+                \nabla_D\mathcal L(\theta^t)
+            \right)
+        \right\|_2^2
+        \mid
+        F_D^{t-1}
+    \right]
+    \\
+    &\le
+    2
+    \left\|
+        \nabla_D\mathcal L(\theta^t)
+    \right\|_2^2
+    +
+    2
+    E_t^{\mathcal V}.
+\end{split}
+\]
+Substitute these two bounds into the smoothness inequality:
+\[
+\begin{split}
+    \mathbb{E}
+    \left[
+        \mathcal L(\theta^{t+1})
+        \mid
+        F_D^{t-1}
+    \right]
+    &\le
+    \mathcal L(\theta^t)
+    -
+    \frac{\eta}{2}
+    \left\|
+        \nabla_D\mathcal L(\theta^t)
+    \right\|_2^2
+    +
+    \frac{\eta}{2}
+    \left\|
+        b_t^{\mathcal V}
+    \right\|_2^2
+    \\
+    &\quad+
+    \frac{L\eta^2}{2}
+    \left(
+        2
+        \left\|
+            \nabla_D\mathcal L(\theta^t)
+        \right\|_2^2
+        +
+        2E_t^{\mathcal V}
+    \right)
+    \\
+    &=
+    \mathcal L(\theta^t)
+    -
+    \left(
+        \frac{\eta}{2}
+        -
+        L\eta^2
+    \right)
+    \left\|
+        \nabla_D\mathcal L(\theta^t)
+    \right\|_2^2
+    \\
+    &\quad+
+    \frac{\eta}{2}
+    \left\|
+        b_t^{\mathcal V}
+    \right\|_2^2
+    +
+    L\eta^2
+    E_t^{\mathcal V}.
+\end{split}
+\]
+Since
+\[
+    0<\eta\le\frac1{4L},
+\]
+we have
+\[
+    L\eta^2
+    \le
+    \frac{\eta}{4}.
+\]
+Thus
+\[
+    \frac{\eta}{2}
+    -
+    L\eta^2
+    \ge
+    \frac{\eta}{4}.
+\]
+Therefore,
+\[
+\begin{split}
+    \mathbb{E}
+    \left[
+        \mathcal L(\theta^{t+1})
+        \mid
+        F_D^{t-1}
+    \right]
+    &\le
+    \mathcal L(\theta^t)
+    -
+    \frac{\eta}{4}
+    \left\|
+        \nabla_D\mathcal L(\theta^t)
+    \right\|_2^2
+    \\
+    &\quad+
+    \frac{\eta}{2}
+    \left\|
+        b_t^{\mathcal V}
+    \right\|_2^2
+    +
+    L\eta^2
+    E_t^{\mathcal V}.
+\end{split}
+\]
+Taking total expectation and rearranging,
+\[
+\begin{split}
+    \frac{\eta}{4}
+    \mathbb{E}
+    \left[
+        \left\|
+            \nabla_D\mathcal L(\theta^t)
+        \right\|_2^2
+    \right]
+    &\le
+    \mathbb{E}
+    \left[
+        \mathcal L(\theta^t)-\mathcal L(\theta^{t+1})
+    \right]
+    \\
+    &\quad+
+    \frac{\eta}{2}
+    \mathbb{E}
+    \left[
+        \left\|
+            b_t^{\mathcal V}
+        \right\|_2^2
+    \right]
+    +
+    L\eta^2
+    \mathbb{E}
+    \left[
+        E_t^{\mathcal V}
+    \right].
+\end{split}
+\]
+Summing from \(t=0\) to \(T-1\),
+\[
+\begin{split}
+    \frac{\eta}{4}
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        \left\|
+            \nabla_D\mathcal L(\theta^t)
+        \right\|_2^2
+    \right]
+    &\le
+    \mathbb{E}
+    \left[
+        \mathcal L(\theta^0)-\mathcal L(\theta^T)
+    \right]
+    \\
+    &\quad+
+    \frac{\eta}{2}
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        \left\|
+            b_t^{\mathcal V}
+        \right\|_2^2
+    \right]
+    \\
+    &\quad+
+    L\eta^2
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        E_t^{\mathcal V}
+    \right].
+\end{split}
+\]
+Since \(\mathcal L(\theta^T)\ge \mathcal L_\star\),
+\[
+\begin{split}
+    \frac{\eta}{4}
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        \left\|
+            \nabla_D\mathcal L(\theta^t)
+        \right\|_2^2
+    \right]
+    &\le
+    \mathcal L(\theta^0)-\mathcal L_\star
+    \\
+    &\quad+
+    \frac{\eta}{2}
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        \left\|
+            b_t^{\mathcal V}
+        \right\|_2^2
+    \right]
+    \\
+    &\quad+
+    L\eta^2
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        E_t^{\mathcal V}
+    \right].
+\end{split}
+\]
+Divide by \(\eta T/4\):
+\[
+    \frac1T
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        \left\|
+            \nabla_D\mathcal L(\theta^t)
+        \right\|_2^2
+    \right]
+    \le
+    \frac{
+        4
+        \left(
+            \mathcal L(\theta^0)-\mathcal L_\star
+        \right)
+    }{
+        \eta T
+    }
+    +
+    \frac2T
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        \left\|
+            b_t^{\mathcal V}
+        \right\|_2^2
+    \right]
+    +
+    \frac{
+        4L\eta
+    }{
+        T
+    }
+    \sum_{t=0}^{T-1}
+    \mathbb{E}
+    \left[
+        E_t^{\mathcal V}
+    \right].
+\]
+This proves the theorem.
+\end{proof}
+
+
+
+\subsection{Selection}
+\subsubsection{Selection-Dependent CAT Bound}
+
+\begin{proof}[Proof of Corollary~\ref{theorem:selection-one-step}]
+\label{proof:selection-one-step}
+
+Proposition~\ref{theorem:master_equation}, before substituting the explicit error decomposition, gives
+\[
+\begin{split}
+    &\mathbb E\!\left[
+        \mathcal L(\theta^{t+1})
+        -
+        \mathcal L_\star
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \\
+    &\quad\le
+    \left\{
+        1
+        -
+        2\mu\eta_t
+        \left[
+            (1-L\eta_t)
+            \mathbb E\!\left[
+                \gamma^t
+                \,\middle|\,
+                F_{\mathrm{obs}}^{t-1}
+            \right]
+            +
+            \frac{L\eta_t}{2}
+        \right]
+    \right\}
+    \left(
+        \mathcal L(\theta^t)
+        -
+        \mathcal L_\star
+    \right)
+    \\
+    &\qquad+
+    \frac{\eta_t}{2}
+    \mathbb E\!\left[
+        \|e_{\mathrm{pop}}^t\|_2^2
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right].
+\end{split}
+\]
+
+By Assumption~\ref{assump:control_step_size},
+\[
+    1-L\eta_t
+    \ge
+    0.
+\]
+Equation~\ref{eq:selection_alignment_lower_bound} gives
+\[
+    \mathbb E\!\left[
+        \gamma^t
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \ge
+    \underline\gamma^t.
+\]
+Multiply by $1-L\eta_t$:
+\[
+\begin{split}
+    &(1-L\eta_t)
+    \mathbb E\!\left[
+        \gamma^t
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    \\
+    &\qquad\ge
+    (1-L\eta_t)
+    \underline\gamma^t.
+\end{split}
+\]
+Add $L\eta_t/2$:
+\[
+\begin{split}
+    &(1-L\eta_t)
+    \mathbb E\!\left[
+        \gamma^t
+        \,\middle|\,
+        F_{\mathrm{obs}}^{t-1}
+    \right]
+    +
+    \frac{L\eta_t}{2}
+    \\
+    &\qquad\ge
+    (1-L\eta_t)
+    \underline\gamma^t
+    +
+    \frac{L\eta_t}{2}.
+\end{split}
+\]
+
+The preceding quantity is multiplied by $-2\mu\eta_t$, so the inequality direction reverses.
+Substituting the resulting upper bound into the master equation gives Equation~\ref{eq:selection-one-step}.
+
+This completes the proof.
+\end{proof}
+
+
+\subsubsection{Random Selection}
+
+\begin{proof}[Proof of Theorem~\ref{thm:rbcd-cat}]
+\label{proof:rbcd-cat}
+
+Let
+\[
+    v
+    :=
+    \nabla_D\mathcal L(\theta^t).
+\]
+For a uniformly sampled set $A^t$ of size $a_t$,
+\[
+    \|v_{A^t}\|_2^2
+    =
+    \sum_{i=1}^{d}
+    \mathbf 1_{\{i\in A^t\}}
+    v_i^2.
+\]
+Take expectation over the selector draw:
+\[
+\begin{split}
+    \mathbb E_{A^t}[\|v_{A^t}\|_2^2]
+    &=
+    \sum_{i=1}^{d}
+    \mathbb P(i\in A^t)
+    v_i^2.
+\end{split}
+\]
+Uniform fixed-cardinality sampling gives
+\[
+    \mathbb P(i\in A^t)
+    =
+    \frac{a_t}{d}
+\]
+for every coordinate.
+Therefore,
+\[
+\begin{split}
+    \mathbb E_{A^t}[\|v_{A^t}\|_2^2]
+    &=
+    \frac{a_t}{d}
+    \sum_{i=1}^{d}
+    v_i^2
+    \\
+    &=
+    \frac{a_t}{d}
+    \|v\|_2^2.
+\end{split}
+\]
+Divide by $\|v\|_2^2$:
+\[
+    \mathbb E_{A^t}\!\left[
+        \frac{
+            \|\nabla_{A^t}\mathcal L(\theta^t)\|_2^2
+        }{
+            \|\nabla_D\mathcal L(\theta^t)\|_2^2
+        }
+    \right]
+    =
+    \frac{a_t}{d}.
+\]
+
+Now take expectation in Equation~\ref{eq:selection_alignment_decomposition}:
+\[
+\begin{split}
+    \mathbb E_{A^t}[\gamma^t]
+    ={}&
+    \frac{a_t}{d}
+    \\
+    &+
+    \mathbb E_{A^t}\!\left[
+        \frac{
+            \left\langle
+                \nabla_{S^t}\mathcal L(\theta^t),
+                \widehat g^t_{S^t}
+            \right\rangle
+        }{
+            \|\nabla_D\mathcal L(\theta^t)\|_2^2
+        }
+    \right].
+\end{split}
+\]
+This proves Equation~\ref{eq:rbcd_complete_alignment}.
+
+Under Assumption~\ref{assump:nonnegative_inactive_alignment} (equivalently, Equation~\ref{eq:rbcd_nonnegative_inactive_alignment}),
+\[
+    \mathbb E_{A^t}[\gamma^t]
+    \ge
+    \frac{a_t}{d}.
+\]
+Apply Corollary~\ref{theorem:selection-one-step} with
+\[
+    \underline\gamma^t
+    =
+    \frac{a_t}{d}.
+\]
+This gives Equation~\ref{eq:rbcd_cat_one_step}.
+
+For ZeroEstimator,
+\[
+    \widehat g^t_{S^t}
+    =
+    0.
+\]
+Therefore the estimated-set alignment term is zero, and
+\[
+    \mathbb E_{A^t}[\gamma^t]
+    =
+    \frac{a_t}{d}.
+\]
+
+This completes the proof.
+\end{proof}
+
+
+\subsubsection{Gauss--Southwell Selection}
+
+\begin{proof}[Proof of Theorem~\ref{theorem:gs-cat}]
+\label{proof:gs-cat}
+
+Let
+\[
+    v
+    :=
+    \nabla_D\mathcal L(\theta^t).
+\]
+By definition of Gauss--Southwell selection,
+\[
+    \|\nabla_{A^t}\mathcal L(\theta^t)\|_2^2
+    =
+    \|v\|_\infty^2.
+\]
+
+For every coordinate,
+\[
+    v_i^2
+    \le
+    \|v\|_\infty^2.
+\]
+Summing over all $d$ coordinates gives
+\[
+    \|v\|_2^2
+    =
+    \sum_{i=1}^{d}
+    v_i^2
+    \le
+    d
+    \|v\|_\infty^2.
+\]
+Rearrange:
+\[
+    \|v\|_\infty^2
+    \ge
+    \frac{1}{d}
+    \|v\|_2^2.
+\]
+Therefore,
+\[
+    \frac{
+        \|\nabla_{A^t}\mathcal L(\theta^t)\|_2^2
+    }{
+        \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    }
+    \ge
+    \frac{1}{d}.
+\]
+Substitute this active contribution into Equation~\ref{eq:selection_alignment_decomposition}:
+\[
+    \gamma^t
+    \ge
+    \frac{1}{d}
+    +
+    \frac{
+        \left\langle
+            \nabla_{S^t}\mathcal L(\theta^t),
+            \widehat g^t_{S^t}
+        \right\rangle
+    }{
+        \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    }.
+\]
+This proves Equation~\ref{eq:gs_complete_alignment}.
+
+Now suppose $v$ has at most $s$ non-zero coordinates.
+Then
+\[
+    \|v\|_2^2
+    =
+    \sum_{i:v_i\ne0}
+    v_i^2
+    \le
+    s
+    \|v\|_\infty^2.
+\]
+Therefore,
+\[
+    \|v\|_\infty^2
+    \ge
+    \frac{1}{s}
+    \|v\|_2^2.
+\]
+Substituting this result into Equation~\ref{eq:selection_alignment_decomposition} gives Equation~\ref{eq:gs_sparse_complete_alignment}.
+
+If the estimated inactive update is non-negatively aligned, the inactive term in each bound is non-negative.
+Hence
+\[
+    \gamma^t
+    \ge
+    \frac{1}{d}
+\]
+in the general case and
+\[
+    \gamma^t
+    \ge
+    \frac{1}{s}
+\]
+in the sparse case.
+
+Apply Corollary~\ref{theorem:selection-one-step} with
+\[
+    \underline\gamma^t
+    =
+    \frac{1}{d},
+\]
+or
+\[
+    \underline\gamma^t
+    =
+    \frac{1}{s}.
+\]
+This gives Equation~\ref{eq:gs_cat_one_step} and its $s$-sparse analogue.
+
+This completes the proof.
+\end{proof}
+
+
+\subsubsection{Architectural Selection}
+
+\begin{proof}[Proof of Theorem~\ref{theorem:architectural_selection_gain}]
+\label{proof:architectural_selection_gain}
+
+The block supports are disjoint and cover the full coordinate set.
+Therefore,
+\[
+    \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    =
+    \sum_{k=1}^{K}
+    \|g_t^{(k)}\|_2^2.
+\]
+The active set is the union of the supports selected by $I_t$.
+Hence,
+\[
+    \|\nabla_{A^t}\mathcal L(\theta^t)\|_2^2
+    =
+    \sum_{k\in I_t}
+    \|g_t^{(k)}\|_2^2.
+\]
+
+Apply the block-energy condition in Equation~\ref{eq:block_energy_condition}:
+\[
+    \|\nabla_{A^t}\mathcal L(\theta^t)\|_2^2
+    \ge
+    \alpha
+    \|\nabla_D\mathcal L(\theta^t)\|_2^2.
+\]
+Divide by the full gradient norm:
+\[
+    \frac{
+        \|\nabla_{A^t}\mathcal L(\theta^t)\|_2^2
+    }{
+        \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    }
+    \ge
+    \alpha.
+\]
+
+Substitute this active contribution into Equation~\ref{eq:selection_alignment_decomposition}:
+\[
+    \gamma^t
+    \ge
+    \alpha
+    +
+    \frac{
+        \left\langle
+            \nabla_{S^t}\mathcal L(\theta^t),
+            \widehat g^t_{S^t}
+        \right\rangle
+    }{
+        \|\nabla_D\mathcal L(\theta^t)\|_2^2
+    }.
+\]
+This proves Equation~\ref{eq:architectural_complete_alignment}.
+
+Under Assumption~\ref{assump:nonnegative_inactive_alignment},
+\[
+    \gamma^t
+    \ge
+    \alpha.
+\]
+Apply Corollary~\ref{theorem:selection-one-step} with
+\[
+    \underline\gamma^t
+    =
+    \alpha.
+\]
+This gives Equation~\ref{eq:architectural_cat_one_step}.
+
+This completes the proof.
+\end{proof}
+
+
+\subsubsection{Diversity and Active-Block Conditioning}
+
+\begin{proof}[Proof of Theorem~\ref{theorem:diversity}]
+\label{proof:diversity}
+
+For the correlation block $C_{AA}$, Gershgorin's circle theorem gives
+\[
+    \lambda_{\min}(C_{AA})
+    \ge
+    1
+    -
+    \max_{i\in A}
+    \sum_{j\ne i}
+    |(C_{AA})_{ij}|.
+\]
+The mutual-coherence assumption gives
+\[
+    |(C_{AA})_{ij}|
+    \le
+    \rho
+\]
+for every $i\ne j$.
+Since each row has $a-1$ off-diagonal entries,
+\[
+    \sum_{j\ne i}
+    |(C_{AA})_{ij}|
+    \le
+    (a-1)\rho.
+\]
+Therefore,
+\[
+    \lambda_{\min}(C_{AA})
+    \ge
+    1-(a-1)\rho.
+\]
+
+Now use
+\[
+    \Sigma_{AA}
+    =
+    D_A^{1/2}
+    C_{AA}
+    D_A^{1/2}.
+\]
+For every unit vector $x$,
+\[
+\begin{split}
+    x^\top\Sigma_{AA}x
+    &=
+    (D_A^{1/2}x)^\top
+    C_{AA}
+    (D_A^{1/2}x)
+    \\
+    &\ge
+    \lambda_{\min}(C_{AA})
+    \|D_A^{1/2}x\|_2^2
+    \\
+    &\ge
+    \lambda_{\min}(C_{AA})
+    \lambda_{\min}(D_A).
+\end{split}
+\]
+Taking the minimum over unit vectors gives
+\[
+\begin{split}
+    \lambda_{\min}(\Sigma_{AA})
+    &\ge
+    \lambda_{\min}(D_A)
+    \lambda_{\min}(C_{AA})
+    \\
+    &\ge
+    \lambda_{\min}(D_A)
+    \left(
+        1-(a-1)\rho
+    \right)
+    \\
+    &=
+    \underline\lambda.
+\end{split}
+\]
+Since $\Sigma_{AA}\succ0$,
+\[
+    \|\Sigma_{AA}^{-1}\|_{\mathrm{op}}
+    =
+    \frac{
+        1
+    }{
+        \lambda_{\min}(\Sigma_{AA})
+    }
+    \le
+    \frac{
+        1
+    }{
+        \underline\lambda
+    }.
+\]
+This proves Equation~\ref{eq:diversity_inverse_bound}.
+
+For the Gaussian conditional-gradient map,
+\[
+\begin{split}
+    &g_{S\mid A}(x_A)
+    -
+    g_{S\mid A}(y_A)
+    \\
+    &\qquad=
+    \Sigma_{SA}
+    \Sigma_{AA}^{-1}
+    (x_A-y_A).
+\end{split}
+\]
+Take norms and apply submultiplicativity:
+\[
+\begin{split}
+    \|g_{S\mid A}(x_A)-g_{S\mid A}(y_A)\|_2
+    &\le
+    \|\Sigma_{SA}\|_{\mathrm{op}}
+    \|\Sigma_{AA}^{-1}\|_{\mathrm{op}}
+    \|x_A-y_A\|_2.
+\end{split}
+\]
+Use Equation~\ref{eq:diversity_inverse_bound}:
+\[
+    \|g_{S\mid A}(x_A)-g_{S\mid A}(y_A)\|_2
+    \le
+    \frac{
+        \|\Sigma_{SA}\|_{\mathrm{op}}
+    }{
+        \underline\lambda
+    }
+    \|x_A-y_A\|_2.
+\]
+This proves Equation~\ref{eq:diversity_conditional_mean_stability}.
+
+Because
+\[
+    \underline\lambda
+    =
+    \lambda_{\min}(D_A)
+    \left(
+        1-(a-1)\rho
+    \right),
+\]
+decreasing $\rho$ increases $\underline\lambda$ when $D_A$ is fixed.
+The inverse and sensitivity bounds therefore improve.
+No ordering of the Schur complements for different active sets follows from this argument, so the theorem makes no monotonic claim about $\varepsilon_{\mathrm{cond}}(A)$.
+
+This completes the proof.
+\end{proof}
+
+
+
+
+
+
+
+\subsection{LRE and adaptive-optimiser perturbation results}
+\begin{proof}[Proof of Proposition~\ref{prop:lre_partial_observation_convergence}]
+\label{proof:lre_partial_observation_convergence}
+Let $P_r(M)$ denote the orthogonal projector onto the leading rank-$r$ eigenspace of a symmetric matrix $M$.  The eigengap and the symmetric spectral-projector perturbation bound give, for all sufficiently large refresh times,
+\[
+    \|P_r(\overline\Sigma^t)-P_r(\Sigma^t)\|_{\mathrm{op}}
+    \le
+    \frac{2}{g_{\mathrm{LRE}}}
+    \|\overline\Sigma^t-\Sigma^t\|_{\mathrm{op}}
+    \longrightarrow0.
+\]
+Weyl's eigenvalue bound also gives
+\[
+    \max_{1\le j\le r}
+    |\lambda_j(\overline\Sigma^t)-\lambda_j(\Sigma^t)|
+    \le
+    \|\overline\Sigma^t-\Sigma^t\|_{\mathrm{op}}
+    \longrightarrow0.
+\]
+Therefore the refreshed low-rank component $U^t(U^t)^\top$ tracks $C_r^t$.  The map $M\mapsto\operatorname{diag}(\operatorname{diag}M)$ is continuous in operator norm in fixed dimension, so Equation~\ref{eq:lre_factor_refresh} gives
+\[
+    \|\widehat\Sigma_{\mathrm{LRE}}^t-\Sigma_{\mathrm{LRE},r}^t\|_{\mathrm{op}}
+    \longrightarrow0.
+\]
+
+For an admissible active set, write $K_A(\Sigma):=\Sigma_{SA}\Sigma_{AA}^{-1}$.  The uniform lower eigenvalue bound and the preceding model-matrix convergence imply, for all sufficiently large refresh times,
+\[
+    \|((\widehat\Sigma_{\mathrm{LRE}}^t)_{AA})^{-1}\|_{\mathrm{op}}
+    \le
+    \frac{2}{\lambda_0}.
+\]
+Using
+\[
+    X^{-1}-Y^{-1}=X^{-1}(Y-X)Y^{-1}
+\]
+and the product-difference identity yields
+\[
+    \|K_A(\widehat\Sigma_{\mathrm{LRE}}^t)
+      -K_A(\Sigma_{\mathrm{LRE},r}^t)\|_{\mathrm{op}}
+    \longrightarrow0
+\]
+uniformly over any active-set family satisfying the stated lower bound.  Multiplying by the centred active observation transfers this tracking to Equation~\ref{eq:lowrank_estimator} whenever its conditional second moment is finite.  The difference between $\Sigma_{\mathrm{LRE},r}^t$ and the full current covariance is the retained approximation floor.  If $\Sigma^t$ converges, each tracking statement becomes convergence to the associated limiting object.
+\end{proof}
+
+\subsection{Quantum-shot completion}
+\begin{proof}[Proof of Equation~\ref{eq:quantum_shot_variance_bound}]
+\label{proof:quantum_shot_variance}
+Condition on the pre-step information and the two shifted circuit settings.  By independence of the repeated measurements,
+\[
+    \operatorname{Var}(\overline Y_j^{t,\pm}\mid F_{\mathrm{obs}}^{t-1})
+    =
+    \frac{1}{n_{\mathrm{shots}}}
+    \operatorname{Var}(Y_{j,1}^{t,\pm}\mid F_{\mathrm{obs}}^{t-1}).
+\]
+Since $Y_{j,r}^{t,\pm}\in[-1,1]$, each conditional variance is at most one.  Independence of the two shifted-circuit samples therefore gives
+\[
+\begin{split}
+    \operatorname{Var}(G_{j,\mathrm{shot}}^t\mid F_{\mathrm{obs}}^{t-1})
+    &=
+    c_j^2
+    \left[
+        \operatorname{Var}(\overline Y_j^{t,+}\mid F_{\mathrm{obs}}^{t-1})
+        +
+        \operatorname{Var}(\overline Y_j^{t,-}\mid F_{\mathrm{obs}}^{t-1})
+    \right]
+    \\
+    &\le
+    \frac{2c_j^2}{n_{\mathrm{shots}}}.
+\end{split}
+\]
+The conditional expectation of Equation~\ref{eq:quantum_shot_gradient} is the parameter-shift gradient by the selected shift rule.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:tiger_denominator_perturbation}]
+\label{proof:tiger_denominator_perturbation}
+Add and subtract $m/(\sqrt{\widehat v}+\epsilon_{\mathrm{opt}})$:
+\[
+\begin{split}
+    |U(\widehat m,\widehat v)-U(m,v)|
+    \le{}&
+    \frac{|\widehat m-m|}{\sqrt{\widehat v}+\epsilon_{\mathrm{opt}}}
+    \\
+    &+
+    |m|
+    \frac{|\sqrt{\widehat v}-\sqrt v|}
+    {(\sqrt{\widehat v}+\epsilon_{\mathrm{opt}})(\sqrt v+\epsilon_{\mathrm{opt}})}.
+\end{split}
+\]
+Both denominators are at least $\epsilon_{\mathrm{opt}}$.  For non-negative $v,\widehat v$,
+\[
+    |\sqrt{\widehat v}-\sqrt v|
+    \le
+    \sqrt{|\widehat v-v|}
+    \le
+    \sqrt{\delta_v},
+\]
+which proves Equation~\ref{eq:tiger_denominator_general_bound}.  If both variances are at least $v_{\min}$, the mean-value theorem for the square root gives
+\[
+    |\sqrt{\widehat v}-\sqrt v|
+    \le
+    \frac{\delta_v}{2\sqrt{v_{\min}}},
+\]
+which proves Equation~\ref{eq:tiger_denominator_positive_bound}.
+\end{proof}
+
+\subsection{PRIDE}
+\begin{proof}[Proof of Theorem~\ref{theorem:PRIDE_one_step_descent}]
+\label{proof:PRIDE}
+Assume Assumptions \ref{assump:smoothness}, \ref{assump:control_step_size}, and \ref{assump:bound_grad_moments}.
+Assume the worker update is $\theta^{s+1,(w)}=\theta^{s,(w)}-\eta \tilde g_s^{(w)}$ as stated in this section, with constant step size $\eta>0$.
+Let $W\in\mathbb{N}$ be the number of workers, indexed by $w\in\{1,\dots,W\}$, with local iterates $\theta^{t,(w)}\in\mathbb{R}^d$.
+Define the worker average $\bar\theta^t:=\frac{1}{W}\sum_{w=1}^W \theta^{t,(w)}$.
+Let $\mathrm{SF}\in\mathbb{N}$ denote the synchronisation frequency, so workers synchronise every $\mathrm{SF}$ steps.
+Let $\tau=\tau(t)$ be the most recent synchronisation time at or before $t$, so $\tau\le t$ and $t-\tau\le \mathrm{SF}-1$.
+At synchronisation, $\theta^{\tau,(1)}=\cdots=\theta^{\tau,(W)}=\bar\theta^{\tau}$.
+Let $\widetilde g_{\mathrm{sync},s}^{(w)}$ denote the worker completion evaluated with the estimator state that would be shared immediately after synchronisation.  Define
+\[
+\begin{split}
+    e_{\mathrm{CAT},s}^{(w)}
+    &:={}
+    \widetilde g_{\mathrm{sync},s}^{(w)}-\nabla\mathcal L(\theta^{s,(w)}),
+    \\
+    d_{\mathrm{state},s}^{(w)}
+    &:={}
+    \widetilde g_s^{(w)}-\widetilde g_{\mathrm{sync},s}^{(w)},
+    \\
+    e_{\mathrm{pop},s}^{(w)}
+    &=
+    e_{\mathrm{CAT},s}^{(w)}+d_{\mathrm{state},s}^{(w)}.
+\end{split}
+\]
+Thus each actual worker direction decomposes as
+\[
+    \widetilde g_s^{(w)}
+    =
+    \nabla\mathcal L(\theta^{s,(w)})
+    +e_{\mathrm{CAT},s}^{(w)}
+    +d_{\mathrm{state},s}^{(w)}.
+\]
+By Assumption \ref{assump:bound_grad_moments}, for each $s$ and $w$,
+\[
+     \|\nabla \mathcal{L}(\theta^{s,(w)})\|_2\le G_{\max}.
+\]
+Therefore, for each $s$ and $w$,
+\[
+     \|\tilde g_s^{(w)}\|_2
+    =
+     \|\nabla \mathcal{L}(\theta^{s,(w)})+e_{\mathrm{pop},s}^{(w)}\|_2
+    \le
+     \|\nabla \mathcal{L}(\theta^{s,(w)})\|_2+ \|e_{\mathrm{pop},s}^{(w)}\|_2
+    \le
+    G_{\max}+ \|e_{\mathrm{pop},s}^{(w)}\|_2.
+\]
+Fix workers $w,v$.
+Because $\theta^{\tau,(w)}=\theta^{\tau,(v)}$ at synchronisation, we have
+\[
+    \theta^{t,(w)}-\theta^{t,(v)}
+    =
+    -\eta\sum_{s=\tau}^{t-1}\bigl(\tilde g_s^{(w)}-\tilde g_s^{(v)}\bigr).
+\]
+Taking norms gives
+\begin{align*}
+     \|\theta^{t,(w)}-\theta^{t,(v)}\|_2
+    &=
+    \eta\left\|\sum_{s=\tau}^{t-1}\bigl(\tilde g_s^{(w)}-\tilde g_s^{(v)}\bigr)\right\|_2 \\
+    &\le
+    \eta\sum_{s=\tau}^{t-1} \|\tilde g_s^{(w)}-\tilde g_s^{(v)}\|_2 \\
+    &\le
+    \eta\sum_{s=\tau}^{t-1}\left( \|\tilde g_s^{(w)}\|_2+ \|\tilde g_s^{(v)}\|_2\right) \\
+    &\le
+    \eta\sum_{s=\tau}^{t-1}\left((G_{\max}+ \|e_{\mathrm{pop},s}^{(w)}\|_2)+(G_{\max}+ \|e_{\mathrm{pop},s}^{(v)}\|_2)\right) \\
+    &=
+    2\eta G_{\max} (t-\tau)
+    +
+    \eta\sum_{s=\tau}^{t-1}\left( \|e_{\mathrm{pop},s}^{(w)}\|_2+ \|e_{\mathrm{pop},s}^{(v)}\|_2\right).
+\end{align*}
+Now write
+\[
+    \theta^{t,(w)}-\bar\theta^t
+    =
+    \frac{1}{W}\sum_{v=1}^W\left(\theta^{t,(w)}-\theta^{t,(v)}\right).
+\]
+Taking norms gives
+\begin{align*}
+     \|\theta^{t,(w)}-\bar\theta^t\|_2
+    &\le
+    \frac{1}{W}\sum_{v=1}^W \|\theta^{t,(w)}-\theta^{t,(v)}\|_2 \\
+    &\le
+    \frac{1}{W}\sum_{v=1}^W\left(2\eta G_{\max} (t-\tau)+\eta\sum_{s=\tau}^{t-1}\left( \|e_{\mathrm{pop},s}^{(w)}\|_2+ \|e_{\mathrm{pop},s}^{(v)}\|_2\right)\right) \\
+    &=
+    2\eta G_{\max} (t-\tau)
+    +
+    \eta\sum_{s=\tau}^{t-1}\left( \|e_{\mathrm{pop},s}^{(w)}\|_2+\frac{1}{W}\sum_{v=1}^W \|e_{\mathrm{pop},s}^{(v)}\|_2\right).
+\end{align*}
+Taking $\max_w$ and using $t-\tau\le \mathrm{SF}-1$ yields
+\begin{equation}
+    \max_{w\in\{1,\dots,W\}} \|\theta^{t,(w)}-\bar\theta^t\|_2
+    \le
+    2\eta G_{\max} (\mathrm{SF}-1)
+    +
+    \eta\sum_{s=\tau}^{t-1}\left(\max_{w\in\{1,\dots,W\}} \|e_{\mathrm{pop},s}^{(w)}\|_2+\frac{1}{W}\sum_{v=1}^W \|e_{\mathrm{pop},s}^{(v)}\|_2\right).
+    \label{eq:pride_consensus_bound}
+\end{equation}
+Averaging the worker updates gives
+\begin{align*}
+    \bar\theta^{t+1}
+    &=
+    \frac{1}{W}\sum_{w=1}^W\theta^{t+1,(w)} \\
+    &=
+    \frac{1}{W}\sum_{w=1}^W\left(\theta^{t,(w)}-\eta \tilde g^{t,(w)}\right) \\
+    &=
+    \bar\theta^t-\eta\cdot\frac{1}{W}\sum_{w=1}^W\tilde g^{t,(w)} \\
+    &=
+    \bar\theta^t-\eta\left(\frac{1}{W}\sum_{w=1}^W\nabla \mathcal{L}(\theta^{t,(w)})+\frac{1}{W}\sum_{w=1}^W e_{\mathrm{pop}}^{t,(w)}\right).
+\end{align*}
+Define
+\[
+\begin{split}
+    d_{\mathrm{local}}^t
+    &:={}
+    \frac1W\sum_{w=1}^W\nabla\mathcal L(\theta^{t,(w)})-\nabla\mathcal L(\bar\theta^t),
+    \\
+    \bar e_{\mathrm{CAT}}^t
+    &:={}
+    \frac1W\sum_{w=1}^W e_{\mathrm{CAT}}^{t,(w)},
+    \\
+    d_{\mathrm{state}}^t
+    &:={}
+    \frac1W\sum_{w=1}^W d_{\mathrm{state}}^{t,(w)}.
+\end{split}
+\]
+Let $d_{\mathrm{avg}}^t$ denote an additive residual from inexact parameter averaging or compressed communication; for exact averaging, $d_{\mathrm{avg}}^t=0$.  The averaged update is therefore
+\[
+    \bar\theta^{t+1}
+    =
+    \bar\theta^t
+    -\eta\left(
+        \nabla\mathcal L(\bar\theta^t)
+        +d_{\mathrm{local}}^t
+        +\bar e_{\mathrm{CAT}}^t
+        +d_{\mathrm{state}}^t
+        +d_{\mathrm{avg}}^t
+    \right).
+\]
+By $L$-smoothness from Assumption \ref{assump:smoothness}, for any $x,y$,
+\[
+    \mathcal{L}(y)\le \mathcal{L}(x)+\langle\nabla \mathcal{L}(x),y-x\rangle+\frac{L}{2} \|y-x\|_2^2.
+\]
+Apply this with $x=\bar\theta^t$ and $y=\bar\theta^{t+1}$, so $y-x=-\eta(\nabla\mathcal{L}(\bar\theta^t)+u_t)$ where
+\[
+    u_t
+    :=
+    d_{\mathrm{local}}^t
+    +\bar e_{\mathrm{CAT}}^t
+    +d_{\mathrm{state}}^t
+    +d_{\mathrm{avg}}^t.
+\]
+This gives
+\begin{align*}
+    \mathcal{L}(\bar\theta^{t+1})
+    &\le
+    \mathcal{L}(\bar\theta^t)
+    +\left\langle\nabla\mathcal{L}(\bar\theta^t),-\eta(\nabla\mathcal{L}(\bar\theta^t)+u_t)\right\rangle
+    +\frac{L}{2}\left\|-\eta(\nabla\mathcal{L}(\bar\theta^t)+u_t)\right\|_2^2 \\
+    &=
+    \mathcal{L}(\bar\theta^t)
+    -\eta \|\nabla\mathcal{L}(\bar\theta^t)\|_2^2
+    -\eta\langle\nabla\mathcal{L}(\bar\theta^t),u_t\rangle
+    +\frac{L\eta^2}{2} \|\nabla\mathcal{L}(\bar\theta^t)+u_t\|_2^2 \\
+    &=
+    \mathcal{L}(\bar\theta^t)
+    -\eta \|\nabla\mathcal{L}(\bar\theta^t)\|_2^2
+    -\eta\langle\nabla\mathcal{L}(\bar\theta^t),u_t\rangle \\
+    &\quad
+    +\frac{L\eta^2}{2}\left( \|\nabla\mathcal{L}(\bar\theta^t)\|_2^2+2\langle\nabla\mathcal{L}(\bar\theta^t),u_t\rangle+ \|u_t\|_2^2\right) \\
+    &=
+    \mathcal{L}(\bar\theta^t)
+    -\eta\left(1-\frac{L\eta}{2}\right) \|\nabla\mathcal{L}(\bar\theta^t)\|_2^2
+    -\eta(1-L\eta)\langle\nabla\mathcal{L}(\bar\theta^t),u_t\rangle
+    +\frac{L\eta^2}{2} \|u_t\|_2^2.
+\end{align*}
+By Assumption \ref{assump:control_step_size}, $\eta\le 1/L$, so $0\le 1-L\eta\le 1$ and $1-\frac{L\eta}{2}\ge \frac{1}{2}$.
+By Cauchy-Schwarz,
+\[
+    -\eta(1-L\eta)\langle\nabla\mathcal{L}(\bar\theta^t),u_t\rangle
+    \le
+    \eta(1-L\eta) \|\nabla\mathcal{L}(\bar\theta^t)\|_2 \|u_t\|_2.
+\]
+By Young's inequality, $ \|\nabla\mathcal{L}(\bar\theta^t)\|_2 \|u_t\|_2\le \frac{1}{2} \|\nabla\mathcal{L}(\bar\theta^t)\|_2^2+\frac{1}{2} \|u_t\|_2^2$, so
+\[
+    -\eta(1-L\eta)\langle\nabla\mathcal{L}(\bar\theta^t),u_t\rangle
+    \le
+    \frac{\eta(1-L\eta)}{2} \|\nabla\mathcal{L}(\bar\theta^t)\|_2^2+\frac{\eta(1-L\eta)}{2} \|u_t\|_2^2.
+\]
+The two error coefficients combine exactly:
+\[
+    \frac{\eta(1-L\eta)}{2}
+    +
+    \frac{L\eta^2}{2}
+    =
+    \frac{\eta}{2}.
+\]
+Substituting the Young bound and collecting the gradient and error coefficients therefore yields
+\begin{align*}
+    \mathcal{L}(\bar\theta^{t+1})
+    &\le
+    \mathcal{L}(\bar\theta^t)
+    -\eta\left(1-\frac{L\eta}{2}\right) \|\nabla\mathcal{L}(\bar\theta^t)\|_2^2
+    +\frac{\eta(1-L\eta)}{2} \|\nabla\mathcal{L}(\bar\theta^t)\|_2^2 \\
+    &\quad
+    +\left[
+        \frac{\eta(1-L\eta)}{2}
+        +
+        \frac{L\eta^2}{2}
+    \right]\|u_t\|_2^2 \\
+    &=
+    \mathcal{L}(\bar\theta^t)
+    -\frac{\eta}{2} \|\nabla\mathcal{L}(\bar\theta^t)\|_2^2
+    +\frac{\eta}{2} \|u_t\|_2^2.
+\end{align*}
+Substituting the four-term definition of $u_t$ gives
+\begin{equation}
+    \mathcal{L}(\bar\theta^{t+1})
+    \le
+    \mathcal{L}(\bar\theta^t)
+    -\frac{\eta}{2} \|\nabla\mathcal{L}(\bar\theta^t)\|_2^2
+    +\frac{\eta}{2} \|d_{\mathrm{local}}^t+\bar e_{\mathrm{CAT}}^t+d_{\mathrm{state}}^t+d_{\mathrm{avg}}^t\|_2^2.
+\end{equation}
+This shows PRIDE inherits the same one-step descent form on the averaged iterate, with distinct additive contributions from local-SGD drift, CAT completion, estimator-state mismatch, and inexact averaging.  Setting the last three terms to zero gives the same-frequency local-SGD comparator.
+\end{proof}

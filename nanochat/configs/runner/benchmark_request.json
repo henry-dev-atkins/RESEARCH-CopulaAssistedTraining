@@ -1,0 +1,20 @@
+{
+  "base_config": "../benchmark_local_5090.json",
+  "overrides": {
+    "data": "data/wikitext2",
+    "out_dir": "temp/standard_runner/cat_0p5_750_s0",
+    "method": "cat",
+    "optimizer": "adamw",
+    "seed": 0,
+    "active_fraction": 0.5,
+    "steps": 750,
+    "batch_size": 2,
+    "accumulation_steps": 8,
+    "eval_every": 100,
+    "log_every": 100,
+    "device": "cuda",
+    "verify_data": true,
+    "save_every": 0,
+    "save_checkpoints": false
+  }
+}

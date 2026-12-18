@@ -1,0 +1,4 @@
+extends = ["../cifar10_resnet18_runtime_2_mixed/experiment.toml"]
+
+[experiment]
+name = "cifar10_resnet18_runtime_2_mixed_evidence_serializer_20261016"

@@ -1,0 +1,2 @@
+extends = ["../../../../../../configs/test-suite/linear_mnist/reference_condition/experiment.toml"]
+unexpected_root_key = true

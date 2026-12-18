@@ -1,0 +1,13 @@
+extends = ["../../paper-suite/federated_cifar10_resnet18/cat_ar0p1_zero_random_none_dense/seed0/experiment.toml"]
+
+[data.subset]
+selection = "first_after_seeded_shuffle"
+train_examples = 8192
+val_examples = 128
+
+[experiment]
+name = "federated_zero_mixed_64_current_20261019"
+
+[training]
+max_steps = 64
+validation_max_batches = 1

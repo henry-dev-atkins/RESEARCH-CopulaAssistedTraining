@@ -1,0 +1,10 @@
+extends = ["../../test-suite/bert_glue_houlsby_peft/reference_condition/experiment.toml"]
+
+[experiment]
+name = "bert_houlsby_runtime_2"
+
+[CAT]
+warmup_steps = 2
+
+[training]
+max_steps = 2

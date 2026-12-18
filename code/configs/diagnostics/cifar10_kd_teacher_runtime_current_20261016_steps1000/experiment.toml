@@ -1,0 +1,9 @@
+extends = ["../cifar10_kd_teacher_runtime_batch512_steps20/experiment.toml"]
+
+[experiment]
+name = "cifar10_kd_teacher_runtime_current_20261016_steps1000"
+
+[training]
+epochs = 100
+max_steps = 1000
+validation_max_batches = 1

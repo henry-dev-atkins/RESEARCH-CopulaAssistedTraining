@@ -1,0 +1,4 @@
+extends = ["../fashion_convnet_maxvar_runtime_64_current/experiment.toml"]
+
+[experiment]
+name = "fashion_convnet_current_20261018_1826"
