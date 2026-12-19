@@ -47,10 +47,6 @@ The walkthrough compares validation accuracy at a given CPU time or estimated ar
 
 I’m sharing this as a working research project. Feedback on the examples, assumptions and ways to reproduce the experiments is welcome.
 
-**Henry Atkins** · I developed the idea and initial mathematics. I used AI extensively for the implementation and to help write the LaTeX. See the [nanochat credits](nanochat/docs/PROVENANCE.md) for the upstream work.
-
-
-
 
 # AI Usage
 Everywhere. 
