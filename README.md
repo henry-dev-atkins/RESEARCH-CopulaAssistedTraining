@@ -55,6 +55,6 @@ I’m sharing this as a working research project. Feedback on the examples, assu
 # AI Usage
 Everywhere. 
 My idea, my initial mathematics, generally AI's code.
-It's not *Slop*, but some parts are slop.
+It's not *Slop*, but AI was used extensively. 
 I built this and used it to learn/practice/exploit clanker-coders.
 
