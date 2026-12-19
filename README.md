@@ -48,10 +48,11 @@ I built this and used it to learn/practice/exploit clanker-coders.
 
 # Story of the project:
 This was rejected from ICML 25 and NeurIPS 26. 
-In the code sections, v0 is mostly code-by-hand, as is v1, but v3 is basically entirely AI/agent coded.
-Take from that what you like. 
 These seem to be losing respect, and so until an attainable (for an alone independent researcher) or an alternative is made, I'm making the full research process available. 
+
 The main difficulty of the project is implementing sparse ops on the GPU, because the maths works out pretty clearly, a dense-then-mask gives us a solid *does this break accuracy* answer, but reaslising the cost is a pain. 
+Because of this, code wise, v0 is mostly code-by-hand, as is v1, but v3 is basically entirely AI/agent derived from my SPEC.
+Take from that what you like. 
 
 # License
 Use as you like, please cite me. 
