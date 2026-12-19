@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use Copula-Assisted Training in your research, please cite this work."
+title: "Copula-Assisted Training"
+authors:
+  - family-names: Atkins
+    given-names: Henry
+date-released: 2026-12-19
+version: "0.1.0"
+type: software
