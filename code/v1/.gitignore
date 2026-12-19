@@ -1,0 +1,24 @@
+
+# My python env
+env_cat/*
+data/*
+experiments/*
+experiments_v1/*
+
+# Legacy Folders
+OLD_CODE/*
+*/__pycache__/*
+__pycache__/*
+*.pyc
+experiments/archive/*
+.github/*
+
+# Messy File types
+*.png
+*.npy
+*.csv
+*.json
+*total_time.txt
+*.tsr
+*.pth
+*.zip

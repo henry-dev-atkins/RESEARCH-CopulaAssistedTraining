@@ -1,0 +1,22 @@
+CAT Experiment Analysis Report
+==================================================
+
+Total runs analyzed: 180
+Datasets: {'MNIST_MLP_25'}
+Models: {'SimpleMLP25'}
+
+Optimizer Distribution:
+  Adam: 15 runs
+  CatOptimiser: 150 runs
+  SGD: 15 runs
+
+Top Performing Configurations (by final val_acc):
+  1. ('Adam', 0.05, nan, nan, nan): 0.9465 ± 0.0075
+  2. ('Adam', 0.01, nan, nan, nan): 0.9400 ± 0.0034
+  3. ('SGD', 0.2, nan, nan, nan): 0.9285 ± 0.0019
+  4. ('SGD', 0.15, nan, nan, nan): 0.9280 ± 0.0008
+  5. ('Adam', 0.1, nan, nan, nan): 0.9221 ± 0.0167
+
+Detailed statistics saved to: summary_statistics.csv
+Raw data saved to: unified_analysis_data.csv
+Visualizations saved to: *.png files
