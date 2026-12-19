@@ -1,57 +1,36 @@
-# Actual CPU execution gate
+[CAT home](../../README.md) / [nanochat](../README.md) / CPU testing
 
-The repository has a real PyTorch CPU training path. A GPU is not required to
-test it. The delivery session currently has neither PyTorch nor pytest; official
-CPU-wheel and PyPI requests both returned HTTP 403. Therefore the CPU training
-gate remains blocked by unavailable dependencies, not by a GPU requirement.
+# Check the CPU installation
 
-Run `bash runs/cpu_smoke.sh` on a machine with dependency download access, or
-`python -m scripts.selfcheck` after installing the dependencies. The latter:
+Use the environment from the [small example](../README.md#run-a-small-example). Run the commands on this page inside `nanochat/`. The `dev` extra installs pytest and the `report` extra installs Plotly, which the reporting tests import.
 
-1. Runs the full tensor test suite, including dense/CAT midpoint resume.
-2. Prepares local byte-tokenized synthetic text.
-3. Trains CAT for four real updates, including fitted conditional completion.
-4. Generates text from its saved checkpoint.
-5. Audits CPU backward gradient parity and omitted weight-gradient operators.
-6. Trains all seven methods in the CPU comparison.
-7. Generates reports and checks every run completed.
-
-All subprocesses have bounded CPU threads. Logs, JUnit test results and
-`selfcheck.json` are retained under the printed output directory. A failed or
-skipped stage prevents a PASS result. `--timeout 300` allows a slower CPU more
-time per stage. These tiny runs establish execution, not meaningful model quality.
-
-## Offline dependencies
-
-For this specific delivery environment, an offline wheel bundle must target
-Linux x86_64 and CPython 3.12. It needs CPU PyTorch >=2.5,<3, pytest >=8,<10,
-NumPy >=1.26,<3, and their dependencies (including PyTorch's filelock,
-typing-extensions, networkx, jinja2, fsspec and sympy dependencies). Use trusted
-official distribution sources. A wheel bundle is executable software.
-
-On a matching network-enabled Linux/Python 3.12 machine:
+## Test training and reporting
 
 ```bash
-mkdir -p cpu-wheels
-python -m pip download --dest cpu-wheels --only-binary=:all: --index-url https://download.pytorch.org/whl/cpu 'torch>=2.5,<3'
-python -m pip download --dest cpu-wheels --only-binary=:all: 'numpy>=1.26,<3' 'pytest>=8,<10'
-python -m zipfile -c cpu-wheels.zip cpu-wheels
+python -m pip install -e '.[dev,report]'
+python -m scripts.selfcheck
 ```
 
-Attach that bundle to make local installation possible here. On an offline
-machine with those wheels, install with `python -m pip install --no-index
---find-links cpu-wheels torch numpy pytest` and run the selfcheck from the repo
-root. The exact selected package versions will be recorded when execution runs.
+After installation the check uses local synthetic text. It runs the tensor tests, including checkpoint resume, then trains a small CAT model for four updates. It checks generation and the backward pass, runs a seven-method comparison and builds the report. [selfcheck.py](../scripts/selfcheck.py) checks that partial updates occurred and that the fitted covariance had positive rank.
 
-The current source has not yet passed this gate. The last attempt exited with
-missing PyTorch/pytest; it did not execute any tensor-training stage.
+The output directory under `outputs/cpu_selfcheck/` includes log files, `pytest.xml` and `selfcheck.json`. The check fails on skipped tests. For a slow CPU, use `python -m scripts.selfcheck --timeout 300` to give each stage more time.
 
-## Checks completed without PyTorch
+## Check individual stages
 
-`python -m scripts.check_offline` runs the available data, configuration,
-benchmark/report and independent NumPy mathematical checks. The delivery run
-passed 71 tests and explicitly skipped one tensor-dependent batch test. Its
-JSON output includes full per-suite logs and source identity. Independent math
-oracles validate the underlying Gaussian and Muon identities; they do not
-execute the production PyTorch estimator or optimizer. Run the CPU gate above
-to resolve that remaining verification boundary.
+```bash
+python -m pytest -q tests
+python -m scripts.profile_backward --device cpu --dtype float32 --out-dir outputs/audit-cpu
+```
+
+The backward audit compares all-active gradients with dense gradients and counts omitted operations in this small example. Its timing is specific to the check.
+
+## Limited checks without PyTorch
+
+From the source checkout, install NumPy and Plotly in a separate environment if you only want to inspect data handling, configuration, report fixtures and the numerical references.
+
+```bash
+python -m pip install "numpy>=1.26,<3" "plotly>=6,<7"
+python -m scripts.check_offline
+```
+
+Read `outputs/offline_checks.json` for skipped tests and errors. This command does not train a model.

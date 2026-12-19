@@ -18,3 +18,9 @@ uv.lock
 .codex/*
 AGENTS.md
 AI_SPACE/*
+
+# Keep local runs separate from the archived WikiText-2 report.
+/outputs/*
+!/outputs/real_wikitext2_long_20260920/
+/outputs/real_wikitext2_long_20260920/*
+!/outputs/real_wikitext2_long_20260920/report/

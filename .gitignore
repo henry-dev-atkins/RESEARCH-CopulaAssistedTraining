@@ -1,0 +1,25 @@
+# Local settings and editor files
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+.ipynb_checkpoints/
+.venv/
+__pycache__/
+
+# LaTeX build products. The workbook and its original figures stay tracked.
+/document/*.aux
+/document/*.bbl
+/document/*.blg
+/document/*.fdb_latexmk
+/document/*.fls
+/document/*.loa
+/document/*.loe
+/document/*.lof
+/document/*.log
+/document/*.lot
+/document/*.out
+/document/*.synctex.gz
+/document/*.toc
+/document/main.pdf

@@ -1,20 +1,21 @@
-# Provenance and scope
+[CAT home](../../README.md) / [nanochat](../README.md) / Provenance
 
-Source material:
+# Sources and adaptations
 
-- Andrej Karpathy and nanochat contributors, [nanochat repository](https://github.com/karpathy/nanochat), MIT license. Public `master` source inspected September 12, 2026, principally `nanochat/gpt.py`, `nanochat/optim.py`, and README single-GPU/precision guidance.
-- Henry Atkins, *CAT Workbook*, September 2, 2026. User-supplied PDF named `CAT_WorkBook_doc (3)(3).pdf`, 123 pages. The source is a research workbook, not a supplied runnable Python package. Section 12.1.2 describes a historical full-backward-then-mask POC; this implementation is new.
+## nanochat
 
-The environment allowed readable GitHub pages but blocked repository archive/clone access, and page extraction did not preserve source indentation. Accordingly, the delivered source is a self-contained adaptation reconstructed from inspected architecture/API/mathematics with explicit changes. **No claim is made that this is a byte-identical upstream checkout or a pinned upstream commit.** A source SHA256 manifest records this delivered repository's own content.
+The model and optimiser draw on [nanochat](https://github.com/karpathy/nanochat) by Andrej Karpathy and contributors. The original implementation notes record a review of the upstream `master` branch on 12 September 2026. They identify [gpt.py](https://github.com/karpathy/nanochat/blob/master/nanochat/gpt.py) and [optim.py](https://github.com/karpathy/nanochat/blob/master/nanochat/optim.py) without a pinned upstream revision.
 
-Preserved model features include RoPE convention, QK normalization/scaling, ReLU-squared MLPs, value embeddings/gates, smear/backout, residual scalars and initialization choices. Native SDPA replaces optional remote FlashAttention kernels. Full-context attention is the default; short-window attention is supported with an explicit mask. Model parameters remain FP32 with caller-controlled autocast. Activation checkpointing and checkpointed chunked cross-entropy provide a small-GPU path.
+The [upstream MIT notice](../LICENSE.nanochat) applies to the upstream material. See the [original licence](https://github.com/karpathy/nanochat/blob/master/LICENSE).
 
-RMS normalization accumulates in FP32 and restores the input activation dtype. This deliberate numerical choice may differ slightly from upstream low-precision reductions. Entirely ignored target batches return a differentiable zero loss. Generation restores the caller's training and inference modes before yielding each token.
+The [local GPT implementation](../nanochat/gpt.py) retains rotary position embeddings, query and key normalisation, squared ReLU, value embeddings, gates and residual scaling. It uses PyTorch scaled dot-product attention, FP32 parameters, optional activation checkpointing and chunked cross-entropy.
 
-The modern Muon matrix update includes MuonEq, Polar Express, Muon+ norm adjustment, NorMuon variance reduction and cautious decay. Its auxiliary group learning rates and training schedule are explicit portable choices, not the upstream speedrun's width-scaled and group-specific recipe. AdamW and SGD use native PyTorch optimizers. Single-device Muon removes distributed sharding and communication.
+The [local optimiser](../nanochat/optim.py) implements Muon on a single device with an auxiliary AdamW group. The learning rates and schedules are configurable. This repository focuses on pretraining and evaluation on a single device. Upstream chat training, serving, distributed execution and leaderboard recipes are outside its scope.
 
-The deliverable covers pretraining, local corpus preparation, experiments, validation tests and generation from the resulting base model. It does not import upstream chat SFT/RL datasets, chat UI, CORE evaluation assets, pretrained weights or distributed launch scripts. Generation is uncached next-token generation from a base model, not chat instruction tuning. Data, model weights and third-party Python wheels are downloaded/created locally by the user and are not included in the ZIP.
+## CAT
 
-The attached workbook is referenced, not relicensed or redistributed. The MIT license in the repository covers the delivered source adaptations/new code and retains nanochat attribution.
+The Gaussian implementation was developed from Henry Atkins’s *CAT Workbook*. The original notes cite a 123-page version dated 2 September 2026. Its recorded SHA-256 digest is `adc94cab0330cdb88ca1f54c65a744fd777fbdf74ccaa0c3cd74039392e118e5`.
 
-Attached workbook SHA256: `adc94cab0330cdb88ca1f54c65a744fd777fbdf74ccaa0c3cd74039392e118e5`.
+The [workbook in this repository](../../CAT_WorkBook_doc.pdf) is the 130-page version dated 14 December 2026. The [method notes](METHOD.md) use its page numbers and describe the streaming low-rank approximation implemented in [the controller](../nanochat/cat.py).
+
+The [general CAT suite](../../code/) and the nanochat controller have separate implementations, environments and experiment settings.

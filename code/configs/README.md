@@ -1,22 +1,19 @@
-# Experiment TOMLs
+[CAT home](../../README.md) / [Experiment code](../README.md) / Configurations
 
-`configs/` contains 1,964 current ordinary, diagnostic, and test experiment TOMLs in the literal inventory.
-The active inventory is:
+# Experiment configurations
 
-- `paper-suite/`: 1,419 literal paper TOMLs;
-- `test-suite/`: 75 shortened conformance TOMLs.
-- `diagnostics/`: 470 explicitly non-paper diagnostic TOMLs.
-- `validation/`: no active validation TOMLs.
+Each `experiment.toml` describes a condition. The [notebooks](../notebooks/) specify which paths to execute. A file can exist before a run is complete.
 
-Every active TOML passes the production parser and closed executable-support
-validation. Paper TOMLs are explicitly owned by notebook literal lists.
+| Directory | Purpose | Files named `experiment.toml` |
+| --- | --- | ---: |
+| [paper-suite](paper-suite/) | Main experiments and controls | 1,602 |
+| [test-suite](test-suite/) | Short runs for implementation checks | 76 |
+| [diagnostics](diagnostics/) | Targeted measurements and investigations | 590 |
 
-There is no suite index, directory discovery, grid expansion, dependency
-scheduler, run registry, or automatic hidden paper collation. Producer and
-consumer relationships, such as the CIFAR-10 KD teacher snapshot, are explicit in
-notebook code and are passed as exact path/SHA-256 bindings after the producer
-completes.
+These are counts of files in this snapshot. [The inventory test](../tests/experiments/test_config_inventory.py) expects an earlier set of 1,419, 76 and 470 respectively, so its count assertion differs from this tree. The [historical run register](../RUN_HISTORY.md) uses an older grouping by condition and seed.
 
-The CIFAR-10 ResNet-18 learning-rate sweep uses the five identity-skip
-`residual_block` units for all sparse gradient and parameter closure arms.
-The separate natural-component experiments retain eight blocks and ten classifier rows.
+## Read one condition
+
+Open the [linear MNIST configuration](paper-suite/linear_mnist/cat_ar0p1_lre_random_gradient_cpp/seed0/experiment.toml). Check `[CAT]` for the requested active ratio, warm-up and execution settings. Then follow `[CAT.selector]`, `[CAT.distribution]` and `[CAT.estimator]` to see what is observed, how dependence is modelled and how the remaining gradients are estimated.
+
+The [linear MNIST notebook](../notebooks/use_cases/mnist/linear.ipynb) names this file alongside its dense and sparse controls. The [configuration loader](../src/experiments/config.py) resolves inherited settings. Keep the full path with any reported result, since names can repeat across seeds and workloads.

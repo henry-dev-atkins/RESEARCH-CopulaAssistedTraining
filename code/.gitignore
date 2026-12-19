@@ -51,3 +51,9 @@ GPU_env/ncu/rtx5090_sm120_v1.query_metrics.stderr
 
 prod_v0/*
 prod_v0.zip
+
+# Local environment for the digits walkthrough
+.venv-digits/
+
+# Supply the vendor headers locally when building the CUDA extension.
+/src/cat/kernels/third_party/cudnn/include/
