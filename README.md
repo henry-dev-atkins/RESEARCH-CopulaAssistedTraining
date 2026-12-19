@@ -21,6 +21,9 @@ Suppose we compute the first and third entries of a gradient. How would we fill 
 
 ![Worked example. The first and third gradients are 0.8 and −0.4. An illustrative fitted rule predicts the second as half the first plus a quarter of the third, giving 0.3. The optimiser receives 0.8, 0.3 and −0.4.](document/figures/cat-step.svg)
 
+
+![A schematic of CAT using an SVD decomposition on a covarience matrix to model a Gaussian Copula with Gaussian marginals (MultiVariiate Normal).](document/figures/readme-schematic.png)
+
 This illustration adds numbers to the [workbook’s three-coordinate example](document/README.md#start-with-one-step). The two exact entries stay unchanged. Only exact observations update the statistical model, so it never trains on its own predictions.
 
 Three choices define a CAT experiment.
